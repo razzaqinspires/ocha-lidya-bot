@@ -1,5 +1,10 @@
-const CATEGORY_ORDER = ['general', 'developer', 'owner'];
-const CATEGORY_LABELS = { general: 'GENERAL', developer: 'DEVELOPER', owner: 'OWNER / SYSTEM' };
+const CATEGORY_ORDER = ['general', 'developer', 'games', 'owner'];
+const CATEGORY_LABELS = {
+  general: 'GENERAL',
+  developer: 'DEVELOPER',
+  games: 'GAMES · TRENDING',
+  owner: 'OWNER / SYSTEM',
+};
 
 export const MENU_TEMPLATES = Object.freeze({
   corporate: { top: '╭━━━〔', mid: '┃', bottom: '╰━━━━━━━━━━━━━━━━' },
@@ -193,7 +198,8 @@ export function buildMenuText({
 
   const appendCommand = (command, index) => {
     // Command identifiers remain plain ASCII so users can copy and execute them.
-    lines.push(`${String(index + 1).padStart(2, '0')}  ${commandPrefix}${command.name}${command.usage}`);
+    const tag = command.name === 'website' ? '[EXCLUSIVE] ' : command.category === 'games' ? '[TRENDING] ' : '';
+    lines.push(`${String(index + 1).padStart(2, '0')}  ${tag}${commandPrefix}${command.name}${command.usage}`);
     if (includeDescriptions && command.description) lines.push(`    ${command.description}`);
     if (Number(settings.spacing) > 0) lines.push('');
   };

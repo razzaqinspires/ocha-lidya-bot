@@ -1,3 +1,24 @@
+## v1.10.63 — Native Flow command hub and adaptive menu recommendations — 2026-11-28
+
+- Rebuild `.menu` as a mixed Native Flow control hub using the verified private `ButtonBuilder` contract: local banner image header, quick replies, catalog/official CTA URLs, and nested `single_select` categories. Every category page includes a fresh command selector plus navigation and useful action buttons.
+- Add `.order_lumora` as a real registry plugin. It reuses the supplied LUMÓRA Lavender 85g product details (Rp49.900 regular / Rp39.900 catalog price) and opens the existing WhatsApp product catalog; it does not pretend to perform checkout or payment.
+- Add explicit Website Builder `EXCLUSIVE` and Games `TRENDING` labels in Native Flow and text fallback menus. Keep `game` and `games` category routing equivalent. Hide `privateOnly` commands in group menus.
+- Redact `cta_copy.copy_code` from the public text-only fallback so copy payloads that may contain tokens or one-time values are not echoed into chat text.
+- Route mixed button payloads through `src/core/native-flow-ui.js` and the immutable private `ButtonBuilder` implementation (`quick_reply`, `cta_url`, `cta_copy`, `cta_call`, multi-section `single_select`, and optional local image). Public serializer compatibility is text-only and explicitly identifies its limitation instead of claiming interactive delivery.
+- Expand the public serializer's text compatibility representation for mixed actions and multiple sections. Keep the private serializer source byte-identical and preserve its existing `biz → interactive(native_flow v=1) → native_flow(v=9,name=mixed)` transport node.
+- Add a bounded `worker_threads` menu recommendation scorer. It ranks active registry commands using opt-in per-user command/category usage and aggregate recency; it receives no raw JID, message body, or command arguments and makes no external LLM call.
+- Add `.menu privacy on|off|status|reset` for user-controlled analytics. Personal tracking is OFF until the user opts in; data is HMAC-pseudonymized locally, mode 0600, capped, and retained for 30 days. Owner can pause global collection with `.setmenu analytics off`.
+- Update Message Test Lab's existing 16-case host catalog to use the shared Native Flow adapter and add a page-2 `select all` row without changing the immutable private test implementation or inventing test case 17.
+- Synchronize Ocha/private runtime version metadata to `1.10.63`; pair unchanged AC/NADI v2.1.2 using compatibility metadata only. No AC affect, NADI API, memory, or consciousness algorithm is changed by this menu work.
+- Static source audit: 49 plugin descriptors, 89 aliases, 138 unique normalized identifiers, zero collisions, and two `menu:false` descriptors. Private `.test` remains outside public source inventory.
+
+### Validation
+
+- Focused Native Flow/menu/serializer/registry/config/workload regression results are in `docs/RELEASE_REPORT_1.10.63.md`.
+- The real private ButtonBuilder contract is verified from immutable source and exercised with contract mocks; live WhatsApp client rendering still requires the private dependency install and an authenticated target session.
+- User-level tracking opt-in, pseudonymous storage, privacy reset/off, worker recommendation path, command visibility, action URLs, page bounds, and the exact 16-test catalog have dedicated tests.
+- AC v2.1.2 Python source and NADI HTTP API v1 remain unchanged; maintenance review is recorded in `docs/ARTIFICIAL_CONSCIOUSNESS_MAINTENANCE_1.10.63.md`.
+
 ## v1.10.62 — Durable group controls and setmenu Native Flow repair — 2026-11-28
 
 - Serialize every `updateConfig()` and `replaceConfig()` mutation through one in-process queue. Mutators now clone the latest committed snapshot only after the preceding append completes, preventing concurrent `.setmenu` writes from erasing a per-group `.mute off` override (or vice versa).

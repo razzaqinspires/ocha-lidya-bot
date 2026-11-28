@@ -8,7 +8,7 @@ const plugins = [
   { name: 'test', category: 'owner', ownerOnly: true, usage: '<type> [args]', description: 'Do not show me' },
   { name: 'apikey', category: 'owner', ownerOnly: true, usage: '<action> <provider> [value]' },
   { name: 'run', category: 'developer', usage: '<language> <code>' },
-  { name: 'test', category: 'owner', ownerOnly: true, usage: '<duplicate>' }
+  { name: 'test', category: 'owner', ownerOnly: true, usage: '<duplicate>' },
 ];
 
 test('menu renderer is sourced from the plugin definitions and includes owner commands', () => {
@@ -23,10 +23,36 @@ test('menu renderer is sourced from the plugin definitions and includes owner co
 });
 
 test('menu renderer uses live prefixes and omits the master block when disabled', () => {
-  const body = buildMenuText({ plugins: [{ name: 'ping', category: 'general' }], config: { mode: 'self' }, prefixes: [] , masterEnabled: false });
+  const body = buildMenuText({
+    plugins: [{ name: 'ping', category: 'general' }],
+    config: { mode: 'self' },
+    prefixes: [],
+    masterEnabled: false,
+  });
   assert.match(body, /PREFIX\s+\(tanpa prefix\)/);
   assert.match(body, /MODE\s+SELF/);
   assert.doesNotMatch(body, /MASTER CONSOLE/);
-  assert.match(buildMenuText({ plugins: [{ name: 'ping', category: 'general' }], config: { mode: 'public' }, prefixes: ['!'], masterEnabled: false }), /01  !ping/);
+  assert.match(
+    buildMenuText({
+      plugins: [{ name: 'ping', category: 'general' }],
+      config: { mode: 'public' },
+      prefixes: ['!'],
+      masterEnabled: false,
+    }),
+    /01  !ping/,
+  );
   assert.equal(getMenuStats(plugins).commands, 5);
+});
+
+test('plain-text menu marks Website Builder exclusive and Games trending', () => {
+  const body = buildMenuText({
+    plugins: [
+      { name: 'website', category: 'general', description: 'Website builder' },
+      { name: 'tictactoe', category: 'games', description: 'Game' },
+    ],
+    config: { menu: { pagination: { enabled: false } } },
+    prefixes: ['.'],
+  });
+  assert.match(body, /\[EXCLUSIVE\] \.website/);
+  assert.match(body, /\[TRENDING\] \.tictactoe/);
 });

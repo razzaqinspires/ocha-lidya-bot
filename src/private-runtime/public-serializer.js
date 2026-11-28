@@ -124,6 +124,11 @@ function summarizeInteractive(options = {}) {
       if (params.display_text) lines.push(`• ${params.display_text}${params.id ? ` — ${params.id}` : ''}`);
     } else if (name === 'cta_url') {
       if (params.display_text && params.url) lines.push(`• ${params.display_text}: ${params.url}`);
+    } else if (name === 'cta_copy') {
+      // Copy payloads may contain credentials or one-time values; never echo them in public text fallback.
+      if (params.display_text) lines.push(`• ${params.display_text} (nilai salin tidak ditampilkan pada mode teks)`);
+    } else if (name === 'cta_call') {
+      if (params.display_text) lines.push(`• ${params.display_text}: ${params.phone_number || ''}`);
     } else if (params.display_text) {
       lines.push(`• ${params.display_text}`);
     }
@@ -138,29 +143,61 @@ class TextButtonBuilder {
     this.sock = sock;
     this.kind = kind;
     this.data = { buttons: [], cards: [] };
+    this.currentSelection = null;
+    this.currentSection = null;
   }
   setTitle(value) { this.data.title = value; return this; }
   setSubtitle(value) { this.data.subtitle = value; return this; }
   setBody(value) { this.data.body = value; return this; }
   setFooter(value) { this.data.footer = value; return this; }
   setImage(value) { this.data.image = value; return this; }
-  addSelection(title = 'Pilih') { this.data.selectionTitle = title; return this; }
-  makeSection(title = 'Pilihan') { this.data.section = title; return this; }
-  makeRow(header, title, description, id) {
-    this.data.buttons.push({ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: title, id, description, header }) });
+  addButton(name, params) {
+    this.data.buttons.push({ name, buttonParamsJson: typeof params === 'string' ? params : JSON.stringify(params || {}) });
     return this;
   }
-  addReply(displayText, id) {
-    this.data.buttons.push({ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: displayText, id }) });
+  addSelection(title = 'Pilih') {
+    const button = { name: 'single_select', buttonParamsJson: JSON.stringify({ title, sections: [] }) };
+    this.data.buttons.push(button);
+    this.currentSelection = button;
+    this.currentSection = null;
     return this;
+  }
+  makeSection(title = 'Pilihan', highlight_label = '') {
+    if (!this.currentSelection) throw new Error('Create selection first');
+    const params = JSON.parse(this.currentSelection.buttonParamsJson);
+    const section = { title, highlight_label, rows: [] };
+    params.sections.push(section);
+    this.currentSelection.buttonParamsJson = JSON.stringify(params);
+    this.currentSection = section;
+    return this;
+  }
+  makeRow(header, title, description, id) {
+    if (!this.currentSection) throw new Error('Create selection and section first');
+    this.currentSection.rows.push({ header, title, description, id });
+    const params = JSON.parse(this.currentSelection.buttonParamsJson);
+    params.sections[params.sections.length - 1] = this.currentSection;
+    this.currentSelection.buttonParamsJson = JSON.stringify(params);
+    return this;
+  }
+  addReply(displayText, id, options = {}) {
+    return this.addButton('quick_reply', { display_text: displayText, id, ...options });
+  }
+  addUrl(displayText, url, webview_interaction = true, options = {}) {
+    return this.addButton('cta_url', { display_text: displayText, url, merchant_url: url, webview_interaction, ...options });
+  }
+  addCopy(displayText, copyCode, options = {}) {
+    return this.addButton('cta_copy', { display_text: displayText, copy_code: copyCode, ...options });
+  }
+  addCall(displayText, phone, options = {}) {
+    return this.addButton('cta_call', { display_text: displayText, phone_number: String(phone), ...options });
   }
   addCard(card) { this.data.cards.push(card); return this; }
   async send(jid, options = {}) {
-    let text = this.kind === 'carousel' ? 'CAROUSEL (mode kompatibilitas publik)\n' : '';
-    text += summarizeInteractive({ ...this.data, body: this.data.body || this.data.cards.map(card => {
+    let body = this.data.body || this.data.cards.map(card => {
       const first = Array.isArray(card) ? card[0] : card;
       return [first?.header?.title, first?.body?.text, first?.footer?.text].filter(Boolean).join('\n');
-    }).filter(Boolean).join('\n\n') });
+    }).filter(Boolean).join('\n\n');
+    const text = summarizeInteractive({ ...this.data, body });
     return this.sock.sendMessage(jid, { text }, options);
   }
 }
@@ -424,3 +461,5 @@ export function createPublicSerializer() {
     unavailableFeatures: ['native_flow', 'rich_message', 'historical_fake_reply', 'call_control', 'call_music']
   };
 }
+
+export const publicSerializerTestHooks = Object.freeze({ TextButtonBuilder, summarizeInteractive });

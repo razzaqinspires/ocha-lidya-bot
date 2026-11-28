@@ -22,7 +22,8 @@ function walk(directory) {
 function readCommandMetadata(file) {
   const source = fs.readFileSync(file, 'utf8');
   const exportStart = source.lastIndexOf('export default {');
-  const pluginSource = exportStart >= 0 ? source.slice(exportStart) : source;
+  if (exportStart < 0) return null; // host bridge/helper modules are not plugin descriptors
+  const pluginSource = source.slice(exportStart);
   const name = pluginSource.match(/\bname\s*:\s*['"]([^'"]+)['"]/m)?.[1];
   if (!name) return null;
   const category = pluginSource.match(/\bcategory\s*:\s*['"]([^'"]+)['"]/m)?.[1] || 'other';

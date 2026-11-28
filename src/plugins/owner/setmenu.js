@@ -3,7 +3,7 @@ import { getPrefixes } from '../../core/prefix.js';
 import { isVerifiedOwnerMessage } from '../../core/identity.js';
 import { MENU_FONTS, MENU_TEMPLATES, applyMenuFont } from '../../core/menu-renderer.js';
 import { logger } from '../../core/logger.js';
-import { getPrivateRuntimeStatus } from '../../private-runtime/loader.js';
+import { sendNativeFlowCard } from '../../core/native-flow-ui.js';
 
 const TEMPLATE_NAMES = Object.keys(MENU_TEMPLATES);
 const FONT_NAMES = Object.keys(MENU_FONTS);
@@ -76,6 +76,12 @@ function buildSettingsSections(menu, prefix) {
       'Pilih jumlah command per halaman pada fallback teks',
       'setmenu limit',
     ),
+    row(
+      prefix,
+      `Analytics: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}`,
+      'Aktif/nonaktifkan statistik dan rekomendasi menu lokal',
+      `setmenu analytics ${menu.analytics?.enabled !== false ? 'off' : 'on'}`,
+    ),
     row(prefix, 'Ringkasan konfigurasi', 'Lihat pengaturan yang tersimpan', 'setmenu status'),
     row(prefix, 'Reset tampilan menu', 'Kembalikan konfigurasi menu ke default Ocha', 'setmenu reset'),
   ];
@@ -124,6 +130,7 @@ function settingsSummary(menu) {
     `Jarak: ${menu.spacing}`,
     `Pagination teks: ${menu.pagination.enabled ? 'ON' : 'OFF'}`,
     `Batas halaman teks: ${menu.pagination.pageSize}`,
+    `Analytics/rekomendasi global: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}`,
     'Flow native: halaman otomatis (7 command per halaman) mengikuti batas baris WhatsApp.',
     '',
     'Perubahan berlaku global setelah disimpan ke config event store Ocha.',
@@ -131,27 +138,13 @@ function settingsSummary(menu) {
 }
 
 async function sendPicker(sock, m, payload, fallbackText, label = 'settings') {
-  const runtime = getPrivateRuntimeStatus();
-  const nativeFlowReady =
-    runtime.available === true &&
-    runtime.capabilities.includes('native_flow_interactive_messages') &&
-    typeof sock?.sendInteractive === 'function';
-  if (!nativeFlowReady) {
-    logger.warn(
-      { chat: m.chat, runtimeMode: runtime.mode, reason: runtime.reason },
-      `Setmenu ${label} picker unavailable; using text instructions`,
-    );
-    return m.reply(fallbackText);
-  }
-  try {
-    return await sock.sendInteractive(m.chat, payload, m);
-  } catch (error) {
-    logger.warn(
-      { err: error, chat: m.chat, runtimeVersion: runtime.version },
-      `Setmenu ${label} picker failed; using text instructions`,
-    );
-    return m.reply(fallbackText);
-  }
+  const result = await sendNativeFlowCard(sock, m, payload);
+  if (result.sent) return result.result;
+  logger.warn(
+    { chat: m.chat, reason: result.reason, runtimeMode: result.runtimeMode },
+    `Setmenu ${label} picker unavailable; using text instructions`,
+  );
+  return m.reply(fallbackText);
 }
 
 async function showPicker(sock, m, menu) {
@@ -186,6 +179,7 @@ function usageText(prefix) {
     `${prefix}setmenu limit <10-200>`,
     `${prefix}setmenu spacing <0-3>`,
     `${prefix}setmenu border <top|bottom> <on|off>`,
+    `${prefix}setmenu analytics <on|off|status>`,
     `${prefix}setmenu status`,
     `${prefix}setmenu reset`,
   ].join('\n');
@@ -207,7 +201,7 @@ export default {
   category: 'owner',
   ownerOnly: true,
   privateOnly: true,
-  usage: '[template|font|order|descriptions|pages|limit|spacing|border|status|reset]',
+  usage: '[template|font|order|descriptions|pages|limit|spacing|border|analytics|status|reset]',
   description: 'Atur desain dan tata letak menu command Ocha secara global.',
   async execute({ sock, m, args }) {
     const config = getConfig();
@@ -227,6 +221,24 @@ export default {
 
     if (['menu', 'show', 'help'].includes(key)) return showPicker(sock, m, menu);
     if (['status', 'summary'].includes(key)) return m.reply(settingsSummary(menu));
+    if (key === 'analytics') {
+      if (!['on', 'off', 'status'].includes(value)) return m.reply(`Gunakan: ${prefix}setmenu analytics on|off|status`);
+      if (value === 'status')
+        return m.reply(
+          `Menu analytics global: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}\n\n${settingsSummary(menu)}`,
+        );
+      await persistMenuSetting(
+        m,
+        target => {
+          target.analytics ||= {};
+          target.analytics.enabled = value === 'on';
+        },
+        `menu analytics globally ${value}`,
+      );
+      return m.reply(
+        `Menu analytics global ${value.toUpperCase()}. ${value === 'off' ? 'Pencatatan dan rekomendasi dinamis dihentikan; data historis yang sudah terkumpul tetap tersimpan sesuai masa retensi.' : 'Pencatatan pseudonim lokal dan rekomendasi dinamis diaktifkan.'}`,
+      );
+    }
 
     if (key === 'template') {
       if (!TEMPLATE_NAMES.includes(value)) return m.reply(`Tema tidak dikenal.\n${usageText(prefix)}`);

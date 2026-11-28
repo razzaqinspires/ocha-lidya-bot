@@ -12,7 +12,7 @@ import {
 } from './core/database.js';
 
 const DEFAULTS = Object.freeze({
-  schemaVersion: 38,
+  schemaVersion: 39,
   bot: {
     name: 'Ocha Lidya',
     aliases: ['Ocha', 'Lidya'],
@@ -49,6 +49,7 @@ const DEFAULTS = Object.freeze({
     topBorder: true,
     bottomBorder: true,
     pagination: { enabled: false, pageSize: 50 },
+    analytics: { enabled: true },
   },
   commandGuard: { cooldown: { enabled: false }, antiSpam: { enabled: false, dailyWarnings: 5 } },
   groupMetadata: { initialSync: true, fetchCooldownMs: 600000 },
@@ -673,6 +674,16 @@ async function loadConfigInternal() {
   // the existing global description/pagination preferences.
   if (activeConfig.schemaVersion < 38) {
     activeConfig.schemaVersion = 38;
+    // v1.10.63 schema v39: add privacy-bounded menu workload analytics.
+    if (activeConfig.schemaVersion < 39) {
+      activeConfig.schemaVersion = 39;
+      activeConfig.menu = merge(DEFAULTS.menu, activeConfig.menu || {});
+      await appendRecord('config.replace', {
+        config: activeConfig,
+        changedBy: 'system:migration',
+        reason: 'v1.10.63 add bounded local menu recommendation analytics',
+      });
+    }
     activeConfig.menu = merge(DEFAULTS.menu, activeConfig.menu || {});
     await appendRecord('config.replace', {
       config: activeConfig,
@@ -821,6 +832,7 @@ function validateConfig(c) {
   if (typeof c.menu?.topBorder !== 'boolean' || typeof c.menu?.bottomBorder !== 'boolean')
     throw new Error('menu borders harus boolean');
   if (typeof c.menu?.pagination?.enabled !== 'boolean') throw new Error('menu.pagination.enabled harus boolean');
+  if (typeof c.menu?.analytics?.enabled !== 'boolean') throw new Error('menu.analytics.enabled harus boolean');
   if (
     !Number.isInteger(c.menu?.pagination?.pageSize) ||
     c.menu.pagination.pageSize < 10 ||

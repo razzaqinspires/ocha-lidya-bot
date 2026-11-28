@@ -1,6 +1,7 @@
 export const __OCHA_PLUGIN_HELPER__ = true;
 
 import { logger } from '../../core/logger.js';
+import { sendNativeFlowCard } from '../../core/native-flow-ui.js';
 
 export const NUMBERED_TESTS = Object.freeze([
   {
@@ -92,44 +93,68 @@ export const NUMBERED_TESTS = Object.freeze([
 ]);
 const TEST_MENU_PAGE_SIZE = 8;
 
-export async function sendMessageTestMenu(sock, m, requestedPage = 1) {
+export function buildMessageTestMenuModel(requestedPage = 1) {
   const page = Math.max(1, Math.min(2, Math.floor(Number(requestedPage) || 1)));
   const selected = NUMBERED_TESTS.slice((page - 1) * TEST_MENU_PAGE_SIZE, page * TEST_MENU_PAGE_SIZE);
-  const builderFactory = sock.buttonBuilder;
-  if (typeof builderFactory === 'function') {
-    try {
-      const builder = builderFactory
-        .call(sock)
-        .setTitle('OCHA · MESSAGE TEST LAB')
-        .setSubtitle(`OWNER ONLY · KATALOG 16 PENGUJIAN · HALAMAN ${page}/2`)
-        .setBody(
-          'Pilih nomor pengujian. Payload dan data contoh sudah disediakan. Tidak perlu memasukkan URL, teks poll, atau parameter tambahan.',
-        )
-        .setFooter('Ocha Lidya AI · Serializer ButtonBuilder');
-      builder
-        .addSelection('Pilih pengujian')
-        .makeSection(page === 1 ? '01–08 · LEGACY & NATIVE' : '09–16 · MEDIA, COMMERCE & RICH');
-      for (const item of selected) {
-        builder.makeRow(
-          String(item.number).padStart(2, '0'),
-          `${String(item.number).padStart(2, '0')}. ${item.title}`,
-          item.description,
-          `.test select ${item.number}`,
-        );
-      }
-      if (page === 1) builder.makeRow('', 'Halaman 2 →', 'Lihat pengujian 09 sampai 16', '.test page 2');
-      else {
-        builder.makeRow('', 'Jalankan semua 16', 'Mengirim seluruh tipe uji secara bertahap', '.test select all');
-        builder.makeRow('', '← Halaman 1', 'Kembali ke pengujian 01 sampai 08', '.test page 1');
-      }
-      return await builder.send(m.chat, { quoted: m });
-    } catch (error) {
-      logger.warn(
-        { err: error, chat: m.chat, page },
-        'Message Test Lab serializer menu failed; using numbered text fallback',
-      );
-    }
+  const rows = selected.map(item => ({
+    header: String(item.number).padStart(2, '0'),
+    title: `${String(item.number).padStart(2, '0')}. ${item.title}`,
+    description: item.description,
+    id: `.test select ${item.number}`,
+  }));
+  if (page === 1) {
+    rows.push({ title: 'Halaman 2 →', description: 'Lihat pengujian 09 sampai 16', id: '.test page 2' });
+  } else {
+    rows.push({
+      title: 'Jalankan semua 16 pengujian',
+      description: 'Eksekusi seluruh katalog Message Test Lab',
+      id: '.test select all',
+    });
+    rows.push({ title: '← Halaman 1', description: 'Kembali ke pengujian 01 sampai 08', id: '.test page 1' });
   }
+  return { page, selected, rows, total: NUMBERED_TESTS.length, pages: 2 };
+}
+
+export async function sendMessageTestMenu(sock, m, requestedPage = 1) {
+  const { page, selected, rows } = buildMessageTestMenuModel(requestedPage);
+  const result = await sendNativeFlowCard(sock, m, {
+    title: 'OCHA · MESSAGE TEST LAB',
+    subtitle: `OWNER ONLY · KATALOG 16 PENGUJIAN · HALAMAN ${page}/2`,
+    body: 'Pilih salah satu pengujian bernomor. Tombol tambahan menguji quick reply, single-select, dan CTA URL melalui serializer yang sama dengan menu utama.',
+    footer: 'Ocha Lidya AI · Serializer ButtonBuilder',
+    buttons: [
+      { name: 'quick_reply', buttonParamsJson: { display_text: 'Jalankan Native Flow Suite', id: '.test nativeflow' } },
+      { name: 'quick_reply', buttonParamsJson: { display_text: 'Uji Single Select', id: '.test selection' } },
+      { name: 'quick_reply', buttonParamsJson: { display_text: 'Uji Catalog CTA', id: '.test catalog_button' } },
+      {
+        name: 'cta_url',
+        buttonParamsJson: {
+          display_text: 'Website Official',
+          url: 'https://razzaq-ventures-platform.vercel.app/',
+          merchant_url: 'https://razzaq-ventures-platform.vercel.app/',
+          webview_interaction: true,
+        },
+      },
+      {
+        name: 'single_select',
+        buttonParamsJson: {
+          title: 'Pilih pengujian',
+          sections: [
+            {
+              title: page === 1 ? '01–08 · LEGACY & NATIVE' : '09–16 · MEDIA, COMMERCE & RICH',
+              highlight_label: 'TEST SUITE',
+              rows,
+            },
+          ],
+        },
+      },
+    ],
+  });
+  if (result.sent) return result.result;
+  logger.warn(
+    { chat: m.chat, page, reason: result.reason },
+    'Message Test Lab Native Flow unavailable; using numbered text fallback',
+  );
   const body = [
     '*OCHA · MESSAGE TEST LAB*',
     `OWNER ONLY · HALAMAN ${page}/2`,
@@ -137,7 +162,12 @@ export async function sendMessageTestMenu(sock, m, requestedPage = 1) {
       item =>
         `${String(item.number).padStart(2, '0')}. ${item.title} — ${item.description}\n.test select ${item.number}`,
     ),
-    page === 1 ? '\n.test page 2' : '\n.test select all\n.test page 1',
+    '',
+    '.test nativeflow — jalankan Native Flow Suite',
+    '.test selection — uji Single Select',
+    '.test catalog_button — uji tombol katalog',
+    page === 1 ? '.test page 2' : '.test select all\n.test page 1',
+    'Website: https://razzaq-ventures-platform.vercel.app/',
   ].join('\n');
   return m.reply(body);
 }

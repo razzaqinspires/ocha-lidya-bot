@@ -42,3 +42,7 @@ The AC component archive remains independent. No private Ocha serializer/helper 
 ## Dual Git publication
 
 Ocha startup can monitor and publish both roots using the same `GITHUB_PAT`: Ocha itself to `razzaqinspires/ocha-lidya-whatsapp-bot` and the nested AC source to `razzaqinspires/artificial-consciousness-component`. The parent Ocha repository never stages `.private/`; the AC repository has its own `.git` root and does not share the Ocha index. Run `npm run ac:git:setup` once to clone AC history before applying the supplied snapshot, then restart Ocha. The owner-private `.autopush` control is hidden from menus. See [`AUTO_PUSH_TWO_REPOSITORIES.md`](AUTO_PUSH_TWO_REPOSITORIES.md).
+
+## Current menu/runtime pairing — Ocha v1.10.63 / AC v2.1.2
+
+The latest Ocha source adds a shared Native Flow ButtonBuilder adapter, registry-driven multi-level menus, `.order_lumora`, Website Builder `EXCLUSIVE` and Games `TRENDING` labels, and an opt-in local WorkloadTracker with a worker-thread recommendation scorer. No AC/NADI Python source or protocol was changed; only `OCHA_COMPONENT_RELEASE.json#/compatibleOchaVersion` advances to `1.10.63`. The Ocha operator bundle contains `.private/` and remains local-operator-only. Detailed evidence: `docs/RELEASE_REPORT_1.10.63.md` and `docs/ARTIFICIAL_CONSCIOUSNESS_MAINTENANCE_1.10.63.md`.

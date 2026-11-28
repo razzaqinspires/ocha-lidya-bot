@@ -138,3 +138,12 @@ flowchart TD
 ## Runtime path identity (v1.10.62)
 
 `src/core/storage-paths.js` is the shared application-root resolver for runtime persistence. New modules must use `resolveDataPath()` or `resolveProjectPath()` rather than resolving a relative `data/` path from `process.cwd()`.
+
+## Menu Native Flow and recommendation runtime — v1.10.63
+
+- `src/plugins/general/menu.js` builds main and category cards from active plugin descriptors and reads `assets/menu-banner.jpg` for the main card header.
+- `src/core/native-flow-ui.js` validates the host button model and routes it through the integrity-verified private `ButtonBuilder`; public mode is a text-only fallback.
+- `src/plugins/general/order-lumora.js` opens the official product catalog with the supplied product details.
+- `src/core/menu-workload-tracker.js` stores user-opted-in HMAC pseudonymous metadata under `data/private/`; `src/core/menu-recommendation-worker.js` ranks candidate commands in a worker thread.
+- `src/core/plugin-execution.js` records completed plugin usage; `src/plugins/owner/message-test-catalog.js` exposes the unchanged 16-test private lab through the shared host adapter.
+- See `docs/architecture/MENU_RECOMMENDATION_AGENT.md` for data boundaries, worker flow, privacy settings and tests.
