@@ -1,9 +1,9 @@
 import { spawn, execFile } from 'node:child_process';
 import fs from 'node:fs';
-import path from 'node:path';
 import { promisify } from 'node:util';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
 import { logger } from '../core/logger.js';
+import { resolveDataPath } from '../core/storage-paths.js';
 
 const execFileAsync = promisify(execFile);
 let serverProcess = null;
@@ -25,7 +25,7 @@ function config() {
   return getRuntimeSettings().llama;
 }
 function binary() {
-  const local = path.resolve('data/llama/runtime/bin', process.platform === 'win32' ? 'ollama.exe' : 'ollama');
+  const local = resolveDataPath('llama', 'runtime', 'bin', process.platform === 'win32' ? 'ollama.exe' : 'ollama');
   return fs.existsSync(local) ? local : String(config().binary || 'ollama');
 }
 function baseUrl() {
@@ -55,7 +55,7 @@ async function run(command, args, timeoutMs = 120_000) {
     timeout: timeoutMs,
     windowsHide: true,
     maxBuffer: 2 * 1024 * 1024,
-    env: { ...process.env, OLLAMA_HOST: baseUrl(), OLLAMA_MODELS: path.resolve('data/llama/models') },
+    env: { ...process.env, OLLAMA_HOST: baseUrl(), OLLAMA_MODELS: resolveDataPath('llama', 'models') },
   });
   return { stdout: result.stdout || '', stderr: result.stderr || '' };
 }
@@ -113,7 +113,7 @@ function startDetachedServer() {
     detached: true,
     stdio: 'ignore',
     windowsHide: true,
-    env: { ...process.env, OLLAMA_HOST: baseUrl(), OLLAMA_MODELS: path.resolve('data/llama/models') },
+    env: { ...process.env, OLLAMA_HOST: baseUrl(), OLLAMA_MODELS: resolveDataPath('llama', 'models') },
   });
   child.once('error', error => {
     status = { ...status, serverRunning: false, lastError: String(error.message || error).slice(0, 240) };

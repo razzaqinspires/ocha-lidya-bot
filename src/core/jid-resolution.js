@@ -1,9 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { resolveDataPath } from './storage-paths.js';
 
 const PN_SUFFIX = '@s.whatsapp.net';
 const LID_SUFFIX = '@lid';
-const OWNER_LID_MAP_FILE = path.resolve('data/owner-lid-map.jsonl');
+const OWNER_LID_MAP_FILE = resolveDataPath('owner-lid-map.jsonl');
 const MAX_OWNER_LID_MAPPINGS = 32;
 const ownerLidToPn = new Map();
 let ownerLidMapLoadPromise;
@@ -14,8 +15,12 @@ function normalizeJid(value) {
   return value.trim().replace(/:\d+(?=@)/, '');
 }
 
-function isPn(value) { return normalizeJid(value).endsWith(PN_SUFFIX); }
-function isLid(value) { return normalizeJid(value).endsWith(LID_SUFFIX); }
+function isPn(value) {
+  return normalizeJid(value).endsWith(PN_SUFFIX);
+}
+function isLid(value) {
+  return normalizeJid(value).endsWith(LID_SUFFIX);
+}
 
 function normalizePhone(value) {
   let digits = String(value || '').replace(/[^0-9]/g, '');
@@ -78,15 +83,20 @@ async function rememberVerifiedOwnerLids(lids, pn, ownerNumber) {
   }
   if (!changed) return;
   while (ownerLidToPn.size > MAX_OWNER_LID_MAPPINGS) ownerLidToPn.delete(ownerLidToPn.keys().next().value);
-  const write = ownerLidMapWriteQueue.catch(() => {}).then(async () => {
-    await fs.mkdir(path.dirname(OWNER_LID_MAP_FILE), { recursive: true, mode: 0o700 });
-    const body = [...ownerLidToPn.entries()].map(([lid, mappedPn]) => JSON.stringify({ lid, pn: mappedPn, updatedAt: new Date().toISOString() })).join('\n') + '\n';
-    const temp = `${OWNER_LID_MAP_FILE}.${process.pid}.tmp`;
-    await fs.writeFile(temp, body, { mode: 0o600 });
-    await fs.chmod(temp, 0o600).catch(() => {});
-    await fs.rename(temp, OWNER_LID_MAP_FILE);
-    await fs.chmod(OWNER_LID_MAP_FILE, 0o600).catch(() => {});
-  });
+  const write = ownerLidMapWriteQueue
+    .catch(() => {})
+    .then(async () => {
+      await fs.mkdir(path.dirname(OWNER_LID_MAP_FILE), { recursive: true, mode: 0o700 });
+      const body =
+        [...ownerLidToPn.entries()]
+          .map(([lid, mappedPn]) => JSON.stringify({ lid, pn: mappedPn, updatedAt: new Date().toISOString() }))
+          .join('\n') + '\n';
+      const temp = `${OWNER_LID_MAP_FILE}.${process.pid}.tmp`;
+      await fs.writeFile(temp, body, { mode: 0o600 });
+      await fs.chmod(temp, 0o600).catch(() => {});
+      await fs.rename(temp, OWNER_LID_MAP_FILE);
+      await fs.chmod(OWNER_LID_MAP_FILE, 0o600).catch(() => {});
+    });
   ownerLidMapWriteQueue = write.catch(() => {});
   await write;
 }

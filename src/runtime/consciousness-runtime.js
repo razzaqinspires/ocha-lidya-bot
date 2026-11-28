@@ -5,8 +5,9 @@ import fs from 'node:fs/promises';
 import net from 'node:net';
 import { resolveNadiComponent } from './nadi-component.js';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
+import { getProjectRoot, resolveProjectPath } from '../core/storage-paths.js';
 
-const ROOT = process.cwd();
+const ROOT = getProjectRoot();
 const DEFAULT_HEARTBEAT_MS = 1000;
 const HEARTBEAT_MS = Math.max(
   250,
@@ -117,7 +118,7 @@ async function choosePort() {
 }
 
 async function writeRuntimeConfig(componentRoot, port) {
-  const dataDir = path.resolve(getRuntimeSettings().nadi.dataDir || path.join(ROOT, 'data', 'consciousness'));
+  const dataDir = resolveProjectPath(getRuntimeSettings().nadi.dataDir, path.join(ROOT, 'data', 'consciousness'));
   const configDir = path.join(os.homedir(), '.ocha', 'config', 'nadi');
   await fs.mkdir(dataDir, { recursive: true });
   await fs.mkdir(configDir, { recursive: true });

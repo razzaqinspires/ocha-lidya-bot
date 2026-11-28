@@ -11,6 +11,7 @@ import {
 import setmenu, { setMenuTestHooks } from '../src/plugins/owner/setmenu.js';
 import { menuButtonTestHooks } from '../src/plugins/general/menu.js';
 import { configDefaults } from '../src/config.js';
+import { resetPrivateRuntimeLoaderForTests } from '../src/private-runtime/loader.js';
 
 const plugins = [
   { name: 'zeta', category: 'general', description: 'Last command' },
@@ -121,4 +122,30 @@ test('native-flow menu follows description visibility and keeps executable IDs u
   assert.doesNotMatch(hiddenAlpha, /First command/);
   assert.match(visibleAlpha, /First command/);
   assert.match(visibleAlpha, /\"id\":\"\.alpha\"/);
+});
+
+test('setmenu does not mistake the public text compatibility adapter for Native Flow support', async () => {
+  resetPrivateRuntimeLoaderForTests();
+  let interactiveCalled = false;
+  const replies = [];
+  const result = await setMenuTestHooks.sendPicker(
+    {
+      sendInteractive: async () => {
+        interactiveCalled = true;
+      },
+    },
+    {
+      chat: '6283193905842@s.whatsapp.net',
+      reply: async text => {
+        replies.push(text);
+        return true;
+      },
+    },
+    { title: 'test' },
+    'fallback instructions',
+    'test',
+  );
+  assert.equal(interactiveCalled, false);
+  assert.deepEqual(replies, ['fallback instructions']);
+  assert.equal(result, true);
 });

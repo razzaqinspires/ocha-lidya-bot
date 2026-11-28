@@ -33,13 +33,21 @@ test('owner .joingc joins muted; owner .mute off inside the target group activat
     let acceptedCode = '';
     const sock = {
       groupGetInviteInfo: async code => ({ ...preview }),
-      groupAcceptInvite: async code => { acceptedCode = code; return groupId; },
-      groupMetadata: async id => ({ ...preview, participants: [{ id: '6281111111111@s.whatsapp.net' }] })
+      groupAcceptInvite: async code => {
+        acceptedCode = code;
+        return groupId;
+      },
+      groupMetadata: async id => ({ ...preview, participants: [{ id: '6281111111111@s.whatsapp.net' }] }),
     };
     const replies = [];
     const m = { sender: '6283193905842@s.whatsapp.net', reply: async text => replies.push(text) };
 
-    await joingc.execute({ sock, m, args: ['https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv'] , text: 'https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv' });
+    await joingc.execute({
+      sock,
+      m,
+      args: ['https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv'],
+      text: 'https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv',
+    });
     assert.equal(acceptedCode, 'AbCdEfGhIjKlMnOpQrStUv');
     assert.equal(config.getConfig().features.lastJoinedGroupId, '');
     assert.equal(control.getGroupInteractionState(groupId).muted, true, 'newly joined group is muted by default');
@@ -57,41 +65,75 @@ test('owner .joingc joins muted; owner .mute off inside the target group activat
     await groupInfo.execute({
       sock,
       m: { isGroup: false, isOwner: false, reply: async text => unauthorizedReplies.push(text) },
-      args: []
+      args: [],
     });
     assert.match(unauthorizedReplies.at(-1), /hanya tersedia untuk owner terverifikasi/);
     await groupInfo.execute({
       sock,
-      m: { isGroup: false, isOwner: true, reply: async () => {}, replyWithSession: async text => { groupList = text; } },
-      args: []
+      m: {
+        isGroup: false,
+        isOwner: true,
+        reply: async () => {},
+        replyWithSession: async text => {
+          groupList = text;
+        },
+      },
+      args: [],
     });
     assert.match(groupList, /Status seluruh grup: 1 aktif · 0 mute/);
-    assert.match(groupList, /Ocha Community.*AKTIF/);
+    assert.match(groupList, /Ocha Community.*AKTIF · OVERRIDE/);
+    assert.match(groupList, new RegExp(groupId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     const otherGroup = '120363999999999999-9876543210@g.us';
-    assert.equal(policy.shouldSuppressGroupInteraction({ isGroup: true, chat: otherGroup }, config.getConfig()), true, 'other groups stay muted');
+    assert.equal(
+      policy.shouldSuppressGroupInteraction({ isGroup: true, chat: otherGroup }, config.getConfig()),
+      true,
+      'other groups stay muted',
+    );
     assert.match(replies.at(-1), /Ocha sekarang aktif/);
 
     await mute.execute({ m: { ...m, isGroup: true, chat: groupId }, args: ['on'] });
     assert.equal(control.getGroupInteractionState(groupId).muted, true);
     await groupInfo.execute({
       sock,
-      m: { isGroup: false, isOwner: true, reply: async () => {}, replyWithSession: async text => { groupList = text; } },
-      args: []
+      m: {
+        isGroup: false,
+        isOwner: true,
+        reply: async () => {},
+        replyWithSession: async text => {
+          groupList = text;
+        },
+      },
+      args: [],
     });
     assert.match(groupList, /Status seluruh grup: 0 aktif · 1 mute/);
-    assert.match(groupList, /Ocha Community.*MUTE/);
+    assert.match(groupList, /Ocha Community.*MUTE · OVERRIDE/);
     await groupMetadata.upsertGroupMetadata({ id: otherGroup, subject: 'Private Elsewhere', participants: [] });
     let nonOwnerGroupDetail = '';
     await groupInfo.execute({
       sock,
-      m: { isGroup: true, isOwner: false, chat: groupId, reply: async text => { nonOwnerGroupDetail = text; } },
-      args: [otherGroup]
+      m: {
+        isGroup: true,
+        isOwner: false,
+        chat: groupId,
+        reply: async text => {
+          nonOwnerGroupDetail = text;
+        },
+      },
+      args: [otherGroup],
     });
-    assert.match(nonOwnerGroupDetail, /Ocha Community/, 'non-owner sees only the current group even if another Group JID is supplied');
+    assert.match(
+      nonOwnerGroupDetail,
+      /Ocha Community/,
+      'non-owner sees only the current group even if another Group JID is supplied',
+    );
     assert.doesNotMatch(nonOwnerGroupDetail, /Private Elsewhere/);
     await mute.execute({ m, args: ['off', 'all'] });
     assert.equal(config.getConfig().features.groupsMuted, true, 'bulk activation is rejected');
-    assert.equal(control.getGroupInteractionState(groupId).muted, true, 'group remains muted after bulk activation rejection');
+    assert.equal(
+      control.getGroupInteractionState(groupId).muted,
+      true,
+      'group remains muted after bulk activation rejection',
+    );
     await mute.execute({ m, args: ['on', 'all'] });
     assert.equal(config.getConfig().features.groupsMuted, true);
     assert.deepEqual(config.getConfig().features.groupMuteOverrides, {});
@@ -112,14 +154,23 @@ test('joingc rejects non-WhatsApp invite URLs before making protocol calls', asy
     let called = false;
     const replies = [];
     await plugin.execute({
-      sock: { groupAcceptInvite: async () => { called = true; return groupId; } },
+      sock: {
+        groupAcceptInvite: async () => {
+          called = true;
+          return groupId;
+        },
+      },
       m: { sender: '6283193905842@s.whatsapp.net', reply: async text => replies.push(text) },
       args: ['https://evil.example/AbCdEfGhIjKlMnOpQrStUv'],
-      text: 'https://evil.example/AbCdEfGhIjKlMnOpQrStUv'
+      text: 'https://evil.example/AbCdEfGhIjKlMnOpQrStUv',
     });
     assert.equal(called, false);
     assert.match(replies.at(-1), /Hanya tautan resmi/);
-    await assert.rejects(() => import(source('core/group-control.js')).then(module => module.setGroupInteractionMuted('not-a-group', false)), /Group ID tidak valid/);
+    await assert.rejects(
+      () =>
+        import(source('core/group-control.js')).then(module => module.setGroupInteractionMuted('not-a-group', false)),
+      /Group ID tidak valid/,
+    );
   } finally {
     process.chdir(original);
     await fs.rm(temporary, { recursive: true, force: true });

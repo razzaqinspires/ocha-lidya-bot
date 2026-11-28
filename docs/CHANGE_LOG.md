@@ -1,3 +1,19 @@
+## v1.10.62 — Durable group controls and setmenu Native Flow repair — 2026-11-28
+
+- Serialize every `updateConfig()` and `replaceConfig()` mutation through one in-process queue. Mutators now clone the latest committed snapshot only after the preceding append completes, preventing concurrent `.setmenu` writes from erasing a per-group `.mute off` override (or vice versa).
+- Anchor persistent application paths to the repository root with `src/core/storage-paths.js`. Move journal, replica, checkpoint, group metadata, contact index, provider-key vault, model catalogue/worker, Llama runtime/model files, Roo vault, NADI source/data, kernel telemetry/dashboard, rental evidence and website asset paths away from implicit `process.cwd()` resolution.
+- Fix the private Native Flow runtime metadata mismatch: synchronize root/private package version, manifest and adapter version to `1.10.62` while retaining all four original private-source files byte-identically. The previous mismatch caused private runtime integrity verification to reject the bundle and Ocha to use the text-only compatibility serializer.
+- Update `.setmenu` so it checks the validated private runtime capability before attempting Native Flow. Public compatibility mode now returns explicit text instructions and logs why the picker is unavailable instead of presenting a text-only send as an interactive picker. All picker fallback failures are logged.
+- Improve `.groupinfo` diagnostics: display the complete Group JID, per-group `OVERRIDE` versus global `DEFAULT`, global mute default and explicit override count.
+- Add restart/concurrency regression tests covering simultaneous menu and group-mute mutations, process-restart replay, stable working-directory-independent storage paths, and Native Flow compatibility fallback.
+- AC v2.1.2 Python source and NADI HTTP API v1 remain unchanged; update only the paired `compatibleOchaVersion` release metadata. A maintenance review confirms this database/menu change does not justify an unrelated AC algorithm change.
+
+### Validation
+
+- Focused config/group/menu/private-runtime/NADI integration tests: results recorded in `docs/RELEASE_REPORT_1.10.62.md`.
+- Private source manifest: 4/4 immutable source copies verified. Live private serializer import remains dependent on the Baileys peer dependency.
+- The local workspace database audit found 9/9 valid config events, an identical replica and matching checkpoint. All nine snapshots have `groupsMuted=true` with no per-group override; `group-metadata.jsonl` is absent, so production group #4 cannot be mapped from this snapshot. See `docs/DATABASE_AUDIT_1.10.62.md`.
+
 ## v1.10.61 — Local Llama final fallback and affect mood profile
 
 - Add Ollama runtime preflight to `npm start`/`npm run dev`: detect the local runtime and invoke the official platform installer when enabled and missing; the model server is never started during startup.

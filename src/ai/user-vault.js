@@ -5,6 +5,7 @@ import readline from 'node:readline';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
+import { resolveProjectPath } from '../core/storage-paths.js';
 
 const VERSION = 1;
 const locks = new Map();
@@ -31,7 +32,7 @@ function userKey(userId) {
   return hash(normalizeUserId(userId));
 }
 function rootDirectory() {
-  return path.resolve(getRuntimeSettings().paths.rooRoot || path.join(process.cwd(), 'data', 'roo'));
+  return resolveProjectPath(getRuntimeSettings().paths.rooRoot, 'data/roo');
 }
 function safeChild(parent, child) {
   const resolved = path.resolve(parent, child);

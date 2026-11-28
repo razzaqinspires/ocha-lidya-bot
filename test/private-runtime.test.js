@@ -8,6 +8,7 @@ import {
   getPrivateRuntimeStatus,
   resetPrivateRuntimeLoaderForTests,
 } from '../src/private-runtime/loader.js';
+import { PRIVATE_RUNTIME_VERSION, verifyPrivateSourceManifest } from '../.private/ocha-private-runtime/index.js';
 
 let baileysPeerAvailable = true;
 try {
@@ -22,6 +23,14 @@ const missingRuntimeRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-private
 process.env.OCHA_PRIVATE_RUNTIME_REQUIRED = '0';
 process.env.OCHA_PRIVATE_RUNTIME_PATH = missingRuntimeRoot;
 const publicRuntime = await loadPrivateRuntime();
+
+test('bundled private runtime metadata and immutable source manifest are synchronized', async () => {
+  const packageJson = JSON.parse(await fs.readFile('.private/ocha-private-runtime/package.json', 'utf8'));
+  const manifest = JSON.parse(await fs.readFile('.private/ocha-private-runtime/manifest.json', 'utf8'));
+  assert.equal(packageJson.version, PRIVATE_RUNTIME_VERSION);
+  assert.equal(manifest.version, PRIVATE_RUNTIME_VERSION);
+  assert.deepEqual(await verifyPrivateSourceManifest(), { verified: true, files: 4 });
+});
 
 test('public installation uses compatibility mode when the local private runtime is absent', () => {
   assert.equal(publicRuntime, null);

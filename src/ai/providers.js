@@ -4,10 +4,11 @@ import crypto from 'node:crypto';
 import { appendRecord, getRecords } from '../core/database.js';
 import { logger } from '../core/logger.js';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
+import { resolveDataPath } from '../core/storage-paths.js';
 import { generateWithChatNivo, getChatNivoInferenceStatus } from '../integrations/chatnivo/inference.js';
 import { generateWithLlama, getLlamaRuntimeStatus } from './llama-runtime.js';
 
-const VAULT = path.resolve('data/secrets/provider-keys.json');
+const VAULT = resolveDataPath('secrets', 'provider-keys.json');
 const PROVIDERS = {
   groq: {
     env: 'GROQ_API_KEY',

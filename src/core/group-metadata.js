@@ -2,8 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { logger } from './logger.js';
 import { addContactsFromPnJids } from './contacts.js';
+import { resolveDataPath } from './storage-paths.js';
 
-const FILE = path.resolve('data/group-metadata.jsonl');
+const FILE = resolveDataPath('group-metadata.jsonl');
 const groups = new Map();
 let initialized = false;
 let bootstrapComplete = false;
@@ -26,7 +27,14 @@ function participantValues(raw) {
   if (typeof raw === 'string') raw = { id: raw };
   if (!raw || typeof raw !== 'object') return null;
   const id = typeof raw.id === 'string' ? raw.id.replace(/:\d+(?=@)/, '') : null;
-  const phoneNumber = cleanPn(raw.phoneNumber || raw.phone_number || raw.pn || raw.participantPn || raw.participantAlt || (id?.endsWith('@s.whatsapp.net') ? id : null));
+  const phoneNumber = cleanPn(
+    raw.phoneNumber ||
+      raw.phone_number ||
+      raw.pn ||
+      raw.participantPn ||
+      raw.participantAlt ||
+      (id?.endsWith('@s.whatsapp.net') ? id : null),
+  );
   const lid = cleanLid(raw.lid || (id?.endsWith('@lid') ? id : null));
   const stableId = id || lid || phoneNumber;
   if (!stableId) return null;
@@ -34,14 +42,21 @@ function participantValues(raw) {
     id: stableId,
     ...(phoneNumber ? { phoneNumber } : {}),
     ...(lid ? { lid } : {}),
-    username: typeof raw.username === 'string' ? raw.username : (typeof raw.participant_username === 'string' ? raw.participant_username : ''),
-    admin: raw.admin === 'superadmin' || raw.admin === 'admin' ? raw.admin : (raw.admin || null)
+    username:
+      typeof raw.username === 'string'
+        ? raw.username
+        : typeof raw.participant_username === 'string'
+          ? raw.participant_username
+          : '',
+    admin: raw.admin === 'superadmin' || raw.admin === 'admin' ? raw.admin : raw.admin || null,
   };
 }
 function groupSnapshot(meta = {}) {
   const id = typeof meta.id === 'string' ? meta.id : '';
   if (!id.endsWith('@g.us')) return null;
-  const participants = (Array.isArray(meta.participants) ? meta.participants : []).map(participantValues).filter(Boolean);
+  const participants = (Array.isArray(meta.participants) ? meta.participants : [])
+    .map(participantValues)
+    .filter(Boolean);
   return {
     id,
     subject: String(meta.subject || meta.name || ''),
@@ -59,7 +74,7 @@ function groupSnapshot(meta = {}) {
     memberAddMode: Boolean(meta.memberAddMode),
     addressingMode: String(meta.addressingMode || ''),
     lastSyncedAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
+    updatedAt: new Date().toISOString(),
   };
 }
 function append(operation) {
@@ -70,30 +85,41 @@ function append(operation) {
 async function appendEvent(event) {
   await append(async () => {
     const handle = await fs.open(FILE, 'a', 0o600);
-    try { await handle.writeFile(`${JSON.stringify({ ts: new Date().toISOString(), ...event })}\n`); await handle.sync(); }
-    finally { await handle.close(); }
+    try {
+      await handle.writeFile(`${JSON.stringify({ ts: new Date().toISOString(), ...event })}\n`);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
   });
 }
 
 function indexParticipant(group, participant) {
   const keys = [participant.id, participant.phoneNumber, participant.lid].filter(Boolean);
-  return group.participants.findIndex(existing => [existing.id, existing.phoneNumber, existing.lid].some(v => v && keys.includes(v)));
+  return group.participants.findIndex(existing =>
+    [existing.id, existing.phoneNumber, existing.lid].some(v => v && keys.includes(v)),
+  );
 }
 async function indexContacts(participants) {
   await addContactsFromPnJids(participants.map(participant => participant.phoneNumber).filter(Boolean));
 }
 function replay(event) {
   const p = event.payload || {};
-  if (event.type === 'group.bootstrap.complete') { bootstrapComplete = true; return; }
+  if (event.type === 'group.bootstrap.complete') {
+    bootstrapComplete = true;
+    return;
+  }
   if (event.type === 'group.upsert' && p.group?.id) groups.set(p.group.id, p.group);
-  else if (event.type === 'group.update' && p.id && groups.has(p.id)) groups.set(p.id, { ...groups.get(p.id), ...p.fields, updatedAt: event.ts });
+  else if (event.type === 'group.update' && p.id && groups.has(p.id))
+    groups.set(p.id, { ...groups.get(p.id), ...p.fields, updatedAt: event.ts });
   else if (event.type === 'group.participants' && p.id && groups.has(p.id)) {
     const group = groups.get(p.id);
     for (const participant of p.participants || []) {
       const index = indexParticipant(group, participant);
       if (p.action === 'remove' && index >= 0) group.participants.splice(index, 1);
       else if (p.action === 'add' && index < 0) group.participants.push(participant);
-      else if (index >= 0 && ['modify', 'promote', 'demote'].includes(p.action)) group.participants[index] = { ...group.participants[index], ...participant };
+      else if (index >= 0 && ['modify', 'promote', 'demote'].includes(p.action))
+        group.participants[index] = { ...group.participants[index], ...participant };
     }
     group.size = group.participants.length;
     group.updatedAt = event.ts;
@@ -106,17 +132,27 @@ export async function initializeGroupMetadata() {
   const initialHandle = await fs.open(FILE, 'a', 0o600);
   await initialHandle.close();
   let raw = '';
-  try { raw = await fs.readFile(FILE, 'utf8'); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  try {
+    raw = await fs.readFile(FILE, 'utf8');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   for (const [index, line] of raw.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
-    try { replay(JSON.parse(line)); }
-    catch (error) { logger.warn({ line: index + 1, err: error }, 'Invalid group metadata JSONL event skipped'); }
+    try {
+      replay(JSON.parse(line));
+    } catch (error) {
+      logger.warn({ line: index + 1, err: error }, 'Invalid group metadata JSONL event skipped');
+    }
   }
   initialized = true;
   // Group cache is a secondary source for the permanent contact index.
   // Replaying metadata never removes a contact and deduplication is handled by contact.jsonl.
-  await addContactsFromPnJids([...groups.values()].flatMap(group => [group.ownerPn, ...(group.participants || []).map(participant => participant.phoneNumber)].filter(Boolean)));
+  await addContactsFromPnJids(
+    [...groups.values()].flatMap(group =>
+      [group.ownerPn, ...(group.participants || []).map(participant => participant.phoneNumber)].filter(Boolean),
+    ),
+  );
   logger.info({ count: groups.size, file: FILE }, 'Group metadata cache restored');
   return { count: groups.size };
 }
@@ -144,7 +180,20 @@ export async function updateGroupMetadata(id, fields = {}) {
   const current = groups.get(id);
   if (!current) return null;
   const safe = {};
-  for (const key of ['subject', 'desc', 'announce', 'restrict', 'size', 'owner', 'ownerPn', 'creation', 'joinApprovalMode', 'memberAddMode', 'isCommunity', 'isCommunityAnnounce']) {
+  for (const key of [
+    'subject',
+    'desc',
+    'announce',
+    'restrict',
+    'size',
+    'owner',
+    'ownerPn',
+    'creation',
+    'joinApprovalMode',
+    'memberAddMode',
+    'isCommunity',
+    'isCommunityAnnounce',
+  ]) {
     if (fields[key] !== undefined) safe[key] = fields[key];
   }
   if (!Object.keys(safe).length) return structuredClone(current);
@@ -161,7 +210,8 @@ export async function applyGroupParticipantsUpdate({ id, participants = [], acti
   const current = groups.get(id);
   if (!current) return null;
   const normalized = participants.map(participantValues).filter(Boolean);
-  if (!normalized.length || !['add', 'remove', 'modify', 'promote', 'demote'].includes(action)) return structuredClone(current);
+  if (!normalized.length || !['add', 'remove', 'modify', 'promote', 'demote'].includes(action))
+    return structuredClone(current);
   await appendEvent({ type: 'group.participants', payload: { id, action, participants: normalized } });
   const next = structuredClone(current);
   for (const participant of normalized) {
@@ -188,7 +238,9 @@ export async function deleteGroupMetadata(id, reason = 'bot-left-group') {
   return true;
 }
 
-export function isGroupBootstrapComplete() { return bootstrapComplete; }
+export function isGroupBootstrapComplete() {
+  return bootstrapComplete;
+}
 export async function markGroupBootstrapComplete() {
   if (!initialized) await initializeGroupMetadata();
   if (bootstrapComplete) return false;
@@ -201,6 +253,12 @@ export function getGroupMetadata(id) {
   const value = groups.get(id);
   return value ? structuredClone(value) : null;
 }
-export function listGroupMetadata() { return [...groups.values()].map(value => structuredClone(value)); }
-export function hasGroupMetadata(id) { return groups.has(id); }
-export function getGroupMetadataFilePath() { return FILE; }
+export function listGroupMetadata() {
+  return [...groups.values()].map(value => structuredClone(value));
+}
+export function hasGroupMetadata(id) {
+  return groups.has(id);
+}
+export function getGroupMetadataFilePath() {
+  return FILE;
+}

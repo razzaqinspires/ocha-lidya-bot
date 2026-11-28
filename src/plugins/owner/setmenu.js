@@ -2,6 +2,8 @@ import { getConfig, updateConfig, configDefaults } from '../../config.js';
 import { getPrefixes } from '../../core/prefix.js';
 import { isVerifiedOwnerMessage } from '../../core/identity.js';
 import { MENU_FONTS, MENU_TEMPLATES, applyMenuFont } from '../../core/menu-renderer.js';
+import { logger } from '../../core/logger.js';
+import { getPrivateRuntimeStatus } from '../../private-runtime/loader.js';
 
 const TEMPLATE_NAMES = Object.keys(MENU_TEMPLATES);
 const FONT_NAMES = Object.keys(MENU_FONTS);
@@ -128,6 +130,30 @@ function settingsSummary(menu) {
   ].join('\n');
 }
 
+async function sendPicker(sock, m, payload, fallbackText, label = 'settings') {
+  const runtime = getPrivateRuntimeStatus();
+  const nativeFlowReady =
+    runtime.available === true &&
+    runtime.capabilities.includes('native_flow_interactive_messages') &&
+    typeof sock?.sendInteractive === 'function';
+  if (!nativeFlowReady) {
+    logger.warn(
+      { chat: m.chat, runtimeMode: runtime.mode, reason: runtime.reason },
+      `Setmenu ${label} picker unavailable; using text instructions`,
+    );
+    return m.reply(fallbackText);
+  }
+  try {
+    return await sock.sendInteractive(m.chat, payload, m);
+  } catch (error) {
+    logger.warn(
+      { err: error, chat: m.chat, runtimeVersion: runtime.version },
+      `Setmenu ${label} picker failed; using text instructions`,
+    );
+    return m.reply(fallbackText);
+  }
+}
+
 async function showPicker(sock, m, menu) {
   const prefix = commandPrefix();
   const payload = {
@@ -145,12 +171,7 @@ async function showPicker(sock, m, menu) {
       },
     ],
   };
-  if (typeof sock?.sendInteractive === 'function') {
-    try {
-      return await sock.sendInteractive(m.chat, payload, m);
-    } catch {}
-  }
-  return m.reply(`${settingsSummary(menu)}\n\n${usageText(prefix)}`);
+  return sendPicker(sock, m, payload, `${settingsSummary(menu)}\n\n${usageText(prefix)}`, 'main');
 }
 
 function usageText(prefix) {
@@ -246,12 +267,13 @@ export default {
             },
           ],
         };
-        if (typeof sock?.sendInteractive === 'function') {
-          try {
-            return await sock.sendInteractive(m.chat, payload, m);
-          } catch {}
-        }
-        return m.reply(`Urutan saat ini: ${menu.order}\nGunakan .setmenu order category|az|za`);
+        return sendPicker(
+          sock,
+          m,
+          payload,
+          `Urutan saat ini: ${menu.order}\nGunakan .setmenu order category|az|za`,
+          'order',
+        );
       }
       await persistMenuSetting(
         m,
@@ -291,12 +313,13 @@ export default {
             },
           ],
         };
-        if (typeof sock?.sendInteractive === 'function') {
-          try {
-            return await sock.sendInteractive(m.chat, payload, m);
-          } catch {}
-        }
-        return m.reply(`${usageText(prefix)}\nBatas saat ini: ${menu.pagination.pageSize}`);
+        return sendPicker(
+          sock,
+          m,
+          payload,
+          `${usageText(prefix)}\nBatas saat ini: ${menu.pagination.pageSize}`,
+          'limit',
+        );
       }
       const limit = Number(rawValue);
       if (!Number.isInteger(limit) || limit < 10 || limit > 200)
@@ -329,12 +352,7 @@ export default {
             },
           ],
         };
-        if (typeof sock?.sendInteractive === 'function') {
-          try {
-            return await sock.sendInteractive(m.chat, payload, m);
-          } catch {}
-        }
-        return m.reply(`${usageText(prefix)}\nJarak saat ini: ${menu.spacing}`);
+        return sendPicker(sock, m, payload, `${usageText(prefix)}\nJarak saat ini: ${menu.spacing}`, 'spacing');
       }
       const spacing = Number(rawValue);
       if (!Number.isInteger(spacing) || spacing < 0 || spacing > 3)
@@ -375,4 +393,4 @@ export default {
   },
 };
 
-export const setMenuTestHooks = Object.freeze({ buildSettingsSections, settingsSummary, usageText });
+export const setMenuTestHooks = Object.freeze({ buildSettingsSections, settingsSummary, usageText, sendPicker });

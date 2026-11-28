@@ -8,6 +8,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { getConfig } from '../core/config.js';
 import { logger } from '../core/logger.js';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
+import { resolveProjectPath } from '../core/storage-paths.js';
 
 const execFile = promisify(execFileCallback);
 const MAX_PROJECTS_PER_USER = 40;
@@ -146,7 +147,7 @@ function configuredProjectRoot() {
       configured = getConfig().codeLab?.projectLibraryRoot || '';
     } catch {}
   }
-  return configured ? path.resolve(configured) : '';
+  return configured ? resolveProjectPath(configured) : '';
 }
 function legacyProjectRoot() {
   return process.getuid?.() === 0
@@ -156,7 +157,7 @@ function legacyProjectRoot() {
 function rootPath() {
   const configured = configuredProjectRoot();
   if (configured) return configured;
-  return path.resolve(getRuntimeSettings().paths.rooRoot || path.join(process.cwd(), 'data', 'roo'));
+  return resolveProjectPath(getRuntimeSettings().paths.rooRoot, 'data/roo');
 }
 
 async function ensureRealDirectory(directory, mode = 0o700) {

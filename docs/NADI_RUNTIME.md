@@ -37,7 +37,7 @@ Operational settings belong in `config/runtime.json`, not `.env`. The current pa
 
 Other optional NADI fields are `home`, `sha256`, `baseUrl`, `dataDir`, and `pythonBin`. Leave them omitted or empty to use documented defaults. `paths.kernelDashboardDir`, `paths.kernelTelemetryFile`, `paths.rooRoot`, `privateRuntime.required`, `privateRuntime.path`, `rentalApi.*`, and `tooling.*` are also configured in this file. See `config/runtime.json` for the complete active settings.
 
-The current `sourceDir` selects the co-located AC v2.1.1 source. The supplied source archive has no `.git` metadata, so no new upstream commit SHA is claimed for that snapshot. The `ref` remains the pinned remote fallback if `sourceDir` is cleared. Do not enable `nadi.update` or change the pin without reviewing the new component source and compatibility marker.
+The current `sourceDir` selects the co-located AC v2.1.2 source. The supplied source archive has no `.git` metadata, so no new upstream commit SHA is claimed for that snapshot. The `ref` remains the pinned remote fallback if `sourceDir` is cleared. Do not enable `nadi.update` or change the pin without reviewing the new component source and compatibility marker.
 
 Legacy environment overrides such as `OCHA_NADI_SOURCE_DIR`, `OCHA_NADI_REF`, and `OCHA_NADI_PORT` remain accepted for compatibility with old deployments and tests. They are not standard `.env` settings and the recommended deployment configuration is `config/runtime.json`.
 

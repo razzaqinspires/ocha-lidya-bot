@@ -21,6 +21,7 @@ const DEFAULTS = Object.freeze({
     pythonBin: '',
   },
   paths: {
+    dataDirectory: 'data',
     kernelDashboardDir: 'data/kernel',
     kernelTelemetryFile: 'data/kernel/telemetry.json',
     projectLibraryRoot: '',
@@ -161,6 +162,7 @@ export function getRuntimeSettings() {
       pythonBin: envString(environment, 'OCHA_PYTHON_BIN', file.nadi.pythonBin),
     },
     paths: {
+      dataDirectory: String(file.paths.dataDirectory || 'data'),
       kernelDashboardDir: envString(environment, 'OCHA_KERNEL_DASHBOARD_DIR', file.paths.kernelDashboardDir),
       kernelTelemetryFile: envString(environment, 'OCHA_KERNEL_TELEMETRY_FILE', file.paths.kernelTelemetryFile),
       projectLibraryRoot: envString(environment, 'OCHA_PROJECT_LIBRARY_ROOT', file.paths.projectLibraryRoot),

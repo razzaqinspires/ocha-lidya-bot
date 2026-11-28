@@ -4,7 +4,11 @@
 
 ## Repository map and verified snapshot status
 
-The current local operator source snapshot is **v1.10.60**, based on the supplied v1.10.59 workspace. The independent Artificial Consciousness Component remains **v2.1.1**; its Python runtime source is unchanged and only its paired compatibility metadata is advanced to Ocha v1.10.60. Neither extracted workspace contains `.git` metadata, so no new commit SHA or remote push is claimed. The previously observed public Ocha `main` version is historical context only; the local package is not a Git checkout and must be reconciled through a reviewed Git diff and authenticated clone before any upstream push.
+## Ocha v1.10.62 — group mute persistence and `.setmenu` recovery
+
+Configuration snapshot mutations are now serialized to prevent concurrent menu and group-mute changes from overwriting each other. Runtime paths are anchored to the application root so restarting from another terminal directory reopens the same journal/cache. `.groupinfo` displays full Group JIDs and indicates whether each mute result comes from a per-group override or the global default. `.setmenu` now requires an integrity-verified private runtime with the Native Flow capability; it reports a text fallback when that capability is unavailable. See [`docs/RELEASE_REPORT_1.10.62.md`](docs/RELEASE_REPORT_1.10.62.md), [`docs/GROUP_MUTE_AND_MESSAGE_FLOW.md`](docs/GROUP_MUTE_AND_MESSAGE_FLOW.md), and [`docs/NADI_MAINTENANCE_REPORT_2.1.2.md`](docs/NADI_MAINTENANCE_REPORT_2.1.2.md).
+
+The current local operator source snapshot is **v1.10.62**, based on the supplied v1.10.61 workspace. The independent Artificial Consciousness Component remains **v2.1.2** with NADI HTTP API v1; its Python source is unchanged by the v1.10.62 persistence/menu maintenance pairing. The uploaded workspace contains no `.git` metadata, so no new commit SHA or remote push is claimed. The previously observed public Ocha `main` version is historical context only; the local package is not a Git checkout and must be reconciled through a reviewed Git diff and authenticated clone before any upstream push.
 
 ```mermaid
 flowchart TD
@@ -15,6 +19,7 @@ flowchart TD
   AI --> VAULT[Per-user context and encrypted vault]
   AI --> LLM[Groq / Gemini / DeepSeek / OpenAI]
   LLM -. final fallback after chain exhaustion .-> CN[ChatNivo optional inference adapter]
+  CN -. last-resort fallback .-> LLAMA[Local Ollama / Llama runtime]
   PL --> ACIE[ACIE virtual command integration]
   ACIE --> INTAKE[Immutable intake + static analysis]
   INTAKE --> GOV[Governance and approval gates]
@@ -38,7 +43,7 @@ The private package manifest retains the four SHA-256 values and `original-sourc
 
 ## Two independent base projects and one release command
 
-Paired releases produce two independent source bases: `ocha-lidya-bot` (Node.js) and `artificial-consciousness-component` (Python), connected through NADI HTTP API v1. On an operator host, the AC source is co-located at `.private/artificial-consciousness-component` and has its own nested Git root; the parent Ocha Git repository must never track `.private/`. The Ocha operator ZIP includes this private source for deployment convenience, while the public Ocha Git repository excludes it. The current `config/runtime.json` selects AC v2.1.1 with `nadi.sourceDir: ".private/artificial-consciousness-component"`. The standalone AC ZIP remains a separate deliverable. See [`docs/TWO_BASE_RELEASE.md`](docs/TWO_BASE_RELEASE.md), [`docs/SOURCE_COMPONENT_INDEX_1.10.60.md`](docs/SOURCE_COMPONENT_INDEX_1.10.60.md), and [`docs/RELEASE_REPORT_1.10.60.md`](docs/RELEASE_REPORT_1.10.60.md).
+Paired releases produce two independent source bases: `ocha-lidya-bot` (Node.js) and `artificial-consciousness-component` (Python), connected through NADI HTTP API v1. On an operator host, the AC source is co-located at `.private/artificial-consciousness-component` and has its own nested Git root; the parent Ocha Git repository must never track `.private/`. The Ocha operator ZIP includes this private source for deployment convenience, while the public Ocha Git repository excludes it. The current `config/runtime.json` selects AC v2.1.2 with `nadi.sourceDir: ".private/artificial-consciousness-component"`. The standalone AC ZIP remains a separate deliverable. See [`docs/TWO_BASE_RELEASE.md`](docs/TWO_BASE_RELEASE.md), [`docs/SOURCE_COMPONENT_INDEX_1.10.62.md`](docs/SOURCE_COMPONENT_INDEX_1.10.62.md), and [`docs/RELEASE_REPORT_1.10.62.md`](docs/RELEASE_REPORT_1.10.62.md).
 
 From the Ocha root, run `npm run maintain:two-bases -- --ac-root .private/artificial-consciousness-component --out ../two-base-release` to verify both bases and create separate archives. Automatic Git publication also has two isolated lanes: Ocha → `razzaqinspires/ocha-lidya-whatsapp-bot` using `GITHUB_PAT`; AC → `razzaqinspires/artificial-consciousness-component` using the same `GITHUB_PAT`. Both watchers start with `npm start` when their local Git checkout is valid. `.private/` is excluded from Ocha Git staging. Owner-only private controls are documented in [`docs/AUTO_PUSH_TWO_REPOSITORIES.md`](docs/AUTO_PUSH_TWO_REPOSITORIES.md). The Ocha operator ZIP is confidential and must not be published; the AC package remains separate.
 
@@ -64,7 +69,7 @@ A supplied workspace contained a second `src/plugins/owner/message-lab.js` copy 
 
 The shared policy in `src/core/private-source-policy.js` now excludes that exact private path from three independent surfaces: public plugin discovery, ACIE static command collision discovery, and Ocha operator ZIP packaging. The public loader therefore registers `.test` only through the validated private runtime package, where owner/private flags and collision checks apply. This policy does not disable `src/plugins/owner/message-test-catalog.js`, which remains a public host bridge dependency and is not itself a command.
 
-The current static public command inventory is 48 descriptors, 89 aliases, 137 normalized identifiers, zero collisions, and two `menu: false` descriptors across 49 JavaScript plugin files. It is a source scan, not a live VPS registry. See [`docs/COMMAND_REGISTRY_AUDIT_1.10.60.md`](docs/COMMAND_REGISTRY_AUDIT_1.10.60.md), [`docs/PROVIDER_REGISTRY_AUDIT_1.10.60.md`](docs/PROVIDER_REGISTRY_AUDIT_1.10.60.md), and [`docs/RELEASE_REPORT_1.10.60.md`](docs/RELEASE_REPORT_1.10.60.md).
+The current static public command inventory is 48 descriptors, 89 aliases, 137 normalized identifiers, zero collisions, and two `menu: false` descriptors across 49 JavaScript plugin files. It is a source scan, not a live VPS registry. See [`docs/COMMAND_REGISTRY_AUDIT_1.10.62.md`](docs/COMMAND_REGISTRY_AUDIT_1.10.62.md), [`docs/PROVIDER_REGISTRY_AUDIT_1.10.62.md`](docs/PROVIDER_REGISTRY_AUDIT_1.10.62.md), and [`docs/RELEASE_REPORT_1.10.62.md`](docs/RELEASE_REPORT_1.10.62.md).
 
 ## ACIE operational audit
 
@@ -81,7 +86,7 @@ flowchart LR
   CHECK --> REGISTRY[Existing plugin registry and dispatcher]
 ```
 
-**Release and verification:** [v1.10.60 release report](docs/RELEASE_REPORT_1.10.60.md) · [Source/function index](docs/SOURCE_COMPONENT_INDEX_1.10.60.md) · [Paired release details](docs/TWO_BASE_RELEASE.md) · **Audit and registries:** [Repository audit](docs/REPOSITORY_AUDIT_1.10.51.md) · [Command registry audit](docs/COMMAND_REGISTRY_AUDIT_1.10.60.md) · [Provider registry audit](docs/PROVIDER_REGISTRY_AUDIT_1.10.60.md) · [NADI maintenance report](docs/NADI_MAINTENANCE_REPORT_2.1.1.md) · [Canonical changelog](docs/CHANGE_LOG.md).
+**Release and verification:** [v1.10.62 release report](docs/RELEASE_REPORT_1.10.62.md) · [Source/function index](docs/SOURCE_COMPONENT_INDEX_1.10.62.md) · [Paired release details](docs/TWO_BASE_RELEASE.md) · **Audit and registries:** [Command registry audit](docs/COMMAND_REGISTRY_AUDIT_1.10.62.md) · [Provider registry audit](docs/PROVIDER_REGISTRY_AUDIT_1.10.62.md) · [NADI maintenance report](docs/NADI_MAINTENANCE_REPORT_2.1.2.md) · [Group mute/persistence design](docs/GROUP_MUTE_AND_MESSAGE_FLOW.md) · [Canonical changelog](docs/CHANGE_LOG.md).
 
 ## Contribution preservation update (v1.10.49)
 
@@ -115,7 +120,7 @@ The rental dashboard now supports scoped read/write API keys, idempotent member-
 
 Ocha Lidya and AC-Kernel NADI are now separate repositories. The bot keeps only the Node.js HTTP integration and a secure GitHub component loader; NADI's Python source is selected from the configured sibling directory or downloaded to an external cache (`~/.ocha/components/nadi/`) and is not bundled under the Ocha source tree. The connection uses Node's built-in `fetch` and a loopback HTTP sidecar. NADI owns its managed heartbeat; the bot reads operational telemetry and adds it to the existing Nexora prompt without creating a second LLM provider chain or duplicating API-key handling.
 
-The external NADI loader reads repository/ref/source paths from `config/runtime.json`. The paired AC v2.1.1 source is selected locally through `nadi.sourceDir: ".private/artificial-consciousness-component"`; the supplied source snapshot has no Git SHA. When `nadi.sourceDir` is empty, the loader uses the immutable remote commit pin. On first remote launch it downloads and validates the archive into `~/.ocha/components/nadi/`, outside this repository, then launches the Python sidecar over loopback HTTP. Optional `nadi.sha256` pins the archive checksum. Upgrade only by reviewing and pinning a new immutable commit. See `docs/NADI_RUNTIME.md` for details. The public live telemetry page is available through `.kernel`; see `docs/KERNEL_DASHBOARD.md` for the URL lifecycle, privacy boundary, and metric definitions.
+The external NADI loader reads repository/ref/source paths from `config/runtime.json`. The paired AC v2.1.2 source is selected locally through `nadi.sourceDir: ".private/artificial-consciousness-component"`; the supplied source snapshot has no Git SHA. When `nadi.sourceDir` is empty, the loader uses the immutable remote commit pin. On first remote launch it downloads and validates the archive into `~/.ocha/components/nadi/`, outside this repository, then launches the Python sidecar over loopback HTTP. Optional `nadi.sha256` pins the archive checksum. Upgrade only by reviewing and pinning a new immutable commit. See `docs/NADI_RUNTIME.md` for details. The public live telemetry page is available through `.kernel`; see `docs/KERNEL_DASHBOARD.md` for the URL lifecycle, privacy boundary, and metric definitions.
 
 ## Adaptive conversation intelligence, stateful games, and feature-request workflow (v1.10.28)
 
@@ -925,6 +930,10 @@ flowchart LR
   RESCAN --> STAGE[Audited Git index]
   STAGE --> PUSH[GitHub public repository]
 ```
+
+## Ocha v1.10.62 — persistence and setmenu maintenance
+
+This release serializes configuration mutations, fixes project-root database path resolution, exposes group mute override provenance in `.groupinfo`, and gates `.setmenu` Native Flow on a verified private-runtime capability. See [release report](docs/RELEASE_REPORT_1.10.62.md), [group mute and message flow](docs/GROUP_MUTE_AND_MESSAGE_FLOW.md), [command audit](docs/COMMAND_REGISTRY_AUDIT_1.10.62.md), [provider audit](docs/PROVIDER_REGISTRY_AUDIT_1.10.62.md), [source/component index](docs/SOURCE_COMPONENT_INDEX_1.10.62.md), the [database audit](docs/DATABASE_AUDIT_1.10.62.md), and [NADI maintenance report](docs/NADI_MAINTENANCE_REPORT_2.1.2.md).
 
 ## Local Llama final fallback (v1.10.61)
 

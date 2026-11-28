@@ -5,6 +5,7 @@ import os from 'node:os';
 import { pipeline } from 'node:stream/promises';
 import { createWriteStream } from 'node:fs';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
+import { resolveProjectPath } from '../core/storage-paths.js';
 
 const MAX_ARCHIVE_BYTES = 24 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES = 96 * 1024 * 1024;
@@ -300,7 +301,7 @@ export async function resolveNadiComponent({ logger = console } = {}) {
     const settings = getRuntimeSettings().nadi;
     const direct = String(settings.sourceDir || '').trim();
     if (direct) {
-      const root = path.resolve(direct);
+      const root = resolveProjectPath(direct);
       if (!(await isValidComponent(root)))
         throw new Error(`OCHA_NADI_SOURCE_DIR tidak berisi source NADI valid: ${root}`);
       return { root, version: await readPackageVersion(root), source: 'external-directory' };
@@ -308,7 +309,7 @@ export async function resolveNadiComponent({ logger = console } = {}) {
 
     const repoUrl = String(settings.repositoryUrl || '').trim();
     const ref = cleanRef(settings.ref);
-    const componentHome = path.resolve(settings.home || path.join(os.homedir(), '.ocha', 'components', 'nadi'));
+    const componentHome = resolveProjectPath(settings.home, path.join(os.homedir(), '.ocha', 'components', 'nadi'));
     if (!repoUrl) {
       throw Object.assign(
         new Error('NADI source belum dikonfigurasi. Isi OCHA_NADI_REPO_URL dengan URL repositori GitHub NADI.'),

@@ -127,6 +127,8 @@ const DEFAULTS = Object.freeze({
 
 let activeConfig = structuredClone(DEFAULTS);
 let initialized = false;
+let loadPromise = null;
+let configMutationQueue = Promise.resolve();
 
 function merge(base, patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return base;
@@ -147,6 +149,17 @@ function merge(base, patch) {
 }
 
 export async function loadConfig() {
+  if (initialized) return getConfig();
+  if (loadPromise) return loadPromise;
+  loadPromise = loadConfigInternal();
+  try {
+    return await loadPromise;
+  } finally {
+    loadPromise = null;
+  }
+}
+
+async function loadConfigInternal() {
   await initializeDatabase();
   const events = await getRecords({ type: 'config.replace' });
   const checkpoint = await getLatestConfigRecord();
@@ -690,35 +703,49 @@ export function getConfig() {
   return structuredClone(activeConfig);
 }
 
-export async function updateConfig(mutator, metadata = {}) {
-  if (!initialized) await loadConfig();
-  const next = structuredClone(activeConfig);
-  await mutator(next);
-  validateConfig(next);
-  await appendRecord('config.replace', {
-    config: next,
-    changedBy: metadata.actor || 'system',
-    reason: metadata.reason || 'configuration update',
-  });
-  activeConfig = next;
-  activeConfig.ui = merge(DEFAULTS.ui, activeConfig.ui || {});
-  configureDatabase(activeConfig.database);
-  return getConfig();
+function enqueueConfigMutation(operation) {
+  const result = configMutationQueue.then(operation);
+  // Keep the queue alive after a rejected mutation while returning that error
+  // to the caller. Each mutation now clones the latest committed config only
+  // after the previous mutation has fully persisted.
+  configMutationQueue = result.catch(() => {});
+  return result;
 }
 
-export async function replaceConfig(next, metadata = {}) {
-  if (!initialized) await loadConfig();
-  const normalized = merge(DEFAULTS, next);
-  validateConfig(normalized);
-  await appendRecord('config.replace', {
-    config: normalized,
-    changedBy: metadata.actor || 'owner',
-    reason: metadata.reason || 'configuration replacement',
+export function updateConfig(mutator, metadata = {}) {
+  if (typeof mutator !== 'function') return Promise.reject(new TypeError('Config mutator harus berupa function.'));
+  return enqueueConfigMutation(async () => {
+    if (!initialized) await loadConfig();
+    const next = structuredClone(activeConfig);
+    await mutator(next);
+    validateConfig(next);
+    await appendRecord('config.replace', {
+      config: next,
+      changedBy: metadata.actor || 'system',
+      reason: metadata.reason || 'configuration update',
+    });
+    activeConfig = next;
+    activeConfig.ui = merge(DEFAULTS.ui, activeConfig.ui || {});
+    configureDatabase(activeConfig.database);
+    return getConfig();
   });
-  activeConfig = normalized;
-  activeConfig.ui = merge(DEFAULTS.ui, activeConfig.ui || {});
-  configureDatabase(activeConfig.database);
-  return getConfig();
+}
+
+export function replaceConfig(next, metadata = {}) {
+  return enqueueConfigMutation(async () => {
+    if (!initialized) await loadConfig();
+    const normalized = merge(DEFAULTS, next);
+    validateConfig(normalized);
+    await appendRecord('config.replace', {
+      config: normalized,
+      changedBy: metadata.actor || 'owner',
+      reason: metadata.reason || 'configuration replacement',
+    });
+    activeConfig = normalized;
+    activeConfig.ui = merge(DEFAULTS.ui, activeConfig.ui || {});
+    configureDatabase(activeConfig.database);
+    return getConfig();
+  });
 }
 
 function validateConfig(c) {

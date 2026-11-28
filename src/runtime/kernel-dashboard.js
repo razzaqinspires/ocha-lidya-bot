@@ -8,10 +8,9 @@ import { OCHA_IDENTITY_MANIFEST } from '../ai/identity-kernel.js';
 import { getKernelTelemetrySnapshot } from './kernel-telemetry.js';
 import { getPublicGatewayUrl, registerKernelDashboardRouteHandler } from './code-lab.js';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
+import { resolveProjectPath } from '../core/storage-paths.js';
 
-const DATA_DIR = path.resolve(
-  getRuntimeSettings().paths.kernelDashboardDir || path.join(process.cwd(), 'data', 'kernel'),
-);
+const DATA_DIR = resolveProjectPath(getRuntimeSettings().paths.kernelDashboardDir, 'data/kernel');
 const TOKEN_FILE = path.join(DATA_DIR, 'public-dashboard-token');
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{40,80}$/;
 let dashboardToken = null;

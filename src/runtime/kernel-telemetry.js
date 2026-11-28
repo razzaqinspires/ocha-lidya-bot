@@ -1,10 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
+import { resolveProjectPath } from '../core/storage-paths.js';
 
-const DATA_FILE = path.resolve(
-  getRuntimeSettings().paths.kernelTelemetryFile || path.join(process.cwd(), 'data', 'kernel', 'telemetry.json'),
-);
+const DATA_FILE = resolveProjectPath(getRuntimeSettings().paths.kernelTelemetryFile, 'data/kernel/telemetry.json');
 const MAX_EVENTS = 48;
 const MAX_LATENCY_SAMPLES = 512;
 const MAX_HOURLY_BUCKETS = 24 * 14;

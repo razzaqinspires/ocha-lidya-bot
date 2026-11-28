@@ -134,3 +134,7 @@ flowchart TD
 ```
 
 `src/ai/llama-runtime.js` owns only local runtime lifecycle and inference. `scripts/bootstrap/llama-runtime.js` prepares the runtime without starting it. Ocha calls the existing NADI `/v1/perceive` endpoint per AI turn with sender-scoped processing and raw-text persistence disabled. The AC mood profile is derived in `.private/artificial-consciousness-component/ac/rasa.py`, returned as part of the existing NADI v1 affect object, and translated to response-style guidance by `src/runtime/consciousness-runtime.js`.
+
+## Runtime path identity (v1.10.62)
+
+`src/core/storage-paths.js` is the shared application-root resolver for runtime persistence. New modules must use `resolveDataPath()` or `resolveProjectPath()` rather than resolving a relative `data/` path from `process.cwd()`.

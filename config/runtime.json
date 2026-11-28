@@ -9,6 +9,7 @@
     "heartbeatMs": 1000
   },
   "paths": {
+    "dataDirectory": "data",
     "kernelDashboardDir": "data/kernel",
     "kernelTelemetryFile": "data/kernel/telemetry.json",
     "rooRoot": "data/roo"
