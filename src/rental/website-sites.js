@@ -4,7 +4,15 @@ import path from 'node:path';
 import { getRecord, listRecords, putRecord } from '../core/repository.js';
 import { getRentalContext, getTenantStatus } from './service.js';
 import { claimWebsiteSlot, getWebsiteVerification } from './website-verification.js';
+import {
+  getPremiumStatus,
+  consumePremiumWebsiteSlot,
+  refundPremiumWebsiteSlot,
+  consumePremiumTokens,
+  refundPremiumTokens,
+} from '../ai/user-profiles.js';
 import { resolveDataPath } from '../core/storage-paths.js';
+import { logger } from '../core/logger.js';
 
 const ASSET_ROOT = resolveDataPath('websites', 'assets');
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -127,6 +135,8 @@ async function resolveWebsiteAccess(ownerJid) {
       return { source: 'rental', groupJid: context.groupJid, groupName: tenant.tenant.groupName || context.groupName };
     }
   }
+  const premium = await getPremiumStatus(owner);
+  if (premium.active && premium.websiteSlotsRemaining > 0) return { source: 'premium', groupJid: null, groupName: '' };
   const verification = await getWebsiteVerification(owner);
   if (
     verification?.verified &&
@@ -196,22 +206,33 @@ export async function createWebsiteSite(
       version: 1,
       schemaVersion: 2,
     };
-    await putRecord('website.site', site.slug, site, { actor: owner, reason: 'website draft created' });
-    await putRecord(
-      'website.audit',
-      `${site.id}-CREATE`,
-      {
-        action: 'site.created',
-        siteId: site.id,
-        slug: site.slug,
-        ownerJid: owner,
-        groupJid: access.groupJid,
-        source: access.source,
-        at: site.createdAt,
-      },
-      { source: 'website-builder' },
-    );
-    return site;
+    let premiumSlotConsumed = false;
+    try {
+      if (access.source === 'premium') {
+        await consumePremiumWebsiteSlot(owner);
+        premiumSlotConsumed = true;
+      }
+      await putRecord('website.site', site.slug, site, { actor: owner, reason: 'website draft created' });
+      await putRecord(
+        'website.audit',
+        `${site.id}-CREATE`,
+        {
+          action: 'site.created',
+          siteId: site.id,
+          slug: site.slug,
+          ownerJid: owner,
+          groupJid: access.groupJid,
+          source: access.source,
+          at: site.createdAt,
+        },
+        { source: 'website-builder' },
+      ).catch(error => logger.error({ err: error, siteId: site.id }, 'Website create audit could not be persisted'));
+      return site;
+    } catch (error) {
+      if (premiumSlotConsumed)
+        await refundPremiumWebsiteSlot(owner, `website ${site.slug} creation rollback`).catch(() => {});
+      throw error;
+    }
   });
 }
 
@@ -240,6 +261,13 @@ async function assertSiteOwner(ownerJid, site) {
       );
     if (normalizeJid(tenant.tenant.billingContact) !== normalizeJid(ownerJid))
       throw new Error('Akses website rental hanya dimiliki kontak pemesan/pembayar sewa.');
+  }
+  if (site.source === 'premium') {
+    const premium = await getPremiumStatus(normalizeJid(ownerJid));
+    if (!premium.active)
+      throw new Error(
+        'Premium untuk website ini sudah kedaluwarsa. Perpanjang melalui .premium untuk melanjutkan edit dan publikasi.',
+      );
   }
   return site;
 }
@@ -281,10 +309,18 @@ export async function updateWebsiteSite(ownerJid, slug, patch = {}) {
     }
     next.updatedAt = nowIso();
     next.version = Number(site.version || 1) + 1;
-    await putRecord('website.site', site.slug, next, {
-      actor: normalizeJid(ownerJid),
-      reason: 'website content updated',
-    });
+    const charged = site.source === 'premium';
+    if (charged) await consumePremiumTokens(normalizeJid(ownerJid), 'feature', 1);
+    try {
+      await putRecord('website.site', site.slug, next, {
+        actor: normalizeJid(ownerJid),
+        reason: 'website content updated',
+      });
+    } catch (error) {
+      if (charged)
+        await refundPremiumTokens(normalizeJid(ownerJid), 'feature', 1, 'website edit rollback').catch(() => {});
+      throw error;
+    }
     await putRecord(
       'website.audit',
       `${site.id}-EDIT-${Date.now()}`,
@@ -297,7 +333,7 @@ export async function updateWebsiteSite(ownerJid, slug, patch = {}) {
         at: next.updatedAt,
       },
       { source: 'website-builder' },
-    );
+    ).catch(error => logger.error({ err: error, siteId: site.id }, 'Website edit audit could not be persisted'));
     return next;
   });
 }
@@ -352,7 +388,23 @@ export async function createWebsitePost(ownerJid, slug, { caption = '', media = 
       updatedAt: nowIso(),
       version: Number(site.version || 1) + 1,
     };
-    await putRecord('website.site', site.slug, next, { actor: normalizeJid(ownerJid), reason: 'website post created' });
+    const premiumSource = site.source === 'premium';
+    let charged = false;
+    try {
+      if (premiumSource) {
+        await consumePremiumTokens(normalizeJid(ownerJid), 'feature', 2);
+        charged = true;
+      }
+      await putRecord('website.site', site.slug, next, {
+        actor: normalizeJid(ownerJid),
+        reason: 'website post created',
+      });
+    } catch (error) {
+      if (charged)
+        await refundPremiumTokens(normalizeJid(ownerJid), 'feature', 2, 'website post rollback').catch(() => {});
+      if (asset) await fs.unlink(path.join(ASSET_ROOT, site.id, asset.fileName)).catch(() => {});
+      throw error;
+    }
     await putRecord(
       'website.audit',
       `${site.id}-POST-${post.id}`,
@@ -365,6 +417,8 @@ export async function createWebsitePost(ownerJid, slug, { caption = '', media = 
         at: post.createdAt,
       },
       { source: 'website-builder' },
+    ).catch(error =>
+      logger.error({ err: error, siteId: site.id, postId: post.id }, 'Website post audit could not be persisted'),
     );
     return { site: next, post };
   });
@@ -505,10 +559,18 @@ export async function publishWebsiteSite(ownerJid, slug, baseUrl) {
       updatedAt: publishedAt,
       version: Number(site.version || 1) + 1,
     };
-    await putRecord('website.site', site.slug, next, {
-      actor: normalizeJid(ownerJid),
-      reason: 'website published to shared TryCloudflare gateway',
-    });
+    const charged = site.source === 'premium';
+    if (charged) await consumePremiumTokens(normalizeJid(ownerJid), 'feature', 5);
+    try {
+      await putRecord('website.site', site.slug, next, {
+        actor: normalizeJid(ownerJid),
+        reason: 'website published to shared TryCloudflare gateway',
+      });
+    } catch (error) {
+      if (charged)
+        await refundPremiumTokens(normalizeJid(ownerJid), 'feature', 5, 'website publish rollback').catch(() => {});
+      throw error;
+    }
     await putRecord(
       'website.audit',
       `${site.id}-PUBLISH-${Date.now()}`,
@@ -520,7 +582,7 @@ export async function publishWebsiteSite(ownerJid, slug, baseUrl) {
         at: next.publishedAt,
       },
       { source: 'website-builder' },
-    );
+    ).catch(error => logger.error({ err: error, siteId: site.id }, 'Website publish audit could not be persisted'));
     return {
       ...next,
       publicUrl: `${String(baseUrl).replace(/\/$/, '')}/w/${encodeURIComponent(site.slug)}/${encodeURIComponent(token)}`,
@@ -564,10 +626,18 @@ export async function createWebsiteEditorSession(ownerJid, slug, baseUrl) {
     createdAt: nowIso(),
     expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
   };
-  await putRecord('website.editor-session', site.slug, record, {
-    actor: normalizeJid(ownerJid),
-    reason: 'website editor session created',
-  });
+  const charged = site.source === 'premium';
+  if (charged) await consumePremiumTokens(normalizeJid(ownerJid), 'feature', 1);
+  try {
+    await putRecord('website.editor-session', site.slug, record, {
+      actor: normalizeJid(ownerJid),
+      reason: 'website editor session created',
+    });
+  } catch (error) {
+    if (charged)
+      await refundPremiumTokens(normalizeJid(ownerJid), 'feature', 1, 'website editor rollback').catch(() => {});
+    throw error;
+  }
   await putRecord(
     'website.audit',
     `${site.id}-EDITOR-${Date.now()}`,
@@ -579,7 +649,7 @@ export async function createWebsiteEditorSession(ownerJid, slug, baseUrl) {
       at: record.createdAt,
     },
     { source: 'website-builder' },
-  );
+  ).catch(error => logger.error({ err: error, siteId: site.id }, 'Website editor audit could not be persisted'));
   return `${String(baseUrl).replace(/\/$/, '')}/editor/${encodeURIComponent(site.slug)}#${token}`;
 }
 
@@ -697,7 +767,9 @@ export async function createWebsiteShareCard(ownerJid, slug, postId) {
   const sharpModule = await import('sharp').catch(() => null);
   if (!sharpModule?.default)
     throw new Error('Modul sharp belum terpasang. Jalankan npm install agar kartu share PNG dapat dibuat.');
-  return sharpModule.default(Buffer.from(svg)).png().toBuffer();
+  const output = await sharpModule.default(Buffer.from(svg)).png().toBuffer();
+  if (site.source === 'premium') await consumePremiumTokens(normalizeJid(ownerJid), 'feature', 2);
+  return output;
 }
 
 export async function handleWebsitePublicRequest(req, res, url) {

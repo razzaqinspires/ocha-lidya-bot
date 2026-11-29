@@ -147,3 +147,28 @@ flowchart TD
 - `src/core/menu-workload-tracker.js` stores user-opted-in HMAC pseudonymous metadata under `data/private/`; `src/core/menu-recommendation-worker.js` ranks candidate commands in a worker thread.
 - `src/core/plugin-execution.js` records completed plugin usage; `src/plugins/owner/message-test-catalog.js` exposes the unchanged 16-test private lab through the shared host adapter.
 - See `docs/architecture/MENU_RECOMMENDATION_AGENT.md` for data boundaries, worker flow, privacy settings and tests.
+
+## User registration and Premium membership — v1.10.64
+
+`src/core/dispatcher.js` applies a registration gate before normal plugin dispatch and AI fallback. `src/plugins/general/menu.js` provides the unregistered account card; `src/plugins/general/register.js` creates the regular profile. The encrypted User Vault profile in `src/ai/user-profiles.js` is the single user entitlement record. `src/premium/service.js` persists package settings and invoices through the existing append-only repository and reuses `src/rental/payment-methods.js`. `src/plugins/general/premium.js` renders the package carousel and checkout; `src/plugins/general/broadcast.js` consumes broadcast tokens and restricts targets to groups where the requester is an admin. `src/rental/website-sites.js` enforces Premium website slots and feature-credit costs.
+
+```mermaid
+flowchart TD
+  WA[WhatsApp message] --> D[Core dispatcher]
+  D --> REG{Registered profile?}
+  REG -- No --> MENU[.menu / .register only]
+  MENU --> VAULT[Encrypted User Vault profile]
+  REG -- Yes --> CMD[Plugin registry]
+  CMD --> PREM[Premium catalog and billing]
+  PREM --> ORDER[JSONL invoice and plan settings]
+  ORDER --> PAY[Existing payment methods]
+  PAY --> REVIEW[Owner verifies payment]
+  REVIEW --> VAULT
+  CMD --> WEB[Website Builder slots and credits]
+  WEB --> VAULT
+  CMD --> BC[Broadcast token gate]
+  BC --> ADMIN[Admin-group check and confirmation]
+  ADMIN --> VAULT
+```
+
+See [`USER_REGISTRATION_PREMIUM.md`](USER_REGISTRATION_PREMIUM.md) and [`../PREMIUM_REGISTRATION_AND_BILLING.md`](../PREMIUM_REGISTRATION_AND_BILLING.md).

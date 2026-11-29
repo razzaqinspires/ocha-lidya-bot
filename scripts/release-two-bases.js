@@ -197,6 +197,19 @@ const ochaBundleMeta = {
     setmenuAccess: 'verified-owner-private-chat-only',
     storage: 'Ocha config.replace event store + private menu analytics JSON',
   },
+  premiumMembership: {
+    version: '1.0',
+    registration: 'src/core/dispatcher.js + src/plugins/general/register.js',
+    profileStore: 'src/ai/user-profiles.js encrypted User Vault profile snapshot',
+    billing: 'src/premium/service.js + existing src/rental/payment-methods.js',
+    commands: ['.register', '.premium', '.broadcast'],
+    packageDefaults: {
+      pratama: { credits: 100, websiteSlots: 1, broadcastTokens: 5, durationDays: 30, price: null },
+      profesional: { credits: 300, websiteSlots: 2, broadcastTokens: 15, durationDays: 30, price: null },
+      ultimate: { credits: 600, websiteSlots: 3, broadcastTokens: 30, durationDays: 30, price: null },
+    },
+    prices: 'owner-configured; no default price is invented',
+  },
   excluded: [
     '.env and credentials',
     'sessions',

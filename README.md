@@ -2,7 +2,19 @@
 
 > Project structure: see [`docs/architecture/PROJECT_STRUCTURE.md`](docs/architecture/PROJECT_STRUCTURE.md). Release history index: [`docs/releases/CHANGELOG.md`](docs/releases/CHANGELOG.md); detailed history: [`docs/CHANGE_LOG.md`](docs/CHANGE_LOG.md). Local-only project intelligence and operator release metadata are stored under `.private/` and `.release/`; these directories are excluded from public Git publication.
 
-## Ocha v1.10.63 — Native Flow command hub and adaptive recommendations
+## Ocha v1.10.64 — User registration, Premium packages, and feature quotas
+
+New users must register before using Ocha commands or AI chat. `.menu` remains available and displays a registration button; `.register` (`.reg`, `.daftar`, `.registrasi`) creates a regular account with `premium: false`. Existing profiles from earlier versions are migrated as registered so current users are not unexpectedly locked out.
+
+`.premium` displays three designed carousel package cards with quick-reply ordering and a duration selector. Default 30-day package entitlements are Pratama (100 feature credits, 1 Website Builder slot, 5 broadcast tokens), Profesional (300 credits, 2 website slots, 15 broadcast tokens), and Ultimate (600 credits, 3 website slots, 30 broadcast tokens). Prices are deliberately not invented in source: Owner must configure each 30-day price using `.premium set <paket> <harga> [kredit] [broadcast] [website-slot]` before users can order. Payments reuse Ocha's existing QRIS, OVO, GoPay, DANA, and SeaBank methods. E-wallet/bank account numbers are delivered with Native Flow `cta_copy`; payment proof is `.premium bukti <invoice>` and activation requires Owner verification and `.premium approve <invoice>`.
+
+Premium access is stored in the existing encrypted per-user profile. It includes expiry, feature credits, broadcast tokens, Website Builder slots, and bounded grant history. Website creation consumes one slot and 10 credits; edit/editor consumes 1, post/share 2, and publish 5. `.broadcast` (`.bc`) previews up to ten groups where the requester is an admin and requires explicit confirmation; each successful group delivery consumes one broadcast token. The Owner can also grant/revoke Premium for registered users.
+
+See [`docs/PREMIUM_REGISTRATION_AND_BILLING.md`](docs/PREMIUM_REGISTRATION_AND_BILLING.md), [`docs/architecture/USER_REGISTRATION_PREMIUM.md`](docs/architecture/USER_REGISTRATION_PREMIUM.md), and [`docs/USER_PROFILES.md`](docs/USER_PROFILES.md). The live WhatsApp Native Flow rendering and actual broadcast delivery remain host-verification items.
+
+The current static source scan inspects **53 JavaScript files**, of which **52 are plugin descriptors** (one is a host bridge helper), with 94 aliases, 146 normalized identifiers and zero collisions (two plugin descriptors have `menu:false`). `.test` remains a separate owner-private command from the immutable private runtime; the visible test catalog still contains exactly 16 supported cases. See [`docs/COMMAND_REGISTRY_AUDIT_1.10.64.md`](docs/COMMAND_REGISTRY_AUDIT_1.10.64.md) and [`docs/SOURCE_COMPONENT_INDEX_1.10.64.md`](docs/SOURCE_COMPONENT_INDEX_1.10.64.md).
+
+## Previous release — Ocha v1.10.63 Native Flow command hub and adaptive recommendations
 
 The menu now follows the working private `ButtonBuilder` contract used by the Ocha serializer: it can attach the repository's local `assets/menu-banner.jpg`, show quick replies and catalog/official CTA buttons, and open a nested `single_select` directory. Category selection opens another card with executable command rows, navigation, and useful actions. The supplied product/catalog path remains `LUMÓRA Lavender 85g` at the catalog price `Rp39.900`; `.order_lumora` directs users to the existing WhatsApp catalog. Website Builder is marked `EXCLUSIVE`; Games is marked `TRENDING` and is reachable as `.menu game` or `.menu games`. The official website CTA is `https://razzaq-ventures-platform.vercel.app/`.
 
@@ -10,15 +22,13 @@ The menu and Message Test Lab use `src/core/native-flow-ui.js` as a single Butto
 
 A local worker-thread recommendation engine scores active commands using successful command usage and category affinity. It stores only HMAC-pseudonymized command metadata, never raw message text, arguments, or raw JIDs. Individual tracking is OFF by default and starts only after `.menu privacy on`; users can turn it off or reset their history. Owner-level collection can be paused with `.setmenu analytics off`. The tracker is bounded and retains records for 30 days. See [`docs/architecture/MENU_RECOMMENDATION_AGENT.md`](docs/architecture/MENU_RECOMMENDATION_AGENT.md).
 
-The current static source scan inspects **50 JavaScript files**, of which **49 are plugin descriptors** (one is a host bridge helper), with 89 aliases, 138 normalized identifiers and zero collisions (two plugin descriptors have `menu:false`). `.test` remains a separate owner-private command from the immutable private runtime; the visible test catalog still contains exactly 16 supported cases. See [`docs/COMMAND_REGISTRY_AUDIT_1.10.63.md`](docs/COMMAND_REGISTRY_AUDIT_1.10.63.md) and [`docs/SOURCE_COMPONENT_INDEX_1.10.63.md`](docs/SOURCE_COMPONENT_INDEX_1.10.63.md).
-
 ## Repository map and verified snapshot status
 
 ## Ocha v1.10.62 — group mute persistence and `.setmenu` recovery
 
 Configuration snapshot mutations are now serialized to prevent concurrent menu and group-mute changes from overwriting each other. Runtime paths are anchored to the application root so restarting from another terminal directory reopens the same journal/cache. `.groupinfo` displays full Group JIDs and indicates whether each mute result comes from a per-group override or the global default. `.setmenu` now requires an integrity-verified private runtime with the Native Flow capability; it reports a text fallback when that capability is unavailable. See [`docs/RELEASE_REPORT_1.10.62.md`](docs/RELEASE_REPORT_1.10.62.md), [`docs/GROUP_MUTE_AND_MESSAGE_FLOW.md`](docs/GROUP_MUTE_AND_MESSAGE_FLOW.md), and [`docs/NADI_MAINTENANCE_REPORT_2.1.2.md`](docs/NADI_MAINTENANCE_REPORT_2.1.2.md).
 
-The current local operator source snapshot is **v1.10.63**, based on the supplied v1.10.62 workspace. The independent Artificial Consciousness Component remains **v2.1.2** with NADI HTTP API v1; its Python source is unchanged by the v1.10.63 menu/serializer/workload release. The uploaded workspace contains no `.git` metadata, so no new commit SHA or remote push is claimed. The previously observed public Ocha `main` version is historical context only; the local package is not a Git checkout and must be reconciled through a reviewed Git diff and authenticated clone before any upstream push.
+The current local operator source snapshot is **v1.10.64**, based on the supplied v1.10.63 operator package. The independent Artificial Consciousness Component remains **v2.1.2** with NADI HTTP API v1; its Python source is unchanged by the v1.10.63 menu/serializer/workload release and v1.10.64 registration/Premium release. The uploaded workspace contains no `.git` metadata, so no new commit SHA or remote push is claimed. The previously observed public Ocha `main` version is historical context only; the local package is not a Git checkout and must be reconciled through a reviewed Git diff and authenticated clone before any upstream push.
 
 ```mermaid
 flowchart TD
@@ -53,7 +63,7 @@ The private package manifest retains the four SHA-256 values and `original-sourc
 
 ## Two independent base projects and one release command
 
-Paired releases produce two independent source bases: `ocha-lidya-bot` (Node.js) and `artificial-consciousness-component` (Python), connected through NADI HTTP API v1. On an operator host, the AC source is co-located at `.private/artificial-consciousness-component` and has its own nested Git root; the parent Ocha Git repository must never track `.private/`. The Ocha operator ZIP includes this private source for deployment convenience, while the public Ocha Git repository excludes it. The current `config/runtime.json` selects AC v2.1.2 with `nadi.sourceDir: ".private/artificial-consciousness-component"`. The standalone AC ZIP remains a separate deliverable. See [`docs/TWO_BASE_RELEASE.md`](docs/TWO_BASE_RELEASE.md), [`docs/SOURCE_COMPONENT_INDEX_1.10.63.md`](docs/SOURCE_COMPONENT_INDEX_1.10.63.md), and [`docs/RELEASE_REPORT_1.10.63.md`](docs/RELEASE_REPORT_1.10.63.md).
+Paired releases produce two independent source bases: `ocha-lidya-bot` (Node.js) and `artificial-consciousness-component` (Python), connected through NADI HTTP API v1. On an operator host, the AC source is co-located at `.private/artificial-consciousness-component` and has its own nested Git root; the parent Ocha Git repository must never track `.private/`. The Ocha operator ZIP includes this private source for deployment convenience, while the public Ocha Git repository excludes it. The current `config/runtime.json` selects AC v2.1.2 with `nadi.sourceDir: ".private/artificial-consciousness-component"`. The standalone AC ZIP remains a separate deliverable. See [`docs/TWO_BASE_RELEASE.md`](docs/TWO_BASE_RELEASE.md), [`docs/SOURCE_COMPONENT_INDEX_1.10.64.md`](docs/SOURCE_COMPONENT_INDEX_1.10.64.md), and [`docs/RELEASE_REPORT_1.10.64.md`](docs/RELEASE_REPORT_1.10.64.md).
 
 From the Ocha root, run `npm run maintain:two-bases -- --ac-root .private/artificial-consciousness-component --out ../two-base-release` to verify both bases and create separate archives. Automatic Git publication also has two isolated lanes: Ocha → `razzaqinspires/ocha-lidya-whatsapp-bot` using `GITHUB_PAT`; AC → `razzaqinspires/artificial-consciousness-component` using the same `GITHUB_PAT`. Both watchers start with `npm start` when their local Git checkout is valid. `.private/` is excluded from Ocha Git staging. Owner-only private controls are documented in [`docs/AUTO_PUSH_TWO_REPOSITORIES.md`](docs/AUTO_PUSH_TWO_REPOSITORIES.md). The Ocha operator ZIP is confidential and must not be published; the AC package remains separate.
 
@@ -79,7 +89,7 @@ A supplied workspace contained a second `src/plugins/owner/message-lab.js` copy 
 
 The shared policy in `src/core/private-source-policy.js` now excludes that exact private path from three independent surfaces: public plugin discovery, ACIE static command collision discovery, and Ocha operator ZIP packaging. The public loader therefore registers `.test` only through the validated private runtime package, where owner/private flags and collision checks apply. This policy does not disable `src/plugins/owner/message-test-catalog.js`, which remains a public host bridge dependency and is not itself a command.
 
-The current static source inventory is 49 plugin descriptors across 50 JavaScript files (one is a host bridge helper), 89 aliases, 138 normalized identifiers, zero collisions, and two `menu: false` descriptors. It is a source scan, not a live VPS registry. See [`docs/COMMAND_REGISTRY_AUDIT_1.10.63.md`](docs/COMMAND_REGISTRY_AUDIT_1.10.63.md), [`docs/PROVIDER_REGISTRY_AUDIT_1.10.63.md`](docs/PROVIDER_REGISTRY_AUDIT_1.10.63.md), and [`docs/RELEASE_REPORT_1.10.63.md`](docs/RELEASE_REPORT_1.10.63.md).
+The current static source inventory is 52 plugin descriptors across 53 JavaScript files (one is a host bridge helper), 94 aliases, 146 normalized identifiers, zero collisions, and two `menu: false` descriptors. It is a source scan, not a live VPS registry. See [`docs/COMMAND_REGISTRY_AUDIT_1.10.64.md`](docs/COMMAND_REGISTRY_AUDIT_1.10.64.md), [`docs/PROVIDER_REGISTRY_AUDIT_1.10.63.md`](docs/PROVIDER_REGISTRY_AUDIT_1.10.63.md), and [`docs/RELEASE_REPORT_1.10.64.md`](docs/RELEASE_REPORT_1.10.64.md).
 
 ## ACIE operational audit
 
@@ -96,7 +106,7 @@ flowchart LR
   CHECK --> REGISTRY[Existing plugin registry and dispatcher]
 ```
 
-**Release and verification:** [v1.10.63 release report](docs/RELEASE_REPORT_1.10.63.md) · [Menu recommendation architecture](docs/architecture/MENU_RECOMMENDATION_AGENT.md) · [v1.10.62 release report](docs/RELEASE_REPORT_1.10.62.md) · [Source/function index](docs/SOURCE_COMPONENT_INDEX_1.10.62.md) · [Paired release details](docs/TWO_BASE_RELEASE.md) · **Audit and registries:** [Command registry audit](docs/COMMAND_REGISTRY_AUDIT_1.10.62.md) · [Provider registry audit](docs/PROVIDER_REGISTRY_AUDIT_1.10.62.md) · [NADI maintenance report](docs/NADI_MAINTENANCE_REPORT_2.1.2.md) · [Group mute/persistence design](docs/GROUP_MUTE_AND_MESSAGE_FLOW.md) · [Canonical changelog](docs/CHANGE_LOG.md).
+**Release and verification:** [v1.10.64 release report](docs/RELEASE_REPORT_1.10.64.md) · [Menu recommendation architecture](docs/architecture/MENU_RECOMMENDATION_AGENT.md) · [v1.10.62 release report](docs/RELEASE_REPORT_1.10.62.md) · [Source/function index](docs/SOURCE_COMPONENT_INDEX_1.10.64.md) · [Paired release details](docs/TWO_BASE_RELEASE.md) · **Audit and registries:** [Command registry audit](docs/COMMAND_REGISTRY_AUDIT_1.10.64.md) · [Provider registry audit](docs/PROVIDER_REGISTRY_AUDIT_1.10.63.md) · [NADI maintenance report](docs/NADI_MAINTENANCE_REPORT_2.1.2.md) · [Group mute/persistence design](docs/GROUP_MUTE_AND_MESSAGE_FLOW.md) · [Canonical changelog](docs/CHANGE_LOG.md).
 
 ## Contribution preservation update (v1.10.49)
 
@@ -238,7 +248,7 @@ The syntax checker scans every JavaScript file under `src/`, `test/`, and `scrip
 
 ## Environment variable inventory
 
-The source-of-truth inventory is maintained at [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md). It separates application settings, secrets, OS-provided variables, internal runtime markers, test-only names, computed accesses, shell expansions, dotenv load points, and child-process environment pass-through. The current scan covers 313 JavaScript files and 3 shell files: 58 unique names, 260 named JavaScript access sites, 9 shell expansion sites, 25 whole-environment pass-through sites, and 4 dotenv load/reload sites. `OCHA_HOST_PREFLIGHT_COMPLETED` is an internal marker written by Ocha after host preflight; it is already documented as a commented marker and must not be set manually in `.env`.
+The source-of-truth inventory is maintained at [`docs/ENVIRONMENT_VARIABLES.md`](docs/ENVIRONMENT_VARIABLES.md). It separates application settings, secrets, OS-provided variables, internal runtime markers, test-only names, computed accesses, shell expansions, dotenv load points, and child-process environment pass-through. The current scan covers 357 JavaScript files and 3 shell files: 65 unique names (63 production, 1 test-only, 1 preserved-source-only), 277 named JavaScript access sites (266 statically resolved and 11 computed test-only), 9 shell expansion sites, 36 whole-environment pass-through sites, and 7 dotenv load/reload sites. No unresolved computed production environment access remains. `OCHA_HOST_PREFLIGHT_COMPLETED` is an internal marker written by Ocha after host preflight; it is already documented as a commented marker and must not be set manually in `.env`.
 
 ## 3. Logging
 
@@ -439,19 +449,22 @@ Default multi-prefix values are `.`, `!`, `/`, and `#`.
 
 ### General
 
-| Command                          | Alias                       | Description                                                                                                                                              |
-| -------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.menu`                          | `.help`, `.commands`        | Display command menu                                                                                                                                     |
-| `.ping`                          | `.speed`, `.latency`        | Basic response latency                                                                                                                                   |
-| `.owner`                         | `.creator`                  | Send the owner WhatsApp contact card                                                                                                                     |
-| `.about`                         | `.botinfo`                  | Bot identity, creator, and organization information                                                                                                      |
-| `.profile`                       | `.me`, `.level`, `.xp`      | Personal XP, level, rank, relationship role, and progress card                                                                                           |
-| `.runtime`                       | `.system`, `.sysinfo`       | Node runtime, memory, host and process details                                                                                                           |
-| `.kernel`                        | `.kernelstatus`, `.nadiweb` | Public read-only WebView for live AC-Kernel NADI circuits, WhatsApp activity, total bot outputs, AI response totals, latency, and mathematical telemetry |
-| `.groupinfo`                     | `.gcinfo`, `.grouplist`     | Owner-only private group list with active/mute statuses; in groups, show that group's cached metadata                                                    |
-| `.run python <code>`             | `.execute`, `.previewcode`  | Execute Python/Node.js or display HTML in an isolated temporary web preview                                                                              |
-| Natural-language `coba jalankan` | —                           | Run the most recent assistant code block and return a session URL                                                                                        |
-| `.nexora status`                 | `.capability`, `.aitools`   | Owner-only AI capability and Code Lab worker controls                                                                                                    |
+| Command                          | Alias                            | Description                                                                                                                                              |
+| -------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.menu`                          | `.help`, `.commands`             | Display command menu; unregistered users see only registration CTA                                                                                       |
+| `.register`                      | `.reg`, `.daftar`, `.registrasi` | Create a regular Ocha user account                                                                                                                       |
+| `.premium`                       | `.upgrade`                       | Premium catalog, checkout, status, and account entitlements                                                                                              |
+| `.broadcast`                     | `.bc`                            | Confirmed admin-group broadcast using Premium broadcast tokens                                                                                           |
+| `.ping`                          | `.speed`, `.latency`             | Basic response latency                                                                                                                                   |
+| `.owner`                         | `.creator`                       | Send the owner WhatsApp contact card                                                                                                                     |
+| `.about`                         | `.botinfo`                       | Bot identity, creator, and organization information                                                                                                      |
+| `.profile`                       | `.me`, `.level`, `.xp`           | Personal XP, level, rank, relationship role, and progress card                                                                                           |
+| `.runtime`                       | `.system`, `.sysinfo`            | Node runtime, memory, host and process details                                                                                                           |
+| `.kernel`                        | `.kernelstatus`, `.nadiweb`      | Public read-only WebView for live AC-Kernel NADI circuits, WhatsApp activity, total bot outputs, AI response totals, latency, and mathematical telemetry |
+| `.groupinfo`                     | `.gcinfo`, `.grouplist`          | Owner-only private group list with active/mute statuses; in groups, show that group's cached metadata                                                    |
+| `.run python <code>`             | `.execute`, `.previewcode`       | Execute Python/Node.js or display HTML in an isolated temporary web preview                                                                              |
+| Natural-language `coba jalankan` | —                                | Run the most recent assistant code block and return a session URL                                                                                        |
+| `.nexora status`                 | `.capability`, `.aitools`        | Owner-only AI capability and Code Lab worker controls                                                                                                    |
 
 ### Owner and developer
 
@@ -775,7 +788,7 @@ Owner controls: `.aimodels status`, `.aimodels refresh`, `.aiset free-only on/of
 
 The `.menu` command is generated from the active plugin registry. It includes all loaded plugin commands (including `.test` only when the external private runtime is installed, and `.apikey`) and uses optional `usage` metadata to display arguments without lengthy descriptions. The menu banner is bundled at `assets/menu-banner.jpg`; if image delivery is unavailable, the command directory falls back to text.
 
-`.profile` now includes rank/level progress, daily XP allowance, current and best activity streaks, aggregate interaction statistics, communication-style summary, and achievement milestones. Streak dates use the Asia/Jakarta calendar. Profile records keep aggregate statistics and bounded deduplication IDs only; raw conversation text is not added to profile storage.
+`.profile` includes rank/level progress, daily XP allowance, current and best activity streaks, aggregate interaction statistics, communication-style summary, achievement milestones, and Premium expiry/credit balances. Registration and Premium entitlements use the existing encrypted profile snapshot; see [`docs/PREMIUM_REGISTRATION_AND_BILLING.md`](docs/PREMIUM_REGISTRATION_AND_BILLING.md). Streak dates use the Asia/Jakarta calendar. Profile records keep aggregate statistics and bounded deduplication IDs only; raw conversation text is not added to profile storage.
 
 See `docs/MENU_AND_COMMAND_REGISTRY.md` and `docs/USER_PROFILES.md` for plugin metadata and profile rules.
 

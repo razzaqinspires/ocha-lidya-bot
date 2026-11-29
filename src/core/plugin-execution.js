@@ -14,6 +14,7 @@ import { consumeTenantQuota } from '../rental/service.js';
 import { withCommandButtons } from './ui.js';
 import { isTenantCommandAllowed } from '../rental/command-access.js';
 import { recordMenuCommandUsage } from './menu-workload-tracker.js';
+import { authorizePremiumCommand, refundPremiumCommandCost } from './premium-command-policy.js';
 
 const rentalNoticeAt = new Map();
 function notifyRentalBlockOnce(key, now = Date.now()) {
@@ -164,7 +165,22 @@ export async function executeRegisteredPlugin({
     prefix: parsed?.prefix || '',
     config,
   });
+  let premiumTokenCost = 0;
   try {
+    const premiumGate = await authorizePremiumCommand({
+      plugin,
+      userId: message.senderPn || message.sender,
+      isOwner: auth.owner,
+    });
+    if (!premiumGate.allowed) {
+      await message.reply(
+        premiumGate.reason === 'premium_tokens'
+          ? `Kredit fitur Premium tidak cukup. Saldo: ${premiumGate.status?.tokens || 0}. Periksa .premium status atau upgrade paket.`
+          : 'Command ini membutuhkan Premium aktif. Ketik .premium untuk melihat paket.',
+      );
+      return { handled: true, allowed: false, reason: premiumGate.reason };
+    }
+    premiumTokenCost = premiumGate.cost;
     const result = await plugin.execute({
       sock,
       m: message,
@@ -188,6 +204,12 @@ export async function executeRegisteredPlugin({
     }
     return { handled: true, allowed: true, result, source };
   } catch (error) {
+    if (premiumTokenCost > 0)
+      await refundPremiumCommandCost(
+        message.senderPn || message.sender,
+        premiumTokenCost,
+        `plugin ${plugin.name} execution failed`,
+      ).catch(() => {});
     logger.error({ err: error, plugin: plugin.name, chat: message.chat, source }, 'Plugin execution error');
     await message.reply(
       `Terjadi kesalahan saat menjalankan ${plugin.name}.\n${String(error.message || error).slice(0, 1200)}`,

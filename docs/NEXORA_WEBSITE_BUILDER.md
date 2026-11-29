@@ -82,3 +82,9 @@ The public preview is a temporary bearer link served through the one shared Quic
 ## Validation
 
 Unit/integration tests cover per-user isolation, active project selection, incremental updates, task memory, version snapshots, local-reference validation, queue fairness, ZIP allowlisting, traversal rejection, and preference isolation. A local mocked provider verifies the application flow; a real provider, WhatsApp private chat, disk quota, and live Quick Tunnel still need VPS verification.
+
+## Premium access and feature credits — v1.10.64
+
+An active Premium profile can create websites using its package slots. Default package allocations are 1, 2, and 3 slots for Pratama, Profesional, and Ultimate. Each Premium-created website draft consumes one slot and 10 feature credits. Subsequent operations consume: edit 1 credit, create editor link 1, create post 2, create share card 2, and publish 5. Failed primary writes refund the relevant credit/slot. Existing rental and verified-account entitlements keep their prior access and are not charged Premium credits.
+
+After Premium expires, public pages already published remain readable, but the Premium owner cannot edit, create posts/editor sessions, generate share cards, or publish changes until renewal. Unpublished drafts remain stored. See [`PREMIUM_REGISTRATION_AND_BILLING.md`](PREMIUM_REGISTRATION_AND_BILLING.md).

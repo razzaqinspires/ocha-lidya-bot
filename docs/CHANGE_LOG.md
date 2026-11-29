@@ -1,3 +1,24 @@
+## v1.10.64 — User registration, Premium membership, and broadcast quota — 2026-11-29
+
+- Add explicit user registration to the existing encrypted profile record. New accounts start with `registeredAt: null` and `premium: false`; before registration only `.menu` and registration commands are allowed. Legacy profiles are migrated as registered to preserve existing access.
+- Add three configurable Premium plans with default 30-day entitlements: Pratama (100 feature credits / 1 website slot / 5 broadcast tokens), Profesional (300 / 2 / 15), and Ultimate (600 / 3 / 30). Prices remain unset until Owner configures them; no payment amount is fabricated.
+- Add Premium carousel artwork and Native Flow controls: quick-reply order defaults to 30 days, `single_select` chooses duration and payment method, and `cta_copy` copies the configured OVO/GoPay/DANA/SeaBank account number. QRIS reuses the existing payment image.
+- Add invoice, payment report, private payment-evidence storage, Owner approval/rejection, manual Owner grants/revocation, expiry, token balances and idempotent invoice approval. Payment is manually verified; proof screenshots do not automatically activate Premium.
+- Extend Website Builder access to active Premium users. Enforce package website slots and feature-credit costs (create 10, edit/editor 1, post/share 2, publish 5), while preserving existing rental and verified-account paths.
+- Add `.broadcast` / `.bc` with private preview and confirmation, admin-only group targeting, a 10-group execution cap, one token per successful group delivery, failed-delivery refunds, and five-minute sender-bound confirmations.
+- Update `.profile`, `.menu`, user/command documentation, source index, command registry, architecture diagrams, and paired AC maintenance review. AC v2.1.2 Python source and NADI HTTP API v1 remain unchanged.
+- Static source audit: 52 plugin descriptors across 53 JavaScript files, 94 aliases, 146 normalized identifiers, zero collisions; two `menu:false` descriptors.
+- Synchronize the generated environment inventory after the final source scan: 357 JavaScript files and 3 shell scripts; 11 unresolved computed environment references are test-only, with zero unresolved computed production reads.
+- Final direct `node --test`: 456 total, 455 passed, 0 failed, 1 skipped. The one skipped test requires the unavailable Baileys peer dependency for private-runtime integration.
+
+### Validation
+
+- `node scripts/check-syntax.js`: 336 JavaScript files passed; `node scripts/validate-docs.js`: 118 Markdown files passed; environment artifacts passed strict freshness validation.
+- Full direct Node suite: 456 total, 455 passed, 0 failed, 1 skipped. The environment-inventory suite passed after regenerating `docs/ENVIRONMENT_VARIABLES.md`; `acorn@8.15.0` was made temporarily available from the preinstalled toolchain for this local validation only.
+- Private runtime integrity: 4/4 immutable source modules verified. Publication audit: 560 filesystem entries, 478 public and 82 private excluded; no leak detected. Static plugin inventory: 52 descriptors, 94 aliases, 146 normalized identifiers, zero collisions.
+- AC v2.1.2: Python compile passed; selftest 8/8, privacy/scope/sidecar checks 5/5, extended stability/process/authentication checks 10/10.
+- Project dependencies were not installed in this workspace because npm registry access timed out. Dynamic plugin loading with all production dependencies, private Native Flow rendering, real payment settlement, WhatsApp group broadcast delivery and VPS deployment remain NOT_VERIFIED. Package prices remain NOT_CONFIGURED until Owner sets each 30-day price.
+
 ## v1.10.63 — Native Flow command hub and adaptive menu recommendations — 2026-11-28
 
 - Rebuild `.menu` as a mixed Native Flow control hub using the verified private `ButtonBuilder` contract: local banner image header, quick replies, catalog/official CTA URLs, and nested `single_select` categories. Every category page includes a fresh command selector plus navigation and useful action buttons.

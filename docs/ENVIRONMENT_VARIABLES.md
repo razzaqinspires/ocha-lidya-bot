@@ -1,6 +1,6 @@
 # Environment Variable Inventory
 
-Generated from the entire first-party Ocha tree using Acorn AST analysis. JavaScript files scanned: **339**; shell files scanned: **3**; distinct statically identified names: **65**.
+Generated from the entire first-party Ocha tree using Acorn AST analysis. JavaScript files scanned: **358**; shell files scanned: **3**; distinct statically identified names: **65**.
 
 > This is a source inventory, not a statement that every variable must be placed in `.env`. Internal markers and host-provided variables are identified separately. Secret values are never read by this scanner.
 
@@ -19,7 +19,7 @@ Generated from the entire first-party Ocha tree using Acorn AST analysis. JavaSc
 - Named JavaScript environment access sites: **277** total (266 statically resolved; 11 computed/unresolved). Static locations: 120 production and 142 test.
 - Unresolved computed accesses: **11** total (0 production, 11 test).
 - Shell environment expansion sites: **9**.
-- Whole-environment pass-through call sites: **34**. These inherit host variables and do not represent individually named Ocha settings.
+- Whole-environment pass-through call sites: **36**. These inherit host variables and do not represent individually named Ocha settings.
 - Dotenv load/reload sites: **7**. The main bot entrypoint loads `.env` once through `dotenv/config`; the auto-Git watcher can reload it after a file change.
 
 ## Dotenv load and reload locations
@@ -174,7 +174,9 @@ The following code paths pass the inherited `process.env` object to another proc
 - `test/config-durable-state.test.js:56` — process.env
 - `test/config-durable-state.test.js:86` — process.env
 - `test/nadi-runtime.integration.test.js:88` — process.env
+- `test/registration-premium.test.js:103` — process.env
 - `test/runtime-fallback.test.js:40` — process.env
+- `test/website-premium-access.test.js:38` — process.env
 - `test/website-preview-gateway.test.js:91` — process.env
 - `test/website-preview-gateway.test.js:191` — process.env
 - `test/youtube-config.test.js:35` — process.env

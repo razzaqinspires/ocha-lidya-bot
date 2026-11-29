@@ -59,7 +59,7 @@ export default {
     if (action === 'create' || action === 'buat') {
       const site = await createWebsiteSite(user, { template: args[1] || 'business', slug: args[2] || '' });
       return m.reply(
-        `*DRAFT WEBSITE BERHASIL DIBUAT*\nNama: ${site.title}\nSlug: ${site.slug}\nTemplate: ${site.template}\nSumber akses: ${site.source === 'rental' ? 'Paket sewa aktif' : 'Verifikasi centang biru'}\n\nLangkah berikutnya:\n1. .website editor ${site.slug}\n2. Atur konten melalui editor atau .website edit ${site.slug} <field> <value>\n3. .website publish ${site.slug}\n\nSatu slot website berlaku per grup sewa atau satu kali untuk akun terverifikasi.`,
+        `*DRAFT WEBSITE BERHASIL DIBUAT*\nNama: ${site.title}\nSlug: ${site.slug}\nTemplate: ${site.template}\nSumber akses: ${site.source === 'rental' ? 'Paket sewa aktif' : site.source === 'premium' ? 'Premium' : 'Verifikasi centang biru'}${site.source === 'premium' ? '\nBiaya: 1 slot website + 10 kredit fitur' : ''}\n\nLangkah berikutnya:\n1. .website editor ${site.slug}\n2. Atur konten melalui editor atau .website edit ${site.slug} <field> <value>\n3. .website publish ${site.slug}\n\nSatu slot website berlaku per grup sewa atau satu kali untuk akun terverifikasi.`,
       );
     }
     if (action === 'list' || action === 'daftar') {

@@ -14,6 +14,7 @@ import {
   setMenuAnalyticsPrivacy,
 } from '../../core/menu-workload-tracker.js';
 import { logger } from '../../core/logger.js';
+import { isUserRegistered } from '../../ai/user-profiles.js';
 
 const BANNER_PATH = fileURLToPath(new URL('../../../assets/menu-banner.jpg', import.meta.url));
 const CATALOG_URL = 'https://wa.me/c/6283193905842';
@@ -219,6 +220,7 @@ export function buildMenuButtonModel({
     const actions = [];
     if (canonicalPlugins.has('order_lumora'))
       actions.push(quickReply('Order LUMÓRA · Rp39.900', `${prefix}order_lumora`));
+    if (canonicalPlugins.has('premium')) actions.push(quickReply('Paket Premium', `${prefix}premium`));
     actions.push(urlButton('Lihat Katalog Produk', CATALOG_URL));
     actions.push(urlButton('Website Official', OFFICIAL_URL));
     if (topRecommendation)
@@ -392,6 +394,22 @@ async function safeRecommendations(sender, plugins, isOwner, isGroup, enabled) {
 }
 
 async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = false } = {}) {
+  if (!isOwner) {
+    const registered = await isUserRegistered(message.senderPn || message.sender).catch(() => false);
+    if (!registered) {
+      const body =
+        '*OCHA LIDYA · ACCOUNT ACCESS*\n\nAkun WhatsApp Anda belum terdaftar. Registrasi gratis diperlukan sebelum menggunakan command lain.\n\nSetelah terdaftar, command umum dapat digunakan. Paket Premium bersifat opsional dan membuka kuota fitur tambahan.\n\nTekan tombol di bawah atau ketik .register.';
+      const result = await sendNativeFlowCard(sock, message, {
+        title: 'SELAMAT DATANG DI OCHA',
+        subtitle: 'REGISTRASI AKUN',
+        body,
+        footer: 'Registrasi gratis · Premium opsional',
+        buttons: [{ name: 'quick_reply', buttonParamsJson: { display_text: 'Daftar Akun', id: '.register' } }],
+      });
+      if (result.sent) return result.result;
+      return message.reply(`${body}\n\n.register`);
+    }
+  }
   const config = getConfig();
   const plugins = listPlugins();
   const prefixes = getPrefixes();
@@ -613,6 +631,9 @@ export default {
   description: 'Command directory Native Flow bertingkat, katalog, statistik, dan rekomendasi dinamis',
   async execute({ sock, m, args, isOwner }) {
     const prefix = getPrefixes()[0] || '';
+    if (!isOwner && !(await isUserRegistered(m.senderPn || m.sender).catch(() => false))) {
+      return sendMenuPage(sock, m, { isOwner: false });
+    }
     if (String(args[0] || '').toLowerCase() === 'privacy') return handleMenuPrivacy(m, args, prefix);
     const parsed = parseMenuArgs(args);
     return sendMenuPage(sock, m, { ...parsed, isOwner: Boolean(isOwner || m.isOwner) });

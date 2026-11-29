@@ -28,3 +28,9 @@ Each user has a separate encrypted profile snapshot inside `data/roo/<sha256-use
 ## Public creator identity
 
 Only these non-secret config values are exposed to the model: `bot.ownerName`, `bot.creatorName`, `bot.organization`, and `bot.publicCreatorDisclosure`. Default values are Arifi Razzaq and Razzaq Ventures. Owner verification remains a code-level PN check and cannot be changed by prompt text.
+
+## Registration and Premium entitlements
+
+New profiles include `profileSchemaVersion: 2`, `registeredAt: null`, `premium: false`, `premiumPlan`, `premiumStartedAt`, `premiumExpiresAt`, `premiumTokenBalance`, `broadcastTokenBalance`, `websiteSlotsGranted`, `websiteSlotsUsed`, and a bounded `premiumHistory`. Registration is self-service through `.register` / `.reg` / `.daftar` / `.registrasi`; the dispatcher allows only `.menu` and registration entry points before registration. Older snapshots without the registration fields are migrated as registered to preserve existing users.
+
+Premium is optional and can be purchased by the user or granted by the verified Owner to an already registered user. `getPremiumStatus()` lazily expires overdue Premium accounts and clears expired credit/token balances. `grantPremiumEntitlement()`, `consumePremiumTokens()`, `consumePremiumWebsiteSlot()`, and refund operations serialize profile mutations through the existing per-user profile lock. See [`PREMIUM_REGISTRATION_AND_BILLING.md`](PREMIUM_REGISTRATION_AND_BILLING.md) for package defaults, costs, checkout, proof review and command syntax.
