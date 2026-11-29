@@ -127,15 +127,6 @@ function startDetachedServer() {
   status = { ...status, serverRunning: true, startedAt: new Date().toISOString(), baseUrl: baseUrl() };
 }
 
-async function pullModelIfMissing(tags) {
-  const wanted = modelName();
-  const models = Array.isArray(tags?.models) ? tags.models : [];
-  if (models.some(item => item.name === wanted || item.model === wanted)) return false;
-  logger.info({ model: wanted }, 'Pulling configured local Llama model after final provider exhaustion');
-  await run(binary(), ['pull', wanted], Number(config().pullTimeoutMs) || 30 * 60_000);
-  return true;
-}
-
 async function ensureRuntime() {
   if (config().enabled === false)
     throw Object.assign(new Error('Ocha Llama fallback dinonaktifkan melalui config/runtime.json'), {
@@ -144,7 +135,9 @@ async function ensureRuntime() {
   const installed = await checkLlamaInstallation();
   if (!installed.installed)
     throw Object.assign(
-      new Error('Ollama belum terpasang. Jalankan npm start kembali setelah bootstrap runtime berhasil.'),
+      new Error(
+        'Ollama belum terpasang. Ocha tidak memasang atau menjalankan Llama saat startup; pasang runtime secara manual hanya jika fallback lokal memang dibutuhkan.',
+      ),
       { code: 'LLAMA_RUNTIME_MISSING' },
     );
   let tags;
@@ -155,14 +148,21 @@ async function ensureRuntime() {
     tags = await waitForServer(Number(config().startupTimeoutMs) || 90_000);
   }
   status = { ...status, installed: true, serverRunning: true, baseUrl: baseUrl(), model: modelName(), lastError: null };
-  const pulled = await pullModelIfMissing(tags);
-  if (pulled) tags = await waitForServer(10_000);
   const models = Array.isArray(tags?.models) ? tags.models : [];
   const available = models.some(item => item.name === modelName() || item.model === modelName());
-  if (!available)
-    throw Object.assign(new Error(`Model ${modelName()} belum tersedia setelah pull.`), {
-      code: 'LLAMA_MODEL_MISSING',
-    });
+  if (!available) {
+    const message = `Model ${modelName()} belum terpasang. Untuk menyiapkan fallback, jalankan ollama pull ${modelName()} secara manual di luar npm start.`;
+    if (serverProcess) {
+      const child = serverProcess;
+      serverProcess = null;
+      try {
+        child.kill('SIGTERM');
+      } catch {}
+      status = { ...status, serverRunning: false };
+    }
+    status = { ...status, modelAvailable: false, lastError: message };
+    throw Object.assign(new Error(message), { code: 'LLAMA_MODEL_MISSING' });
+  }
   status = { ...status, modelAvailable: true, model: modelName(), lastError: null };
   await notifyOwner(
     [

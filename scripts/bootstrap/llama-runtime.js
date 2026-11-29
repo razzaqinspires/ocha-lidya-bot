@@ -68,9 +68,14 @@ if (check(candidate)) {
   log(`${candidate} tersedia. Model server TIDAK dijalankan saat startup.`);
   process.exit(0);
 }
-if (settings.autoInstallRuntime !== true) {
-  warn(
-    `${configuredBinary} belum terpasang dan autoInstallRuntime=false; Ocha tetap dapat berjalan tanpa local fallback.`,
+
+// npm start must never fetch a multi-gigabyte model runtime implicitly.
+// Installation is an explicit operator action: `npm run llama:install`.
+// Do not read an installer switch from .env: prestart does not load dotenv.
+const explicitInstall = process.argv.includes('--install');
+if (!explicitInstall) {
+  log(
+    `${configuredBinary} belum terpasang. Download binary lokal tidak dijalankan saat npm start; jalankan \`npm run llama:install\` bila ingin memasang fallback lokal.`,
   );
   process.exit(0);
 }
@@ -104,10 +109,23 @@ if (process.platform === 'linux') {
     fs.mkdirSync(runtimeRoot, { recursive: true });
     const url = `https://ollama.com/download/ollama-linux-${arch}.tar.zst`;
     log(`Mengunduh binary resmi ${arch} ke direktori privat Ocha; tidak membuat systemd service.`);
-    const download = run('curl', ['--fail', '--show-error', '--location', '--retry', '2', '--output', archive, url], {
-      timeout: 20 * 60_000,
-      stdio: 'inherit',
-    });
+    const download = run(
+      'curl',
+      [
+        '--fail',
+        '--show-error',
+        '--location',
+        '--connect-timeout',
+        '20',
+        '--retry',
+        '2',
+        '--retry-all-errors',
+        '--output',
+        archive,
+        url,
+      ],
+      { timeout: Math.max(30 * 60_000, Number(settings.installTimeoutMs) || 90 * 60_000), stdio: 'inherit' },
+    );
     if (download.error || download.status !== 0)
       throw new Error(`Download gagal: ${download.error?.message || download.status}`);
     const decompress = run('zstd', ['-d', '--force', archive, '-o', tarFile], {

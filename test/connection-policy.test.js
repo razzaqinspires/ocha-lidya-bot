@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getReconnectDelay, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession } from '../src/core/connection-policy.js';
+import {
+  getReconnectDelay,
+  isValidInternationalNumber,
+  normalizePhoneNumber,
+  shouldRequestPairingCode,
+  shouldStopReconnect,
+  shouldRecoverInvalidSession,
+  getDisconnectDiagnostics,
+} from '../src/core/connection-policy.js';
 
 test('normalizes phone numbers for pairing without changing country code', () => {
   assert.equal(normalizePhoneNumber('+62 821-7746-1231'), '6282177461231');
@@ -30,13 +38,27 @@ test('stops on invalid, replaced, or user-action-required sessions', () => {
 });
 
 test('pairing-code request waits for the initial QR readiness event', () => {
-  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: false, pairingRequested: false }), false);
-  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: 'qr-payload', pairingRequested: false }), true);
-  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: true, qr: 'qr-payload', pairingRequested: false }), false);
-  assert.equal(shouldRequestPairingCode({ authMode: 'qr', registered: false, qr: 'qr-payload', pairingRequested: false }), false);
-  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: 'qr-payload', pairingRequested: true }), false);
+  assert.equal(
+    shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: false, pairingRequested: false }),
+    false,
+  );
+  assert.equal(
+    shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: 'qr-payload', pairingRequested: false }),
+    true,
+  );
+  assert.equal(
+    shouldRequestPairingCode({ authMode: 'pairing', registered: true, qr: 'qr-payload', pairingRequested: false }),
+    false,
+  );
+  assert.equal(
+    shouldRequestPairingCode({ authMode: 'qr', registered: false, qr: 'qr-payload', pairingRequested: false }),
+    false,
+  );
+  assert.equal(
+    shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: 'qr-payload', pairingRequested: true }),
+    false,
+  );
 });
-
 
 test('recovers one invalid registered session only in pairing mode when enabled', () => {
   const base = { code: 401, authMode: 'pairing', recoverEnabled: true, registered: true, recoveryUsed: false };
@@ -46,4 +68,28 @@ test('recovers one invalid registered session only in pairing mode when enabled'
   assert.equal(shouldRecoverInvalidSession({ ...base, registered: false }), false);
   assert.equal(shouldRecoverInvalidSession({ ...base, authMode: 'qr' }), false);
   assert.equal(shouldRecoverInvalidSession({ ...base, code: 408 }), false);
+});
+
+test('extracts safe diagnostic fields from WhatsApp disconnect errors without changing reconnect policy', () => {
+  const diagnostics = getDisconnectDiagnostics(
+    {
+      name: 'Boom',
+      output: {
+        payload: {
+          message: 'Connection Failure',
+          error: 'forbidden',
+          data: { reason: 'not-authorized', location: 's.whatsapp.net' },
+        },
+      },
+    },
+    403,
+  );
+  assert.deepEqual(diagnostics, {
+    statusCode: 403,
+    disconnectReason: 'not-authorized',
+    location: 's.whatsapp.net',
+    errorName: 'Boom',
+    payloadMessage: 'Connection Failure',
+  });
+  assert.equal(getDisconnectDiagnostics(null, undefined).statusCode, null);
 });

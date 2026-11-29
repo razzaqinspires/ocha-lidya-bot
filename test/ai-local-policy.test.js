@@ -39,6 +39,7 @@ test('creator identity and varied greetings work without any provider API key', 
       cwd: temp,
       encoding: 'utf8',
       timeout: 20000,
+      env: { ...process.env, OCHA_ROO_ROOT: path.join(temp, 'data', 'roo'), OCHA_ROO_MASTER_KEY: 'd'.repeat(64) },
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('{"replies"'));
@@ -96,7 +97,12 @@ test('owner configuration requests use a deterministic redacted path across topi
       cwd: temp,
       encoding: 'utf8',
       timeout: 20_000,
-      env: { ...process.env, OPENAI_API_KEY: 'sk-' + 'test-secret-should-never-leak' },
+      env: {
+        ...process.env,
+        OPENAI_API_KEY: 'sk-' + 'test-secret-should-never-leak',
+        OCHA_ROO_ROOT: path.join(temp, 'data', 'roo'),
+        OCHA_ROO_MASTER_KEY: 'e'.repeat(64),
+      },
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('{"replies"'));

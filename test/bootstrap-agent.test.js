@@ -59,8 +59,10 @@ test('npm prestart dependency checker supports a non-mutating dry-run', () => {
 test('npm lifecycle invokes dependency preflight before the main start command', () => {
   const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   const basePreflight = 'node scripts/bootstrap/npm-deps.js && node scripts/sync-env-example.js --strict';
-  assert.equal(packageJson.scripts.prestart, `${basePreflight} && node scripts/bootstrap/llama-runtime.js`);
-  assert.equal(packageJson.scripts.predev, `${basePreflight} && node scripts/bootstrap/llama-runtime.js`);
+  assert.equal(packageJson.scripts.prestart, basePreflight);
+  assert.equal(packageJson.scripts.predev, basePreflight);
+  assert.doesNotMatch(packageJson.scripts.prestart, /llama|ollama/i);
+  assert.doesNotMatch(packageJson.scripts.predev, /llama|ollama/i);
   assert.equal(packageJson.scripts.pretest, basePreflight);
   assert.equal(packageJson.scripts.start, 'node src/index.js');
   assert.equal(packageJson.scripts.dev, 'node src/index.js');

@@ -1,3 +1,21 @@
+## v1.10.66 — Strict core-first startup and lazy local Llama fallback — 2026-11-29
+
+- Remove all Ollama/Llama invocation from `npm start` and `npm run dev` prestart lifecycle; prestart now validates only Node dependencies and environment inventory.
+- Remove startup-time `ollama --version` probing from `src/index.js`. The core bot, WhatsApp lifecycle, database, plugins, and remote AI providers initialize without invoking the local model runtime.
+- Keep Llama as the final inference provider after configured remote providers and ChatNivo fail. Only then may Ocha check the Ollama binary and start the local server.
+- Remove automatic model download from the first fallback request. A missing local model produces `LLAMA_MODEL_MISSING` and a bounded provider-chain failure; operators can install the model manually outside bot startup.
+- Update tests to assert no Llama/Ollama reference is invoked by npm startup and no model pull occurs inside fallback activation.
+- AC v2.1.2 Python source and NADI API v1 remain unchanged; only Ocha compatibility metadata advances to 1.10.66.
+
+## v1.10.65 — Startup integration reliability and Git/WhatsApp recovery — 2026-11-29
+
+- Change the local Ollama preflight to detection-only. `npm start` no longer triggers a large Linux archive download; explicit installation is available through `npm run llama:install`, while `npm run llama:check` only detects the binary. Default `autoInstallRuntime` is false and installation timeout/download retries are bounded.
+- Add shared GitHub authentication classification and bounded retry backoff. Ocha and AC lanes validate repository root, branch, remote, and `GITHUB_PAT` access before starting watchers or staging/committing source. Missing/rejected credentials pause the affected optional lane without repeated error storms; WhatsApp startup continues.
+- Prevent Auto Git Sync from staging or creating local commits before GitHub credential validation succeeds. An invalid token remains a safe, redacted status reason; no credential is logged or embedded into a Git remote.
+- Treat a missing AC nested Git clone as an optional source-sync condition, not an AC runtime failure. The NADI sidecar and Ocha features remain independent; `npm run ac:git:setup` is required only when AC source auto-sync is desired.
+- Use Baileys' `fetchLatestWaWebVersion()` once per process with an 8-second timeout and fall back to the pinned package revision when the lookup fails. A 403 is logged with bounded diagnostics, reconnect is stopped, and WhatsApp credentials are preserved.
+- Add startup troubleshooting documentation, Git auth policy tests, Llama installer-gate tests, and safe WhatsApp disconnect diagnostic tests. Update runtime/version compatibility metadata to Ocha 1.10.65 paired with AC 2.1.2; no AC Python algorithm or NADI API was changed.
+
 ## v1.10.64 — User registration, Premium membership, and broadcast quota — 2026-11-29
 
 - Add explicit user registration to the existing encrypted profile record. New accounts start with `registeredAt: null` and `premium: false`; before registration only `.menu` and registration commands are allowed. Legacy profiles are migrated as registered to preserve existing access.

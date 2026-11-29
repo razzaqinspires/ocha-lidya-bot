@@ -14,6 +14,7 @@ import {
   isAcRuntimeIgnored,
   normalizeAcRemote,
 } from './ac-git-policy.js';
+import { classifyGitAccessFailure, getGitSyncRetryDelayMs, isGitCredentialFailure } from './git-auth-policy.js';
 
 function run(command, args, { cwd = AC_ROOT, env = process.env, allowFailure = false, timeoutMs = 120000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -136,6 +137,31 @@ async function prepareAskPass(token) {
   return { file, env: { ...process.env, GITHUB_PAT: token, GIT_ASKPASS: file, GIT_TERMINAL_PROMPT: '0' } };
 }
 
+async function verifyAcGitAccess(root) {
+  const token = String(process.env.GITHUB_PAT || '').trim();
+  if (!token) return { ok: false, reason: 'github_pat_missing' };
+  let askpass;
+  try {
+    askpass = await prepareAskPass(token);
+  } catch {
+    return { ok: false, reason: 'github_auth_helper_unavailable' };
+  }
+  try {
+    const result = await run('git', ['-c', 'credential.helper=', 'ls-remote', '--heads', 'origin', AC_BRANCH], {
+      cwd: root,
+      env: askpass.env,
+      allowFailure: true,
+      timeoutMs: 25_000,
+    });
+    if (result.code === 0) return { ok: true };
+    return { ok: false, reason: classifyGitAccessFailure(result.stderr) };
+  } catch (error) {
+    return { ok: false, reason: classifyGitAccessFailure('', error) };
+  } finally {
+    await fs.rm(askpass.file, { force: true }).catch(() => {});
+  }
+}
+
 async function stageEligibleChanges(root) {
   const changedPaths = await getChangedPaths(root);
   const eligible = [];
@@ -198,12 +224,17 @@ async function reconcileRemote(root, authEnv) {
 
 async function syncOnce(root) {
   await assertAcRepository(root);
+  const access = await verifyAcGitAccess(root);
+  if (!access.ok) {
+    const error = new Error(access.reason);
+    error.code = access.reason;
+    throw error;
+  }
   await assertStagedSafe(root);
-  const result = await stageEligibleChanges(root);
   const head = await run('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root, allowFailure: true });
-  if (head.code !== 0) return { ok: false, reason: 'initial_commit_required', staged: result.staged };
-  const token = process.env.GITHUB_PAT;
-  if (!token) return { ok: false, reason: 'GITHUB_PAT_missing', staged: result.staged };
+  if (head.code !== 0) return { ok: false, reason: 'initial_commit_required', staged: 0 };
+  const result = await stageEligibleChanges(root);
+  const token = String(process.env.GITHUB_PAT || '').trim();
   const askpass = await prepareAskPass(token);
   try {
     await reconcileRemote(root, askpass.env);
@@ -232,8 +263,7 @@ function unavailableHandle(reason, enabled) {
   return {
     enabled,
     ready: false,
-    async setEnabled(value) {
-      this.enabled = Boolean(value);
+    async setEnabled() {
       return this.getStatus();
     },
     async pushNow() {
@@ -245,12 +275,13 @@ function unavailableHandle(reason, enabled) {
     async getStatus() {
       return {
         target: 'ac',
-        enabled: this.enabled,
+        enabled: false,
+        configuredEnabled: Boolean(enabled),
         ready: false,
         reason,
         repository: AC_REPOSITORY,
         branch: AC_BRANCH,
-        tokenAvailable: Boolean(process.env.GITHUB_PAT),
+        tokenAvailable: Boolean(String(process.env.GITHUB_PAT || '').trim()),
       };
     },
     pause() {},
@@ -263,21 +294,33 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
   const resolvedRoot = path.resolve(root);
   if (resolvedRoot !== path.resolve(AC_ROOT))
     throw new Error('AC Auto Git Sync hanya boleh berjalan pada .private/artificial-consciousness-component.');
+  if (!enabled) return unavailableHandle('disabled_in_configuration', false);
   try {
     await fs.access(resolvedRoot);
   } catch {
-    logger.warn({ root: resolvedRoot }, 'AC Auto Git Sync belum aktif: source component belum tersedia.');
+    logger.info(
+      { root: resolvedRoot },
+      'AC Auto Git Sync nonaktif: source component belum tersedia. NADI tetap dapat berjalan secara independen.',
+    );
     return unavailableHandle('component_directory_missing', enabled);
   }
 
   try {
     await assertAcRepository(resolvedRoot);
-  } catch (error) {
-    logger.warn(
-      { reason: error.message, root: resolvedRoot },
-      'AC Auto Git Sync menunggu nested clone yang valid. Jalankan npm run ac:git:setup, lalu restart Ocha.',
+  } catch {
+    logger.info(
+      { root: resolvedRoot },
+      'AC Auto Git Sync nonaktif: nested Git clone belum disiapkan. Ini tidak memengaruhi runtime NADI; jalankan npm run ac:git:setup hanya bila sinkronisasi source AC diinginkan.',
     );
     return unavailableHandle('nested_git_repository_not_ready', enabled);
+  }
+  const initialAccess = await verifyAcGitAccess(resolvedRoot);
+  if (!initialAccess.ok) {
+    logger.warn(
+      { reason: initialAccess.reason },
+      'AC Auto Git Sync ditangguhkan. Periksa GITHUB_PAT dan izin Contents pada repository komponen AC; runtime NADI tetap independen.',
+    );
+    return unavailableHandle(initialAccess.reason, enabled);
   }
 
   let timer;
@@ -286,19 +329,24 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
   let stopped = false;
   let suspended = false;
   let active = Boolean(enabled);
+  let authBlocked = false;
+  let failureCount = 0;
+  let retryAfter = 0;
   let lastResult = null;
 
   const schedule = reason => {
-    if (stopped || suspended || !active) return;
+    if (stopped || suspended || !active || authBlocked) return;
     clearTimeout(timer);
+    const delay = Math.max(QUIET_WINDOW_MS, retryAfter - Date.now());
     timer = setTimeout(() => {
       void runSync(reason);
-    }, QUIET_WINDOW_MS);
+    }, delay);
     timer.unref?.();
   };
 
   const runSync = async (reason, { force = false } = {}) => {
-    if (stopped || (!active && !force) || (suspended && !force)) return { ok: false, reason: 'disabled_or_paused' };
+    if (stopped || authBlocked || (!active && !force) || (suspended && !force))
+      return { ok: false, reason: authBlocked ? 'github_auth_blocked' : 'disabled_or_paused' };
     if (syncing) {
       queued = true;
       return { ok: false, reason: 'sync_already_running' };
@@ -307,16 +355,39 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
     try {
       logger.debug({ reason, repository: AC_REPOSITORY }, 'Memeriksa perubahan AC untuk auto-push');
       lastResult = await syncOnce(resolvedRoot);
+      failureCount = 0;
+      retryAfter = 0;
       if (!lastResult.ok && lastResult.reason)
         logger.warn({ reason: lastResult.reason }, 'AC auto-push belum dapat menyelesaikan publikasi');
       return lastResult;
     } catch (error) {
-      lastResult = { ok: false, reason: error.message };
-      logger.error({ err: error }, 'AC Auto Git Sync gagal; perubahan lokal dipertahankan');
+      const reason = String(error?.code || 'ac_git_sync_failed');
+      lastResult = { ok: false, reason };
+      if (isGitCredentialFailure(reason)) {
+        authBlocked = true;
+        active = false;
+        clearTimeout(timer);
+        logger.warn(
+          { reason },
+          'AC Auto Git Sync dihentikan sementara karena autentikasi GitHub tidak valid; perubahan source lokal dipertahankan.',
+        );
+      } else {
+        failureCount += 1;
+        const backoffMs = getGitSyncRetryDelayMs(failureCount);
+        retryAfter = Date.now() + backoffMs;
+        logger.warn(
+          { reason, retryInMs: backoffMs },
+          'AC Auto Git Sync gagal; perubahan source lokal dipertahankan dan percobaan berikutnya dibatasi.',
+        );
+        if (queued && !stopped && !suspended && active) {
+          queued = false;
+          schedule('bounded AC sync retry');
+        }
+      }
       return lastResult;
     } finally {
       syncing = false;
-      if (queued && !stopped && !suspended && active) {
+      if (queued && !stopped && !suspended && active && !authBlocked) {
         queued = false;
         schedule('queued AC filesystem change');
       }
@@ -388,13 +459,14 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
       const pending = status.code === 0 ? status.stdout.split('\0').filter(Boolean).length : null;
       return {
         target: 'ac',
-        enabled: active,
+        enabled: active && !authBlocked,
         ready: true,
         repository: AC_REPOSITORY,
         branch: AC_BRANCH,
-        tokenAvailable: Boolean(process.env.GITHUB_PAT),
+        tokenAvailable: Boolean(String(process.env.GITHUB_PAT || '').trim()),
         pendingChanges: pending,
         lastResult,
+        authBlocked,
       };
     },
     pause(reason = 'source update batch') {

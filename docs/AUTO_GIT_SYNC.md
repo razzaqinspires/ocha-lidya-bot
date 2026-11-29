@@ -26,15 +26,15 @@ Recommended token settings: one fine-grained PAT with repository Contents read/w
 
 ## Ordering and conflict handling
 
-1. Read `.gitignore` and inspect Git status.
-2. Exclude ignored paths and stage only eligible changes.
-3. Verify staged paths against ignore rules again.
-4. Create a timestamped commit if there are staged changes.
-5. Fetch `origin/main` using the PAT-backed askpass helper.
-6. Rebase only when remote history is a direct ancestor of local `HEAD`.
-7. Push to `origin/main` without force.
+1. Verify the Ocha Git root, `main` branch, allow-listed HTTPS remote and `GITHUB_PAT` using a bounded `git ls-remote` request. The request checks authentication and read access before any watcher is created or any new file is staged; it does not prove Contents write permission.
+2. Read `.gitignore` and inspect Git status.
+3. Exclude ignored paths, scan for private bytes/secrets and stage only eligible changes.
+4. Verify the staged index against ignore rules and publication policy again.
+5. Create a timestamped local commit if eligible changes are staged.
+6. Fetch `origin/main` and inspect ancestry using the PAT-backed askpass helper.
+7. Push `HEAD` to `origin/main` without force only when the remote is not ahead and the histories are compatible.
 
-If branches have diverged, a rebase conflicts, credentials are invalid, remote is wrong, the branch is not `main`, or Git identity is missing, the sync service logs a failure and leaves local work intact. It never force-pushes or deletes local changes. Resolve the reported issue and trigger another filesystem change or restart the bot to retry.
+If the remote is ahead, branches have diverged, credentials are invalid, remote is wrong, the branch is not `main`, or Git identity is missing, the sync service leaves local work intact and stops. It never performs an automatic rebase while Ocha is running. Stop Ocha and reconcile a remote-ahead branch manually with `git pull --rebase origin main`, review the resulting diff, then restart. Missing/rejected credentials are handled by the authentication circuit-breaker; transient network failures use bounded exponential backoff.
 
 ## Setup
 

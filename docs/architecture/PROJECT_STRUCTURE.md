@@ -44,12 +44,12 @@ No `CHANGELOG.md`, `PROJECT_STRUCTURE.md`, or `OPERATOR_BUNDLE.json` file is kep
 │   ├── releases/
 │   │   └── CHANGELOG.md               # Release-history index
 │   ├── CHANGE_LOG.md                  # Detailed canonical release history
-│   └── ...                            # Domain architecture, operations, registries, audits
+│   └── ...                            # Domain architecture, startup troubleshooting, operations, registries, audits
 ├── scripts/                            # Bootstrap, maintenance, audit, release, and env inventory scripts
 ├── src/                                # Public application source and compatibility facades
 │   ├── acie/
 │   ├── ai/
-│   ├── core/                           # Includes shared private-source policy + plugin loader
+│   ├── core/                           # Includes Git auth/backoff policy, private-source policy + plugin loader
 │   ├── lib/
 │   ├── plugins/
 │   ├── private-runtime/                # Public optional loader and compatibility adapters
@@ -113,10 +113,10 @@ Relevant source: `src/core/menu-renderer.js`, `src/plugins/general/menu.js`, `sr
 
 `src/core/private-source-policy.js` is the single exact-path exclusion used by `src/core/plugin-loader.js`, `src/acie/command-engine/command-generation.js`, and `scripts/release-policy.js`. It prevents a private-runtime plugin source copy from becoming a public plugin descriptor, ACIE collision candidate, or operator-bundle file. The `.test` plugin is registered only by the private runtime after integrity and owner/private/collision checks. The policy is path-specific; it does not mask the public message-test catalog bridge. Regression coverage is in `test/private-source-policy.test.js`.
 
-## Local Llama final fallback (v1.10.61)
+## Local Llama final fallback (v1.10.66)
 
-- `scripts/bootstrap/llama-runtime.js`: prestart/predev runtime detection and optional official Ollama installation. It must not start inference server or download model weights.
-- `src/ai/llama-runtime.js`: lazy detached Ollama server lifecycle, model pull-on-demand, `/api/chat` request, output validation and owner notification.
+- `scripts/bootstrap/llama-runtime.js`: manual-only `llama:check` / `llama:install` utility. It is not called by `prestart`, `predev`, or `src/index.js`.
+- `src/ai/llama-runtime.js`: lazy detached Ollama server lifecycle and `/api/chat` request. It is invoked only after the configured remote providers and ChatNivo are exhausted. The configured model must already exist; the bot never pulls model weights automatically.
 - `src/ai/providers.js`: invokes `llama-local` only after the complete configured remote chain and ChatNivo have failed.
 - `config/runtime.json#/llama`: non-secret runtime settings. Local endpoint defaults to loopback.
 - `src/runtime/consciousness-runtime.js`: reads AC mood profile and builds response-style guidance.
@@ -129,11 +129,11 @@ flowchart TD
   A[AI request] --> B[Primary provider chain]
   B --> C[ChatNivo adapter]
   C -->|all unavailable| D[Ollama local runtime]
-  D --> E[Lazy detached server + on-demand model pull]
+  D --> E[Lazy detached server; model must be preinstalled]
   E --> F[Validated local completion]
 ```
 
-`src/ai/llama-runtime.js` owns only local runtime lifecycle and inference. `scripts/bootstrap/llama-runtime.js` prepares the runtime without starting it. Ocha calls the existing NADI `/v1/perceive` endpoint per AI turn with sender-scoped processing and raw-text persistence disabled. The AC mood profile is derived in `.private/artificial-consciousness-component/ac/rasa.py`, returned as part of the existing NADI v1 affect object, and translated to response-style guidance by `src/runtime/consciousness-runtime.js`.
+`src/ai/llama-runtime.js` owns only local runtime lifecycle and inference. `scripts/bootstrap/llama-runtime.js` is a manual operator utility and is never part of normal startup. Ocha calls the existing NADI `/v1/perceive` endpoint per AI turn with sender-scoped processing and raw-text persistence disabled. The AC mood profile is derived in `.private/artificial-consciousness-component/ac/rasa.py`, returned as part of the existing NADI v1 affect object, and translated to response-style guidance by `src/runtime/consciousness-runtime.js`.
 
 ## Runtime path identity (v1.10.62)
 

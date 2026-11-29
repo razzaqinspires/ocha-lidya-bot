@@ -24,7 +24,11 @@ export async function startAutoPushRuntime({ watch = true } = {}) {
       const result = {};
       for (const name of selected) {
         const status = await services[name].getStatus();
-        result[name] = { ...status, enabled: config.targets[name].enabled };
+        result[name] = {
+          ...status,
+          configuredEnabled: config.targets[name].enabled,
+          enabled: status.ready === true && status.enabled === true && config.targets[name].enabled,
+        };
       }
       return result;
     },

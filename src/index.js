@@ -3,7 +3,12 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import makeWASocket, { DisconnectReason, useMultiFileAuthState, Browsers } from '@whiskeysockets/baileys';
+import makeWASocket, {
+  DisconnectReason,
+  useMultiFileAuthState,
+  Browsers,
+  fetchLatestWaWebVersion,
+} from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { logger, baileysLogger, configureLogger } from './core/logger.js';
 import { loadConfig, getConfig } from './core/config.js';
@@ -41,6 +46,7 @@ import { startModelCatalogScheduler, stopModelCatalogScheduler } from './ai/mode
 import { ensureModelCatalogWorkerStarted } from './ai/model-catalog-worker-manager.js';
 import {
   getReconnectDelay,
+  getDisconnectDiagnostics,
   isValidInternationalNumber,
   normalizePhoneNumber,
   shouldRequestPairingCode,
@@ -69,7 +75,7 @@ import {
 } from './runtime/kernel-telemetry.js';
 import { classifyReactionTarget, dispatchWithAutoReaction } from './core/auto-reactions.js';
 import { initializeACIE } from './acie/index.js';
-import { checkLlamaInstallation, setLlamaOwnerNotifier } from './ai/llama-runtime.js';
+import { setLlamaOwnerNotifier } from './ai/llama-runtime.js';
 
 setOutgoingMessageObserver(observeOutgoingMessage);
 
@@ -111,18 +117,6 @@ applyHostPreflightResult(hostPreflightResult || {});
 await initializeContacts();
 await initializeGroupMetadata();
 await initializeProviderKeys();
-try {
-  const llama = await checkLlamaInstallation();
-  logger.info(
-    { installed: llama.installed, model: llama.model || null, serverStarted: false },
-    'Ocha Llama final-fallback runtime preflight completed; inference remains dormant',
-  );
-} catch (error) {
-  logger.warn(
-    { message: String(error.message || error).slice(0, 180) },
-    'Ocha Llama preflight unavailable; remote AI providers remain independent',
-  );
-}
 try {
   const consciousness = await startConsciousnessRuntime({ logger });
   logger.info(
@@ -202,6 +196,34 @@ let shutdownInProgress = false;
 let credsSaveQueue = Promise.resolve();
 let invalidSessionRecoveryUsed = false;
 const processedIncoming = new Map();
+let waWebVersionPromise;
+
+async function getCompatibleWhatsAppWebVersion() {
+  if (!waWebVersionPromise) {
+    waWebVersionPromise = (async () => {
+      try {
+        const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8_000) : undefined;
+        const result = await fetchLatestWaWebVersion(signal ? { signal } : {});
+        const version = Array.isArray(result?.version) ? result.version.map(Number) : null;
+        if (result?.isLatest === true && version?.length === 3 && version.every(Number.isSafeInteger)) {
+          logger.info({ waWebVersion: version.join('.') }, 'WhatsApp Web revision diperbarui dari metadata resmi');
+          return version;
+        }
+        logger.warn(
+          { reason: result?.error?.message || 'latest_revision_unavailable' },
+          'Metadata WhatsApp Web terbaru tidak tersedia; Baileys memakai versi bawaan paket',
+        );
+      } catch (error) {
+        logger.warn(
+          { message: String(error?.message || error).slice(0, 160) },
+          'Gagal mengambil metadata WhatsApp Web; Baileys memakai versi bawaan paket',
+        );
+      }
+      return null;
+    })();
+  }
+  return waWebVersionPromise;
+}
 
 // Rental expiry, 24-hour quota windows, invoice timeout and reminders are autonomous.
 // A single in-process scheduler is restored at every npm start; no cron/systemd required.
@@ -452,7 +474,9 @@ async function start() {
     if (restarting || shutdownInProgress || activeSocket) return;
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     if (restarting || shutdownInProgress || activeSocket) return;
-    sock = makeWASocket({
+    const waWebVersion = await getCompatibleWhatsAppWebVersion();
+    if (restarting || shutdownInProgress || activeSocket) return;
+    const socketOptions = {
       auth: state,
       // Baileys expects a recognized browser name here, not the bot's display name.
       // WhatsApp's phone-number pairing flow accepts canonical values such as Chrome (Ubuntu).
@@ -467,7 +491,12 @@ async function start() {
       keepAliveIntervalMs: whatsappConfig.keepAliveIntervalMs,
       retryRequestDelayMs: 250,
       getMessage: async () => undefined,
-    });
+    };
+    // A current WA Web revision can prevent handshake failures after upstream
+    // protocol changes; when metadata fetch fails, leave version unset so the
+    // pinned Baileys package default remains in force.
+    if (waWebVersion) socketOptions.version = waWebVersion;
+    sock = makeWASocket(socketOptions);
     extendSocket(sock);
     if (restarting || shutdownInProgress) {
       try {
@@ -584,11 +613,10 @@ async function start() {
       if (connection === 'close') {
         activeSocket = undefined;
         if (restarting || shutdownInProgress) return;
-        const code = lastDisconnect?.error?.output?.statusCode;
-        logger.warn(
-          { pid: process.pid, generation, code, error: lastDisconnect?.error?.message },
-          'Koneksi WhatsApp terputus',
-        );
+        const disconnectError = lastDisconnect?.error;
+        const code = disconnectError?.output?.statusCode;
+        const diagnostics = getDisconnectDiagnostics(disconnectError, code);
+        logger.warn({ pid: process.pid, generation, ...diagnostics }, 'Koneksi WhatsApp terputus');
 
         const registeredSession = Boolean(state.creds.registered || state.creds.me?.id);
         if (
@@ -619,8 +647,10 @@ async function start() {
           const message =
             Number(code) === Number(DisconnectReason.connectionReplaced ?? 440)
               ? 'Sesi WhatsApp digantikan koneksi lain (440). Reconnect otomatis dihentikan agar dua instance tidak saling merebut sesi; periksa proses bot lain.'
-              : 'Sesi WhatsApp ditolak atau memerlukan tindakan pengguna. Reconnect otomatis dihentikan untuk mencegah loop login.';
-          logger.error({ code, authDir: AUTH_DIR, registered: registeredSession }, message);
+              : Number(code) === Number(DisconnectReason.forbidden ?? 403)
+                ? 'WhatsApp menolak handshake (403). Kredensial sesi TIDAK dihapus. Reconnect otomatis dihentikan; cek metadata Web version pada log, akun Perangkat tertaut, serta jaringan/proxy sebelum melakukan pairing ulang.'
+                : 'Sesi WhatsApp ditolak atau memerlukan tindakan pengguna. Kredensial tetap dipertahankan; reconnect otomatis dihentikan untuk mencegah loop login.';
+          logger.error({ code, authDir: AUTH_DIR, registered: registeredSession, ...diagnostics }, message);
           return;
         }
         // 515 is expected after a successful QR/pairing handshake; reconnect immediately.

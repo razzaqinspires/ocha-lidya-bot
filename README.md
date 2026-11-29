@@ -208,9 +208,9 @@ cp .env.example .env
 npm start
 ```
 
-`npm start` menjalankan `prestart` otomatis. Dependency Node yang hilang akan dipasang, lalu host preflight mengurus Bash (jika bisa dipasang dengan hak non-interaktif), Git, Python 3, Go, Cloudflared, dan runtime container pada Linux yang didukung. Tidak diperlukan `npm install`, `npm run git:setup`, atau `git config` untuk menjalankan bot dan fitur inti. GitHub auto-push tetap opsional: diperlukan clone/remote yang sesuai serta `GITHUB_PAT`; ZIP source tidak akan diam-diam menginisialisasi atau mendorong kode ke repository pihak lain. Node.js dan npm sendiri adalah prasyarat untuk dapat menjalankan `npm start` dan harus tersedia sebelum langkah ini. Sebelum runtime bot berjalan, `prestart` memindai source dengan AST dan menyinkronkan `.env.example` serta `docs/ENVIRONMENT_VARIABLES.md` dalam mode ketat. `npm run dev` melakukan hal yang sama melalui `predev`; `npm test` juga menjalankan sinkronisasi ketat melalui `pretest` sebelum tes. Variabel baru yang ditemukan ditambahkan sebagai placeholder komentar untuk ditinjau, tidak diaktifkan otomatis. Jika ada akses environment dinamis yang tidak dapat dipastikan di source produksi, mode ketat menggagalkan pemeriksaan agar konfigurasi tidak dianggap lengkap secara keliru. Jalankan `npm run env:sync` untuk memperbarui manual atau `npm run env:check` untuk memeriksa sinkronisasi tanpa mengubah file.
+`npm start` menjalankan `prestart` otomatis. Dependency Node yang hilang akan dipasang, lalu host preflight mengurus Bash (jika bisa dipasang dengan hak non-interaktif), Git, Python 3, Go, Cloudflared, dan runtime container pada Linux yang didukung. Tidak diperlukan `npm install`, `npm run git:setup`, atau `git config` untuk menjalankan bot dan fitur inti. GitHub auto-push tetap opsional: diperlukan clone/remote yang sesuai serta `GITHUB_PAT`; kedua lane memvalidasi akses GitHub sebelum memasang watcher atau melakukan staging. Token yang ditolak akan menangguhkan lane tanpa mengulang error setiap perubahan file; runtime WhatsApp tetap berjalan. ZIP source tidak akan diam-diam menginisialisasi atau mendorong kode ke repository pihak lain. Node.js dan npm sendiri adalah prasyarat untuk dapat menjalankan `npm start` dan harus tersedia sebelum langkah ini. Sebelum runtime bot berjalan, `prestart` memindai source dengan AST dan menyinkronkan `.env.example` serta `docs/ENVIRONMENT_VARIABLES.md` dalam mode ketat. `npm run dev` melakukan hal yang sama melalui `predev`; `npm test` juga menjalankan sinkronisasi ketat melalui `pretest` sebelum tes. Variabel baru yang ditemukan ditambahkan sebagai placeholder komentar untuk ditinjau, tidak diaktifkan otomatis. Jika ada akses environment dinamis yang tidak dapat dipastikan di source produksi, mode ketat menggagalkan pemeriksaan agar konfigurasi tidak dianggap lengkap secara keliru. Jalankan `npm run env:sync` untuk memperbarui manual atau `npm run env:check` untuk memeriksa sinkronisasi tanpa mengubah file.
 
-`npm install` hanya memasang dependency Node.js; perintah itu tidak menyalakan NADI. NADI dijalankan otomatis saat `npm start` memulai Ocha: loader mengunduh source AC-Kernel pada commit GitHub yang dipatok ke cache eksternal `~/.ocha/components/nadi/`, lalu mencoba menjalankannya sebagai sidecar Python. Python 3.10+ harus tersedia. Bila NADI gagal dimulai atau Python tidak tersedia, proses WhatsApp dan AI Ocha tetap berjalan; status NADI akan tercatat offline dan dapat diperiksa melalui `.nadi status`.
+`npm install` hanya memasang dependency Node.js; perintah itu tidak menyalakan NADI. NADI dijalankan otomatis saat `npm start` memulai Ocha: loader mengunduh source AC-Kernel pada commit GitHub yang dipatok ke cache eksternal `~/.ocha/components/nadi/`, lalu mencoba menjalankannya sebagai sidecar Python. Nested Git checkout di `.private/artificial-consciousness-component` hanya diperlukan untuk Auto Git Sync komponen, bukan untuk menjalankan sidecar; tanpa clone tersebut Ocha mencatat status sync nonaktif dan NADI tetap dapat berjalan. Python 3.10+ harus tersedia. Bila NADI gagal dimulai atau Python tidak tersedia, proses WhatsApp dan AI Ocha tetap berjalan; status NADI akan tercatat offline dan dapat diperiksa melalui `.nadi status`.
 
 `npm start` first checks and installs missing declared Node dependencies. On Linux, after loading saved configuration, startup runs the Nexora host manager with the `auto` runtime preference by default. It detects the actual init system, avoids `sudo` when already root, attempts a locked manual Docker daemon only on a root host without a service manager, and tries Podman if Docker cannot start. It also validates/pulls the Python and Node images and verifies `cloudflared`. If host capabilities do not permit any container engine, the bot stays online and Code Lab execution is reported unavailable rather than pretending it is ready. See `docs/CODE_LAB.md` and `docs/OWNER_SECURITY.md`.
 
@@ -637,7 +637,7 @@ The application starts a repository-wide file watcher as part of `npm start`. It
 
 Before staging, the watcher reads the root `.gitignore` and asks Git `check-ignore` whether each changed path is excluded. Git itself is the authoritative matcher, so negation patterns and Git ignore semantics are respected. Paths excluded by `.gitignore`, `.git`, `node_modules`, and the runtime/private-directory policy are never watched or staged. A second guard inspects the staged index and blocks a commit if an excluded file is already staged. New, modified, renamed, and deleted paths that pass the check are staged individually with `git add -A -- <path>`.
 
-After the quiet window, the service creates a local commit and pushes `HEAD` to `origin/main`. The commit message starts with `pasang waktu Otomatis, waktu, tanggal, jam, dan hari yang kompleks.` and includes the weekday, date, time, and `WIB` timestamp for `Asia/Jakarta`. The service never force-pushes. It fetches `origin/main`, rebases only when the remote is a direct ancestor of the local history, and stops if histories have diverged or conflicts occur.
+Before a watcher is started or any new file is staged, the service checks the root repository, `main` branch, allow-listed `origin`, and `GITHUB_PAT` using `git ls-remote`. That preflight confirms token acceptance and remote read access; it does not prove write permission or bypass branch protection. After the quiet window, eligible changes are audited and committed locally, then pushed to `origin/main` without force. The service fetches the remote only to inspect ancestry: if GitHub is ahead or histories have diverged, it stops and asks the operator to stop Ocha and reconcile with `git pull --rebase origin main` manually. It never performs an automatic rebase while the bot is running.
 
 ### GitHub token
 
@@ -649,7 +649,7 @@ GITHUB_PAT=github_pat_your_token_here
 
 Use a fine-grained token restricted to `razzaqinspires/ocha-lidya-whatsapp-bot` with repository **Contents: Read and write** permission. The Git remote remains a normal URL; the token is provided to Git through a temporary `GIT_ASKPASS` helper and environment variable. It is not embedded in the remote URL, command arguments, source files, changelog, or logs. Never paste the real token into source control or conversation files.
 
-The Git service requires Git installed, the local repository initialized, active branch `main`, remote `origin` pointing to `https://github.com/razzaqinspires/ocha-lidya-whatsapp-bot.git`, a configured Git author identity, network access, and a valid `GITHUB_PAT`. If the token is absent, local eligible changes can still be committed, but pushing is skipped until a valid token is available. The bot must be running for filesystem-based automatic monitoring; there is no background service after the Node process stops.
+The Git service requires Git installed, the local repository initialized, active branch `main`, remote `origin` pointing to `https://github.com/razzaqinspires/ocha-lidya-whatsapp-bot.git`, a configured Git author identity, network access, and a valid `GITHUB_PAT` with Contents read/write access. Startup verifies `git ls-remote` before it starts the watcher or stages files. A missing/rejected token pauses the lane before any new auto-commit; fix `.env` and restart Ocha. If a token is revoked while the bot is running, the lane enters an authentication circuit-breaker and can resume after `.env` is updated and validation succeeds. The bot must be running for filesystem-based automatic monitoring; there is no background service after the Node process stops.
 
 Commands:
 
@@ -936,6 +936,12 @@ See [`docs/AUTO_GIT_SYNC.md`](docs/AUTO_GIT_SYNC.md) for the publication firewal
 - [Provider registry audit](docs/PROVIDER_REGISTRY_AUDIT_1.10.51.md)
 - [NADI maintenance report](docs/NADI_MAINTENANCE_REPORT_2.1.1.md)
 - [Automatic Git Sync and publication firewall](docs/AUTO_GIT_SYNC.md)
+- [Two-repository Git sync, credentials and nested AC checkout](docs/AUTO_PUSH_TWO_REPOSITORIES.md)
+- [Startup diagnostics and recovery — Ocha v1.10.65](docs/STARTUP_DIAGNOSTICS_AND_RECOVERY_1.10.65.md)
+- [Current source/component index — Ocha v1.10.65](docs/SOURCE_COMPONENT_INDEX_1.10.65.md)
+- [Current command registry audit — Ocha v1.10.65](docs/COMMAND_REGISTRY_AUDIT_1.10.65.md)
+- [Current release report — Ocha v1.10.65](docs/RELEASE_REPORT_1.10.65.md)
+- [Final verification report — Ocha v1.10.65](docs/FINAL_VERIFICATION_REPORT_1.10.65.md)
 - [ACIE architecture](docs/ACIE_ARCHITECTURE.md)
 - [NADI runtime integration](docs/NADI_RUNTIME.md)
 - [Provider routing and fallback](docs/PROVIDER_ROUTING.md)
@@ -958,11 +964,11 @@ flowchart LR
 
 This release serializes configuration mutations, fixes project-root database path resolution, exposes group mute override provenance in `.groupinfo`, and gates `.setmenu` Native Flow on a verified private-runtime capability. See [release report](docs/RELEASE_REPORT_1.10.62.md), [group mute and message flow](docs/GROUP_MUTE_AND_MESSAGE_FLOW.md), [command audit](docs/COMMAND_REGISTRY_AUDIT_1.10.62.md), [provider audit](docs/PROVIDER_REGISTRY_AUDIT_1.10.62.md), [source/component index](docs/SOURCE_COMPONENT_INDEX_1.10.62.md), the [database audit](docs/DATABASE_AUDIT_1.10.62.md), and [NADI maintenance report](docs/NADI_MAINTENANCE_REPORT_2.1.2.md).
 
-## Local Llama final fallback (v1.10.61)
+## Local Llama final fallback (v1.10.66)
 
-The AI provider chain is Groq → Gemini → DeepSeek → OpenAI → ChatNivo → local Llama via Ollama. The prestart hook checks whether the Ollama runtime exists and, when `llama.autoInstallRuntime` is enabled, invokes the official platform installer. It does not start the model server or download model weights during `npm start`.
+The AI provider chain is Groq → Gemini → DeepSeek → OpenAI → ChatNivo → local Llama via Ollama. Normal `npm start` and `npm run dev` do not invoke Ollama, probe its binary, install its runtime, start its server, or download model weights. The bot core and remote providers initialize first. To deliberately prepare the optional local fallback during a maintenance window, run `npm run llama:install` (Linux x64/arm64 only). `npm run llama:check` is also manual. Installation only places the binary under Ocha's private `data/llama/runtime/` path and does not create/start a systemd service.
 
-Only after every remote provider and ChatNivo has failed does `src/ai/llama-runtime.js` start `ollama serve` as a detached background process, wait for its loopback API, pull the configured model if absent, and call `/api/chat`. The default model is `llama3.2:3b`; model size and latency depend on host RAM/GPU. The model is pulled on first actual fallback, not during startup. Owner notification uses `bot.owner` from the existing Ocha configuration.
+Only after every configured remote provider and ChatNivo has failed does `src/ai/llama-runtime.js` check the local Ollama binary, start `ollama serve` as a detached background process if needed, verify the loopback API and require the configured model to already exist before calling `/api/chat`. Ocha never pulls a model automatically during startup or a user request. Prepare it manually with `ollama pull llama3.2:3b` during a maintenance window. If the binary or model is missing, the local fallback reports a bounded provider error; the core bot remains unaffected. Owner notification uses `bot.owner` from the existing Ocha configuration.
 
 Operational settings are in `config/runtime.json` under `llama`. The service binds to `127.0.0.1`; do not expose port 11434 publicly. Disable the integration with `llama.enabled=false`, or disable only final routing with `llama.fallbackEnabled=false`.
 
@@ -978,8 +984,8 @@ flowchart TD
   D -->|failed / exhausted| E[OpenAI]
   E -->|failed / exhausted| F[ChatNivo]
   F -->|failed / unavailable| G[Ocha local Llama]
-  G -->|lazy activation| H[Start detached Ollama server]
-  H --> I[Pull configured model if missing]
+  G -->|lazy activation| H[Check local binary and start detached server]
+  H --> I[Require preinstalled model]
   I --> J[Validate local completion]
 ```
 

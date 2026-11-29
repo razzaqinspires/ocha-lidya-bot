@@ -32,6 +32,12 @@ Baileys credentials are persisted in the session directory. A valid session is r
 
 To pair a different account, stop the bot first and back up the session directory. Only remove or rename the configured session directory if you intentionally want to unlink the local credentials and start a fresh pairing. Never commit session files.
 
+## 403 handshake diagnostics
+
+At socket creation Ocha makes one bounded request to Baileys 7.0.0-rc14's `fetchLatestWaWebVersion()` helper and, when the current WhatsApp Web revision is parsed successfully, passes that revision to the socket. The lookup has an 8-second timeout and is cached for the lifetime of the process. If WhatsApp metadata is unavailable, Ocha leaves the `version` option unset and uses the version bundled with the pinned Baileys package. This reduces the chance of a stale Web revision but cannot override an account-side refusal, revoked linked device, network/proxy block, or WhatsApp policy decision.
+
+For a `403` (`forbidden`), Ocha records a bounded diagnostic snapshot (status, sanitized reason/location/message) and stops reconnect attempts. It does **not** delete, rewrite, or quarantine the credentials. Check that the account still lists this linked device, that no second process is using the same session directory, and that outbound HTTPS/WebSocket traffic is not being filtered. If a fresh link is required, stop Ocha, back up `sessions/ocha-lidya/`, then intentionally create a new pairing session only after confirming the account-side device state. Do not repeatedly restart the same rejected session.
+
 ## Reconnection policy
 
 - A successful connection resets the retry counter.
@@ -58,8 +64,7 @@ To pair a different account, stop the bot first and back up the session director
 
 Upstream Baileys `7.0.0-rc14` has a known pairing-code limitation: `requestPairingCode()` may return a locally generated code before the server's companion-registration IQ response is evaluated. Upstream PR [#2559](https://github.com/WhiskeySockets/Baileys/pull/2559) proposes waiting for that response and rejecting server-side errors; it is still open and not part of the pinned release as of 2026-11-19. v1.4.3 corrected this project's invalid browser identity and early request timing; v1.4.4 adds one-time quarantine recovery for an existing rejected session, but it does not vendor that unmerged Baileys patch. Therefore, a printed code is not proof of server acceptance; verify that the phone completes linking and the bot reaches `connection: open`.
 
-The project pins the Baileys dependency version in `package.json` and no longer fetches a remote WhatsApp Web version during every startup. Update Baileys deliberately, then test QR login, pairing login with an accepted browser identity, rejection handling, reconnect after 515, message receive, and session reuse. The project currently uses the upstream rc14 release, so pairing behavior can still be affected by upstream protocol changes. Baileys is an unofficial client for WhatsApp Web; no client-side code can guarantee uninterrupted service or prevent account-side unlinking and protocol changes.
-
+The project pins the Baileys dependency version in `package.json` and resolves the current WhatsApp Web revision once per process through Baileys' own helper when available. Update Baileys deliberately, then test QR login, pairing login with an accepted browser identity, rejection handling, reconnect after 515, message receive, and session reuse. The project currently uses the upstream rc14 release, so pairing behavior can still be affected by upstream protocol changes. Baileys is an unofficial client for WhatsApp Web; no client-side code can guarantee uninterrupted service or prevent account-side unlinking and protocol changes.
 
 ## The `401` shown before pairing code
 

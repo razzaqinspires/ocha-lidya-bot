@@ -35,7 +35,7 @@
   },
   "llama": {
     "enabled": true,
-    "autoInstallRuntime": true,
+    "autoInstallRuntime": false,
     "binary": "ollama",
     "baseUrl": "http://127.0.0.1:11434",
     "model": "llama3.2:3b",
@@ -43,7 +43,7 @@
     "timeoutMs": 120000,
     "pullTimeoutMs": 1800000,
     "startupTimeoutMs": 90000,
-    "installTimeoutMs": 1200000,
+    "installTimeoutMs": 5400000,
     "keepAlive": "5m",
     "notifyOwner": true,
     "fallbackEnabled": true

@@ -17,6 +17,7 @@ import {
   scanSecrets,
 } from './publication-policy.js';
 import { getRuntimeSettings } from './runtime-settings.js';
+import { classifyGitAccessFailure, getGitSyncRetryDelayMs, isGitCredentialFailure } from './git-auth-policy.js';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPOSITORY = 'razzaqinspires/ocha-lidya-whatsapp-bot';
@@ -34,19 +35,37 @@ function run(command, args, options = {}) {
     });
     let stdout = '';
     let stderr = '';
+    let settled = false;
+    let timer;
+    const finish = (error, result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(result);
+    };
+    if (Number(options.timeoutMs) > 0) {
+      timer = setTimeout(() => {
+        child.kill('SIGTERM');
+        const error = new Error(`${command} timed out after ${options.timeoutMs}ms`);
+        error.code = 'ETIMEDOUT';
+        finish(error);
+      }, Number(options.timeoutMs));
+      timer.unref?.();
+    }
     child.stdout.setEncoding('utf8').on('data', chunk => {
       stdout += chunk;
     });
     child.stderr.setEncoding('utf8').on('data', chunk => {
       stderr += chunk;
     });
-    child.on('error', reject);
+    child.once('error', error => finish(error));
     if (options.input) child.stdin.end(options.input);
     else child.stdin.end();
-    child.on('close', code => {
+    child.once('close', code => {
       const result = { code: code ?? 1, stdout, stderr };
-      if (options.allowFailure || code === 0) resolve(result);
-      else reject(Object.assign(new Error(stderr.trim() || `${command} ${args.join(' ')} exited ${code}`), result));
+      if (options.allowFailure || code === 0) finish(null, result);
+      else finish(Object.assign(new Error(stderr.trim() || `${command} ${args.join(' ')} exited ${code}`), result));
     });
   });
 }
@@ -55,7 +74,8 @@ function normalizeGitHubRemote(remote) {
   return String(remote || '')
     .trim()
     .replace(/\.git$/i, '')
-    .replace(/\/$/, '');
+    .replace(/\/$/, '')
+    .toLowerCase();
 }
 
 function isHardIgnored(relativePath) {
@@ -119,22 +139,46 @@ async function assertRepository() {
 }
 
 async function prepareAskPass(token) {
-  const file = path.join(os.tmpdir(), `ocha-git-askpass-${process.pid}.sh`);
+  const file = path.join(os.tmpdir(), `ocha-git-askpass-${process.pid}-${Date.now()}.sh`);
   const script = [
     '#!/bin/sh',
     'case "$1" in',
-    '  *Username*) printf "%s\\n" "x-access-token" ;;',
-    '  *Password*) printf "%s\\n" "$GITHUB_PAT" ;;',
+    '  *Username*) printf "%s\n" "x-access-token" ;;',
+    '  *Password*) printf "%s\n" "$GITHUB_PAT" ;;',
     '  *) exit 1 ;;',
     'esac',
     '',
   ].join('\n');
-  await fs.writeFile(file, script, { mode: 0o700 });
-  await fs.chmod(file, 0o700);
+  await fs.writeFile(file, script, { mode: 0o700, flag: 'wx' });
+  await fs.chmod(file, 0o700).catch(() => {});
   return {
     file,
     env: { ...process.env, GITHUB_PAT: token, GIT_ASKPASS: file, GIT_TERMINAL_PROMPT: '0' },
   };
+}
+
+async function verifyGitHubPushAccess() {
+  const token = String(process.env.GITHUB_PAT || '').trim();
+  if (!token) return { ok: false, reason: 'github_pat_missing' };
+  let askPass;
+  try {
+    askPass = await prepareAskPass(token);
+  } catch {
+    return { ok: false, reason: 'github_auth_helper_unavailable' };
+  }
+  try {
+    const result = await run('git', ['-c', 'credential.helper=', 'ls-remote', '--heads', 'origin', BRANCH], {
+      allowFailure: true,
+      env: askPass.env,
+      timeoutMs: 25_000,
+    });
+    if (result.code === 0) return { ok: true };
+    return { ok: false, reason: classifyGitAccessFailure(result.stderr) };
+  } catch (error) {
+    return { ok: false, reason: classifyGitAccessFailure('', error) };
+  } finally {
+    await fs.rm(askPass.file, { force: true }).catch(() => {});
+  }
 }
 
 async function readTrackedOrWorkingFile(filePath) {
@@ -296,6 +340,12 @@ async function syncOnce() {
   logger.debug({ patterns: ignoreRules.length }, '.gitignore dibaca sebelum proses staging');
 
   await assertRepository();
+  const access = await verifyGitHubPushAccess();
+  if (!access.ok) {
+    const error = new Error(access.reason);
+    error.code = access.reason;
+    throw error;
+  }
   await assertNoProtectedStagedFiles();
   const result = await stageEligibleChanges();
   const head = await run('git', ['rev-parse', '--verify', 'HEAD'], { allowFailure: true });
@@ -304,11 +354,8 @@ async function syncOnce() {
     return;
   }
 
-  const token = process.env.GITHUB_PAT;
-  if (!token) {
-    logger.warn('Auto-push menunggu GITHUB_PAT di .env. Perubahan tetap lokal sampai token tersedia.');
-    return { ok: false, reason: 'GITHUB_PAT_missing', staged: result.staged };
-  }
+  const token = String(process.env.GITHUB_PAT || '').trim();
+  if (!token) throw new Error('github_pat_missing');
 
   const askpass = await prepareAskPass(token);
   try {
@@ -321,67 +368,90 @@ async function syncOnce() {
   }
 }
 
+function unavailableHandle(reason, configuredEnabled = true) {
+  return {
+    enabled: false,
+    ready: false,
+    async setEnabled() {
+      return this.getStatus();
+    },
+    async pushNow() {
+      return { ok: false, reason };
+    },
+    async flush() {
+      return { ok: false, reason };
+    },
+    async getStatus() {
+      return {
+        target: 'ocha',
+        enabled: false,
+        configuredEnabled: Boolean(configuredEnabled),
+        ready: false,
+        repository: REPOSITORY,
+        branch: BRANCH,
+        tokenAvailable: Boolean(String(process.env.GITHUB_PAT || '').trim()),
+        pendingChanges: null,
+        reason,
+      };
+    },
+    pause() {},
+    resume() {},
+    async close() {},
+  };
+}
+
 export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, watch = true } = {}) {
   if (path.resolve(root) !== PROJECT_ROOT)
     throw new Error('Auto Git Sync hanya boleh dijalankan dari root proyek Ocha Lidya.');
 
-  // ZIP/source deployments do not contain .git. Disable sync cleanly rather
-  // than launching a watcher that repeatedly logs fatal git errors.
+  if (!enabled) return unavailableHandle('disabled_in_configuration', false);
+
+  // Git sync is optional and must never make normal bot startup depend on GitHub.
+  // Check clone metadata and push credentials before creating a filesystem watcher.
   try {
     await assertRepository();
   } catch (error) {
-    logger.warn(
-      { reason: error.message, root: PROJECT_ROOT },
-      'Auto Git Sync nonaktif: folder ini belum siap sebagai clone Git yang valid. Jalankan npm run git:setup setelah konfigurasi Git tersedia.',
+    logger.info(
+      { reason: 'ocha_repository_not_ready' },
+      'Ocha Auto Git Sync tidak aktif: source ini belum menjadi clone Git yang terhubung. Fitur WhatsApp tetap berjalan.',
     );
-    return {
-      enabled: Boolean(enabled),
-      ready: false,
-      async setEnabled(value) {
-        this.enabled = Boolean(value);
-        return this.getStatus();
-      },
-      async pushNow() {
-        return { ok: false, reason: 'ocha_repository_not_ready' };
-      },
-      async flush() {
-        return { ok: false, reason: 'ocha_repository_not_ready' };
-      },
-      async getStatus() {
-        return {
-          target: 'ocha',
-          enabled: this.enabled,
-          ready: false,
-          repository: REPOSITORY,
-          branch: BRANCH,
-          tokenAvailable: Boolean(process.env.GITHUB_PAT),
-          pendingChanges: null,
-          reason: 'ocha_repository_not_ready',
-        };
-      },
-      pause() {},
-      resume() {},
-      async close() {},
-    };
+    return unavailableHandle('ocha_repository_not_ready', enabled);
   }
+  const initialAccess = await verifyGitHubPushAccess();
+  if (!initialAccess.ok) {
+    logger.warn(
+      { reason: initialAccess.reason },
+      'Ocha Auto Git Sync ditangguhkan. Periksa GITHUB_PAT dan izin Contents pada repository Ocha, lalu restart. Fitur bot tetap berjalan.',
+    );
+    return unavailableHandle(initialAccess.reason, enabled);
+  }
+
   let timer;
   let syncing = false;
   let queued = false;
   let stopped = false;
   let suspended = false;
-  let active = Boolean(enabled);
+  let configuredEnabled = Boolean(enabled);
+  let active = configuredEnabled;
+  let authBlocked = false;
+  let authBlockReason = null;
+  let failureCount = 0;
+  let retryAfter = 0;
   let lastResult = null;
 
   const schedule = reason => {
-    if (stopped || suspended || !active) return;
+    if (stopped || suspended || !active || authBlocked) return;
     clearTimeout(timer);
+    const delay = Math.max(QUIET_WINDOW_MS, retryAfter - Date.now());
     timer = setTimeout(() => {
       void runSync(reason);
-    }, QUIET_WINDOW_MS);
+    }, delay);
+    timer.unref?.();
   };
 
   const runSync = async (reason, { force = false } = {}) => {
-    if (stopped || (!active && !force) || (suspended && !force)) return { ok: false, reason: 'disabled_or_paused' };
+    if (stopped || authBlocked || (!active && !force) || (suspended && !force))
+      return { ok: false, reason: authBlockReason || 'disabled_or_paused' };
     if (syncing) {
       queued = true;
       return { ok: false, reason: 'sync_already_running' };
@@ -393,12 +463,34 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
       lastResult = { ok: true, ...result };
       return lastResult;
     } catch (error) {
-      lastResult = { ok: false, reason: error.message };
-      logger.error({ err: error }, 'Auto Git Sync gagal; perubahan lokal tidak dihapus');
+      const reason = String(error?.code || 'git_sync_failed');
+      lastResult = { ok: false, reason };
+      if (isGitCredentialFailure(reason)) {
+        authBlocked = true;
+        authBlockReason = reason;
+        active = false;
+        clearTimeout(timer);
+        logger.warn(
+          { reason },
+          'Ocha Auto Git Sync dihentikan sementara karena autentikasi GitHub tidak valid. Bot tetap berjalan; perbaiki GITHUB_PAT lalu restart.',
+        );
+      } else {
+        failureCount += 1;
+        const backoffMs = getGitSyncRetryDelayMs(failureCount);
+        retryAfter = Date.now() + backoffMs;
+        logger.warn(
+          { reason, retryInMs: backoffMs },
+          'Ocha Auto Git Sync gagal; perubahan lokal dipertahankan dan percobaan berikutnya dibatasi.',
+        );
+        if (queued && !stopped && !suspended && active) {
+          queued = false;
+          schedule('bounded retry after Git sync failure');
+        }
+      }
       return lastResult;
     } finally {
       syncing = false;
-      if (queued && !stopped && !suspended && active) {
+      if (queued && !stopped && !suspended && active && !authBlocked) {
         queued = false;
         schedule('queued filesystem change');
       }
@@ -421,20 +513,53 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
 
     watcher.on('all', async (event, absolutePath) => {
       const relative = path.relative(PROJECT_ROOT, absolutePath);
-      if (!relative || isHardIgnored(relative) || isPrivatePublicationPath(relative)) return;
+      if (!relative || isHardIgnored(relative)) return;
 
-      // .env is deliberately ignored by Git, but changing it may add/update the PAT.
+      // `.env` is private and must never be staged, but it is intentionally
+      // observed so a credential rotation can reopen a healthy sync lane.
       if (relative === '.env') {
         if (event === 'unlink') {
           delete process.env.GITHUB_PAT;
-          logger.warn('.env dihapus; auto-push dihentikan sampai token disediakan kembali');
+          authBlocked = true;
+          authBlockReason = 'github_pat_missing';
+          active = false;
+          clearTimeout(timer);
+          logger.warn('File .env dihapus; Ocha Auto Git Sync dihentikan. Bot tetap berjalan.');
         } else {
           dotenv.config({ path: path.join(PROJECT_ROOT, '.env'), override: true });
-          logger.info('.env diperbarui; token tidak pernah dicetak ke log');
+          logger.info('.env diperbarui; validasi ulang GitHub dimulai tanpa mencetak token.');
+          void verifyGitHubPushAccess()
+            .then(access => {
+              if (!access.ok) {
+                authBlocked = true;
+                authBlockReason = access.reason;
+                active = false;
+                clearTimeout(timer);
+                logger.warn(
+                  { reason: access.reason },
+                  'GITHUB_PAT belum memiliki akses yang valid; Auto Git Sync tetap dihentikan sementara.',
+                );
+                return;
+              }
+              authBlocked = false;
+              authBlockReason = null;
+              failureCount = 0;
+              retryAfter = 0;
+              active = configuredEnabled && !authBlocked;
+              if (active) schedule('.env credential refresh succeeded');
+              logger.info('Akses GitHub terverifikasi; Ocha Auto Git Sync dilanjutkan.');
+            })
+            .catch(() => {
+              authBlocked = true;
+              authBlockReason = 'github_remote_unreachable';
+              active = false;
+              clearTimeout(timer);
+              logger.warn({ reason: authBlockReason }, 'Validasi GitHub gagal; Auto Git Sync tetap ditangguhkan.');
+            });
         }
-        if (watch) schedule('.env secret refresh');
         return;
       }
+      if (isPrivatePublicationPath(relative)) return;
 
       if (!active) return;
 
@@ -479,7 +604,8 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
     ready: true,
     watcher,
     async setEnabled(value) {
-      active = Boolean(value);
+      configuredEnabled = Boolean(value);
+      active = configuredEnabled && !authBlocked;
       this.enabled = active;
       if (!active) clearTimeout(timer);
       else if (watcher) schedule('Ocha auto-push enabled');
@@ -501,11 +627,14 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
       const pending = status.code === 0 ? status.stdout.split('\0').filter(Boolean).length : null;
       return {
         target: 'ocha',
-        enabled: active,
+        enabled: active && !authBlocked,
+        configuredEnabled,
+        authBlocked,
+        authBlockReason,
         ready: true,
         repository: REPOSITORY,
         branch: BRANCH,
-        tokenAvailable: Boolean(process.env.GITHUB_PAT),
+        tokenAvailable: Boolean(String(process.env.GITHUB_PAT || '').trim()),
         pendingChanges: pending,
         lastResult,
       };
@@ -524,7 +653,7 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
         logger.warn({ reason }, 'Auto Git Sync resume skipped because source batch validation was rejected');
         return;
       }
-      if (queued && active) {
+      if (queued && active && !authBlocked) {
         queued = false;
         schedule(reason);
       }
