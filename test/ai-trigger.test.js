@@ -4,7 +4,9 @@ import { isAITrigger } from '../src/ai/engine.js';
 
 const sock = {
   user: { id: '6282177461231@s.whatsapp.net', lid: '123456789012345@lid' },
-  decodeJid(value) { return value; }
+  decodeJid(value) {
+    return value;
+  },
 };
 const base = { body: 'halo', isGroup: true, mentionedJid: [], quoted: null, fromMe: false };
 
@@ -21,7 +23,10 @@ test('AI rejects an unregistered reply to a bot command/system message in groups
   assert.equal(isAITrigger(sock, { ...base, quoted: { fromMe: true, key: { id: 'command-screen-1' } } }), false);
 });
 test('AI rejects reply to another participant', () => {
-  assert.equal(isAITrigger(sock, { ...base, quoted: { fromMe: false, sender: '6280000000000@s.whatsapp.net' } }), false);
+  assert.equal(
+    isAITrigger(sock, { ...base, quoted: { fromMe: false, sender: '6280000000000@s.whatsapp.net' } }),
+    false,
+  );
 });
 test('AI rejects prefixed messages and known commands', () => {
   assert.equal(isAITrigger(sock, { ...base, isGroup: false }, { prefixed: true }), false);
@@ -33,4 +38,18 @@ test('AI accepts the bot LID mention when it is exposed by the active session', 
 });
 test('AI does not accept a mention of a different participant', () => {
   assert.equal(isAITrigger(sock, { ...base, mentionedJid: ['6280000000000@s.whatsapp.net'] }), false);
+});
+
+test('AI ignores acknowledgement-only messages in private chats and group mentions', () => {
+  for (const body of ['Terima kasih', 'Oke', 'Sudah saya kirim', 'Baik, noted', 'Siap']) {
+    assert.equal(isAITrigger(sock, { ...base, isGroup: false, body }), false, body);
+    assert.equal(isAITrigger(sock, { ...base, body, mentionedJid: [sock.user.id] }), false, body);
+  }
+});
+
+test('AI still accepts a real request after an acknowledgement phrase', () => {
+  assert.equal(
+    isAITrigger(sock, { ...base, isGroup: false, body: 'Terima kasih, sekarang jelaskan cara kerjanya.' }),
+    true,
+  );
 });

@@ -1,3 +1,138 @@
+## v1.10.77 — WhatsApp runtime reliability and self-recovery — 2026-12-06
+
+- Add a 15-second Baileys WebSocket watchdog with bounded recovery for stuck CONNECTING, OPEN/transport mismatch and a closed socket still attached. Idle message streams are not treated as failures.
+- Add atomic 10-second runtime heartbeat at `data/runtime/whatsapp-runtime.json`; readers verify PID/start ticks/command identity and a 45-second heartbeat freshness window.
+- `wa:diagnose` separates host preflight from live bot state; add `npm run runtime:status`.
+- Model-catalog worker status now derives `STALE_PROCESS_GONE` and `STALE_HEARTBEAT`; stale JSON lifecycle labels are not trusted.
+- Launch local Linux NADI through an Ocha-side parent-death wrapper; AC Python source and NADI HTTP API v1 are unchanged.
+- Add one-instance PM2 profile and `scripts/pm2-start.sh`; host startup hook remains operator/provider-specific.
+- Preserve 401/403/411/440/500 intervention policy and explicit-401-only auth quarantine; no auto credential deletion.
+- See [`WHATSAPP_RUNTIME_RELIABILITY_1.10.77.md`](WHATSAPP_RUNTIME_RELIABILITY_1.10.77.md), [`PROCESS_SUPERVISION_PM2.md`](PROCESS_SUPERVISION_PM2.md), and [`RELEASE_REPORT_1.10.77.md`](RELEASE_REPORT_1.10.77.md).
+
+## v1.10.76 — Owner-controlled Git pull and dual-lane maintenance lock — 2026-12-05
+
+- Add `.gitpull` (`.gitupdate`) as a hidden Owner-only/private-chat command and `.gitpull status` as a read-only inspection mode.
+- Verify Git top-level, canonical HTTPS origin and `main` branch before update. Use the existing `GITHUB_PAT` via a short-lived askpass helper; do not place token values in command arguments, remote URLs, chat output or logs.
+- Add `maintenanceLocked` and bounded idle-drain APIs to both Ocha and AC auto-push services. The lock has precedence over scheduled, automatic, manual, forced and flush operations and is independent of source watcher pause/resume callbacks.
+- Require both publication lanes to become idle before `git pull --ff-only --no-rebase --no-autostash origin main`. Refuse dirty worktrees and preserve all local changes. No stash, reset, rebase, forced update or automatic divergent-history merge.
+- After success, release both locks without scheduling the downloaded remote source for publication. Existing auto-push configuration remains unchanged. After a pull attempt fails, the lock is released without triggering a new publication; preflight failures before `git pull` may resume the queued pre-existing local publication. If Git process termination cannot be confirmed, retain the lock fail-closed.
+- No automatic restart. Existing controlled source handoff rules remain, including manual restart for source batches larger than 12 files.
+- Add service, lock policy and command security regression tests.
+- AC v2.1.2 Python source, numerical parameters, memory ledger, heartbeat and NADI HTTP API v1 remain unchanged; only paired Ocha compatibility metadata advances to 1.10.76.
+- See [`GIT_PULL_OWNER_UPDATE.md`](GIT_PULL_OWNER_UPDATE.md), [`COMMAND_REGISTRY_AUDIT_1.10.76.md`](COMMAND_REGISTRY_AUDIT_1.10.76.md), [`SOURCE_COMPONENT_INDEX_1.10.76.md`](SOURCE_COMPONENT_INDEX_1.10.76.md), and [`RELEASE_REPORT_1.10.76.md`](RELEASE_REPORT_1.10.76.md).
+
+## v1.10.75 — atomic Traffic Guard state persistence — 2026-12-05
+
+- Serialize in-process writes to `data/operations/whatsapp-outbound-guard.json` through a recoverable persistence queue.
+- Capture an immutable snapshot at the point each pause/resume/expiry transition requests persistence, so later in-memory state changes cannot rewrite the bytes for an earlier write.
+- Use unique exclusive temporary files, fsync temporary-file contents, atomically rename into place, enforce `0600` state-file and `0700` directory permissions where supported, and attempt directory fsync for rename durability.
+- Remove abandoned temporary files when a write fails. A failed transition persistence still returns an error to its caller, but the queue is recovered for later operations.
+- Add regression tests for 40 overlapping pause/resume calls, final persisted transition ordering, temporary-file cleanup, and queue recovery after a simulated rename failure.
+- No command descriptors, aliases, provider IDs, API routes, WhatsApp credentials, session handling, message queue/replay, pause policy, or cooldown behavior changed.
+- AC v2.1.2 Python source and NADI HTTP API v1 were reviewed and left unchanged; only `compatibleOchaVersion` metadata advances to 1.10.75.
+- See [`RELEASE_REPORT_1.10.75.md`](RELEASE_REPORT_1.10.75.md), [`WHATSAPP_TRAFFIC_STATE_ATOMICITY_1.10.75.md`](WHATSAPP_TRAFFIC_STATE_ATOMICITY_1.10.75.md), and [`SOURCE_COMPONENT_INDEX_1.10.75.md`](SOURCE_COMPONENT_INDEX_1.10.75.md).
+
+## v1.10.74 — Traffic Guard Diagnostics and Pause Provenance — 2026-12-05
+
+### Implemented
+
+- Extended `src/core/whatsapp-traffic-guard.js` pause state with `pauseKind`, `pausedAt`, last-pause reason/kind/time/source/status, and last transition/time. Existing persisted files are migrated in memory with safe defaults; no destructive rewrite or session/auth change occurs.
+- Classified Owner pause, WhatsApp connection rejection, provider access denial, and rate-limit cooldown separately. The connection lifecycle now supplies a structured source and status code when it asks the traffic guard to pause.
+- Added explicit audit event `outbound_auto_resumed` when a persisted rate-limit circuit reaches its cooldown end. The current pause clears, while last-pause provenance remains available for diagnosis.
+- Expanded `readRecentWhatsAppTrafficAudit()` with an allow-listed subset of reason, transport, pause kind and pause-until fields. The projection still excludes chat references, message content, raw JIDs, URLs, headers and credentials.
+- Added `.guard traffic diagnose` and `.guard traffic history` to the existing owner/private `.guard` plugin. No canonical command, alias, plugin descriptor, or public-menu entry was added.
+
+### Compatibility and safety
+
+- Legacy state with an active pause and no provenance is displayed as `legacy_unknown`; the system does not infer a cause from current connection state.
+- Manual pause and access-denied pause remain fail-closed until an explicit Owner resume. Rate-limit circuit expiration remains time-bounded and is now audited.
+- Blocked outbound messages are still not queued or replayed. `.env`, session files, credentials, runtime data and `.git` remain outside the operator bundle.
+- AC v2.1.2 Python source, numerical models, memory ledger, heartbeat and NADI HTTP API v1 remain unchanged. Only `compatibleOchaVersion` metadata is paired to 1.10.74.
+
+### Validation
+
+- Traffic guard focused tests: 10/10 passed after the new tests were added.
+- JavaScript syntax checks for modified source: passed.
+- Broader regression, documentation, source integrity, publication audit and two-base packaging results are recorded in `docs/RELEASE_REPORT_1.10.74.md` and the generated QA artifacts.
+- No authenticated WhatsApp session or VPS is available in this source workspace; live delivery and command behavior remain NOT_VERIFIED.
+
+## v1.10.73 — bounded WhatsApp 405 revision recovery — 2026-12-04
+
+- Add a dedicated recovery branch for Baileys `405` connection closes: refresh live WhatsApp Web `sw.js` metadata, validate `isLatest` and the three-part version, and apply the revision to the next socket.
+- Keep the first socket attempt non-blocking. Log the revision and source used by each socket, cap changed-revision recovery at two attempts per process, and stop if the same live revision is rejected or metadata cannot be validated.
+- Preserve all auth/session files for 405; no `creds.json` deletion, auth quarantine, key rotation or forced re-pairing. The previous explicit 401-only quarantine remains unchanged.
+- Add regression tests and update connection/recovery/maintenance documentation. No commands, aliases, providers, serializer, database schema or NADI API changed.
+- AC v2.1.2 Python source and numerical algorithms are unchanged; only paired Ocha compatibility metadata advances to 1.10.73.
+
+## v1.10.72 — AI intent gating and anti-repeat response policy — 2026-12-04
+
+- Suppress standalone acknowledgements and delivery confirmations before AI provider invocation; concrete requests remain eligible and `lanjutkan` remains a valid continuation.
+- Add a bounded 30-second duplicate guard for model-bound turns, scoped by chat, sender, quoted parent and normalized text. Deterministic local responses are processed before the guard.
+- Detect generic empty-intent and receipt-style provider output, apply one bounded repair attempt, and use a contextual fallback if repair fails.
+- Explicitly set `persist_stimulus: false` on Ocha's NADI `/v1/perceive` request. NADI remains non-blocking affect appraisal/telemetry, not the message router or outbound authority.
+- No commands, aliases, provider order, database schema, serializer, or NADI HTTP API version changed. AC v2.1.2 Python source remains unchanged.
+- Validation: 512 Node tests (505 passed, 0 failed, 7 skipped); 354 JavaScript syntax checks; 165 Markdown documents/links; publication audit 576 scanned / 550 public / 26 private excluded; private runtime 4/4; AC tests 8/8, 5/5 and 10/10. Live VPS state remains NOT_VERIFIED.
+
+## v1.10.71 — stable WhatsApp pairing and guarded authentication recovery — 2026-12-04
+
+- Wait for the Baileys WebSocket to remain OPEN for a five-second settling window before requesting a phone-number pairing code; cap requests at two per socket and retry only one `428` when the same socket remains healthy.
+- On a failed `428`, clear only provisional `creds.me` and `creds.pairingCode` for the configured number; preserve Signal identity keys and all other auth files.
+- Treat only explicit `401` (`loggedOut`) as permission to quarantine auth state, and only when recovery is enabled and registered/partial auth material exists. Quarantine the complete multi-file session directory as a timestamped backup, enforce a persisted 15-minute cooldown, and never hard-delete credentials. Generic `Connection Failure`, `403`, `405`, `408`, `428`, `440`, and `503` do not authorize auth deletion.
+- Constrain auth quarantine and its recovery ledger to the application root; reject symlinks, filesystem roots, and paths outside the application directory.
+- Defer source handoff while WhatsApp is pairing, reconnecting, recovering auth, or not stable. Bulk source batches above 12 files require an operator-controlled restart; this prevents a Git sync/update storm from repeatedly replacing the process during pairing.
+- No command, alias, provider, serializer, database schema, or traffic-guard policy is added or changed. AC v2.1.2 Python source, numerical models and NADI HTTP API v1 remain unchanged; only paired compatibility metadata advances to Ocha v1.10.71.
+- Live WhatsApp pairing, account standing, VPS deployment, Docker/Podman host availability, Git remote authentication, and live NADI heartbeat remain NOT_VERIFIED.
+
+- Final verification: Node suite 498 passed / 0 failed / 7 skipped; syntax 352 JS; documentation 159 Markdown; private runtime integrity 4/4; publication audit 567 scanned / 541 public / 26 excluded; AC self-test 8/8, privacy/scope 5/5, extended 10/10 and compile passed. Six skips are the unavailable `acorn` dependency in this source-only workspace; one skip is the absent Baileys peer package.
+
+## v1.10.69 — outbound governance and runtime observability — 2026-12-03
+
+- Add a centralized WhatsApp outbound gate for Baileys `sendMessage` and `relayMessage`, with source attribution, rolling local rate caps, duplicate suppression, unattributed-send protection, persistent pause/circuit handling and redacted audit records with process-ephemeral HMAC payload/destination references.
+- Install global `fetch` observation and named background-task accounting for NADI polling, model catalog lifecycle, deferred startup, rental maintenance and Ocha/AC Git sync; expose host/source counts and recent alerts to the owner.
+- Correlate aggregate WhatsApp connection/message counters with AC/NADI readiness and heartbeat metadata in `.guard traffic status`; do not forward message text, JIDs or personal memory to NADI.
+- Disable `.broadcast` fail-closed until a verifiable recipient opt-in ledger exists. Existing `.guard` command and aliases remain unchanged; `.guard traffic status|pause|resume` is a subcommand only.
+- Preserve independent AC v2.1.2 Python source and NADI HTTP API v1; update paired compatibility metadata only. No AC equations or state-transition algorithms changed.
+- No identity rotation, protocol fingerprint manipulation, periodic anti-enforcement restarts, or ban-evasion behavior is introduced. Live WhatsApp account/VPS state remains NOT_VERIFIED.
+
+## v1.10.68 — independent AC source boundary — 2026-12-03
+
+- Correct the two-base packaging boundary: Ocha operator ZIP excludes all AC Python source; AC v2.1.2 is delivered only in its own archive and installed as a sibling directory.
+- Set `config/runtime.json` NADI `sourceDir` to `../artificial-consciousness-component`; the loader validates the external component before use.
+- Move AC Git setup, watcher, and maintenance defaults to the sibling source root; preserve independent Git publication and existing NADI HTTP API v1.
+- Add release-policy regression coverage proving AC source cannot enter the Ocha operator ZIP.
+- Synchronize Ocha/private-runtime version metadata to 1.10.68 and pair AC compatibility metadata only; AC Python source and its algorithms remain unchanged.
+- Live WhatsApp authentication, external provider health, VPS deployment, and remote Git status remain NOT_VERIFIED from the source archive.
+
+## v1.10.67 — WhatsApp core-first startup and resilient reconnect — 2026-12-02
+
+- Move Nexora host provisioning, NADI sidecar startup, Code Lab gateway, GitHub Auto Sync remote authentication, and rental HTTP/scheduler initialization off the WhatsApp connection critical path. All run independently after the first socket attempt, and optional task failures are isolated.
+- Add `src/runtime/background-startup.js` and `src/runtime/deferred-runtime.js` with tests for deferred execution, lifecycle buffering, single-flight initialization, sibling failure isolation, and sanitized error logging. Error messages are not emitted to logs to avoid leaking tokens or environment values.
+- Keep the reconnect timer referenced; remove the permanent non-zero exit code on transient initial socket failures so the existing bounded reconnect policy can continue in the same process.
+- Stop waiting for the remote WhatsApp Web revision lookup before creating the first socket. The first attempt uses the pinned Baileys package revision; a successful metadata result is cached for later sockets.
+- Add `npm run wa:diagnose` as a local diagnostic that checks dependency availability, config shape, browser identifier, pairing-number validity without printing digits, session presence, permissions, and runtime lock without modifying credentials.
+- Keep AC v2.1.2 Python source, state equations, NADI HTTP API v1, provider IDs/fallback order, plugin descriptors, chat command names and aliases unchanged. Synchronize only paired version metadata.
+- Move prior v1.10.66 candidate patch notes and manifest from repository root to `docs/releases/patches/1.10.66-candidate/`; store current patch metadata under `docs/releases/patches/1.10.67/`.
+- Exclude `.env`, sessions, live state, logs, and `node_modules` from the operator release. The supplied source archive contained active-looking secret values in `.env`; rotate affected keys/tokens before deployment.
+- AC self-test passed 8/8 and extended AC suite passed 10/10; Ocha-to-AC NADI HTTP API/reconnect/single-instance subset passed 16/16. Full Node suite: 477 total, 475 passed, 1 failed because `acorn` is declared but not installed in this workspace, and 1 skipped because the Baileys peer dependency is not installed. Syntax: 347 JavaScript files; docs: 135 Markdown files; private runtime integrity 4/4; publication audit passed. Live WhatsApp pairing, VPS deployment, provider API health, and NADI heartbeat are not claimed by the source-only build.
+
+### Validation
+
+- Focused Node regression: 69/69 passed; supplemental private-runtime/registry/release-policy suite: 15 passed, 1 skipped (Baileys peer dependency absent), 0 failed. The unfiltered Node suite did not complete within the execution window and is not claimed as passed.
+- Syntax: 348 JavaScript files; documentation: 148 Markdown files; strict environment inventory synchronization: passed (11 dynamic environment accesses remain unresolved and are documented).
+- Private runtime integrity: 4/4; command inventory: 52 descriptors / 94 aliases / 146 identifiers / 0 collisions; publication audit: 550 scanned / 524 public / 26 excluded.
+- AC v2.1.2: self-test 8/8, privacy/scope/sidecar 5/5, extended 10/10; local Ocha-to-NADI HTTP API v1 integration passed in the focused Node suite.
+- Live WhatsApp account/session quality, VPS deployment, provider API health, and live NADI heartbeat remain NOT_VERIFIED. See `docs/RELEASE_REPORT_1.10.69.md` and the two-base release manifest.
+
+## Worker lifecycle hardening — candidate patch (v1.10.66 source baseline; not released)
+
+- Add shared `src/ai/process-lock.js` with exclusive lock creation, Linux process-start identity, command fingerprint, token-verified release, serialized stale-lock reclamation, and fail-closed recovery guard behavior.
+- Apply process identity and ownership revalidation to both `ai-model-catalog.lock` and `ai-model-catalog-worker.lock`; the catalog refresh refuses to persist a snapshot after losing its lock.
+- Add worker lifecycle states, IPC startup handshake, heartbeat from early initialization, 120-second initial scheduler timeout, and terminal status writes.
+- Require `HEALTHY` status to have a verified PID identity, active scheduler, and heartbeat fresher than 90 seconds. A spawned/initializing worker is no longer reported as healthy.
+- Add a 60-second supervisor, verified stale-process termination after five minutes, and bounded exponential restart backoff. `.aimodels status` and `.aistatus` now distinguish healthy, degraded, and not-running worker states without changing command names or aliases; no new command, plugin, provider, alias, or registry entry is added.
+- Keep the worker manager handshake asynchronous so WhatsApp core startup is not delayed by provider metadata discovery. Focused tests: worker lifecycle 12/12 and model catalog 9/9. Full direct Node suite: 470 total, 468 passed, 1 failed because `acorn` is absent for `test/env-inventory.test.js`, and 1 skipped because Baileys is absent; syntax 341 JS, docs 128 Markdown, NADI integration 1/1, AC selftest 8/8, AC extended tests 10/10, private runtime integrity 4/4, publication audit passed. This candidate was built from the v1.10.66 archive and is not reconciled with the VPS branch, which was reported five commits ahead of `origin/main`; do not deploy or push until rebased and fully tested against current VPS source.
+- AC v2.1.2 source and NADI API v1 remain unchanged. NADI heartbeat was reviewed as a separate subsystem; no formula or consciousness-state algorithm was changed.
+
 ## v1.10.66 — Strict core-first startup and lazy local Llama fallback — 2026-11-29
 
 - Remove all Ollama/Llama invocation from `npm start` and `npm run dev` prestart lifecycle; prestart now validates only Node dependencies and environment inventory.

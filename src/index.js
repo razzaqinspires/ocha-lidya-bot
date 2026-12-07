@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import makeWASocket, {
@@ -43,7 +44,11 @@ import { resumePendingAI, initializeAIHistoryCache, flushAIPersistenceWrites } f
 import { initializeUserProfiles } from './ai/user-profiles.js';
 import { initializeProviderKeys } from './ai/providers.js';
 import { startModelCatalogScheduler, stopModelCatalogScheduler } from './ai/model-catalog.js';
-import { ensureModelCatalogWorkerStarted } from './ai/model-catalog-worker-manager.js';
+import {
+  ensureModelCatalogWorkerStarted,
+  startModelCatalogWorkerSupervisor,
+  stopModelCatalogWorkerSupervisor,
+} from './ai/model-catalog-worker-manager.js';
 import {
   getReconnectDelay,
   getDisconnectDiagnostics,
@@ -53,6 +58,22 @@ import {
   shouldStopReconnect,
   shouldRecoverInvalidSession,
 } from './core/connection-policy.js';
+import {
+  normalizeLatestWhatsAppWebVersion,
+  formatWhatsAppWebVersion,
+  shouldRecoverWhatsAppWebVersionAfter405,
+  WHATSAPP_WEB_VERSION_SOURCE,
+  WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS,
+} from './core/whatsapp-web-version-policy.js';
+import {
+  clearUncommittedPairingArtifacts,
+  isWhatsAppCredentialsRegistered,
+  quarantineWhatsAppAuthDirectory,
+  waitForWhatsAppWebSocketStable,
+  PAIRING_REQUEST_MAX_ATTEMPTS,
+  PAIRING_REQUEST_RETRY_DELAY_MS,
+} from './core/whatsapp-auth-recovery.js';
+import { evaluateAutomaticRuntimeHandoff, DEFAULT_AUTO_HANDOFF_STABLE_MS } from './core/runtime-handoff-policy.js';
 import {
   startCodeLab,
   stopCodeLab,
@@ -76,6 +97,25 @@ import {
 import { classifyReactionTarget, dispatchWithAutoReaction } from './core/auto-reactions.js';
 import { initializeACIE } from './acie/index.js';
 import { setLlamaOwnerNotifier } from './ai/llama-runtime.js';
+import { launchBackgroundStartupTasks } from './runtime/background-startup.js';
+import { createDeferredRuntime } from './runtime/deferred-runtime.js';
+import {
+  initializeWhatsAppTrafficGuard,
+  installFetchObserver,
+  pauseWhatsAppOutbound,
+  wrapWhatsAppSocket,
+  runWithOutboundContext,
+  flushWhatsAppTrafficAudit,
+} from './core/whatsapp-traffic-guard.js';
+import { readProcessIdentity } from './ai/process-lock.js';
+import {
+  evaluateWhatsAppSocketHealth,
+  shouldRecoverMissingWhatsAppSocket,
+  waitForWhatsAppCloseEvent,
+  summarizeEventLoopDelay,
+  DEFAULT_WHATSAPP_WATCHDOG_INTERVAL_MS,
+} from './core/whatsapp-runtime-policy.js';
+import { writeWhatsAppRuntimeStatus } from './runtime/whatsapp-runtime-status.js';
 
 setOutgoingMessageObserver(observeOutgoingMessage);
 
@@ -87,6 +127,9 @@ if (!runtimeLock.acquired) {
   process.exit(0);
 }
 
+const whatsappEventLoopDelay = monitorEventLoopDelay({ resolution: 20 });
+whatsappEventLoopDelay.enable();
+
 await initializeDatabase();
 try {
   await initializeACIE({ logger });
@@ -95,6 +138,8 @@ try {
 }
 await initializeKernelTelemetry();
 await loadConfig();
+await initializeWhatsAppTrafficGuard({ logger, getPolicy: () => getConfig().whatsappTrafficGuard });
+installFetchObserver();
 if (getConfig().commandGuard?.antiSpam?.enabled) {
   try {
     const guard = await initializeCommandGovernor();
@@ -103,29 +148,14 @@ if (getConfig().commandGuard?.antiSpam?.enabled) {
     logger.warn({ err: error }, 'Anti-spam sanction registry warm-up failed; command governor will retry lazily');
   }
 }
-let hostPreflightResult = null;
-try {
-  hostPreflightResult = await runNexoraBootstrap(getConfig().codeLab);
-} catch (error) {
-  logger.warn(
-    { message: error.message },
-    'Nexora dependency bootstrap incomplete; bot will continue and retry host provisioning autonomously',
-  );
-}
+// Host provisioning belongs to the optional Code Lab subsystem. Mark the
+// main runtime as past preflight so Code Lab cannot synchronously probe or
+// install Docker/Podman before the WhatsApp socket is created. The actual host
+// check is launched after the first socket attempt, independently.
 process.env.OCHA_HOST_PREFLIGHT_COMPLETED = '1';
-applyHostPreflightResult(hostPreflightResult || {});
 await initializeContacts();
 await initializeGroupMetadata();
 await initializeProviderKeys();
-try {
-  const consciousness = await startConsciousnessRuntime({ logger });
-  logger.info(
-    { ready: consciousness.ready, heartbeatMs: consciousness.heartbeatMs },
-    'Ocha operational self-state / NADI runtime initialized',
-  );
-} catch (error) {
-  logger.warn({ err: error }, 'Ocha NADI unavailable; standard Nexora AI service will continue');
-}
 try {
   const catalog = await startModelCatalogScheduler({ refreshAtStartup: true });
   logger.info(
@@ -145,13 +175,33 @@ try {
   );
 }
 try {
-  const worker = ensureModelCatalogWorkerStarted();
-  logger.info(
-    { active: worker.active, workerStarted: worker.started, workerPid: worker.pid, logFile: worker.logFile || null },
-    'Detached AI model catalog worker ensured',
-  );
+  startModelCatalogWorkerSupervisor();
+  void ensureModelCatalogWorkerStarted()
+    .then(worker =>
+      logger.info(
+        {
+          active: worker.active,
+          healthy: worker.healthy,
+          state: worker.state,
+          workerStarted: worker.started,
+          workerPid: worker.pid,
+          reason: worker.reason || null,
+          logFile: worker.logFile || null,
+        },
+        'Detached AI model catalog worker lifecycle checked',
+      ),
+    )
+    .catch(error =>
+      logger.warn(
+        { err: error },
+        'Detached AI model catalog worker could not start; in-process scheduler remains active',
+      ),
+    );
 } catch (error) {
-  logger.warn({ err: error }, 'Detached AI model catalog worker could not start; in-process scheduler remains active');
+  logger.warn(
+    { err: error },
+    'Detached AI model catalog worker supervisor could not initialize; in-process scheduler remains active',
+  );
 }
 try {
   await initializeAIHistoryCache();
@@ -161,19 +211,6 @@ try {
 }
 configureLogger(getConfig().logging);
 configureMessageMonitor({ color: getConfig().logging.color });
-try {
-  const codeLabStatus = await startCodeLab();
-  if (codeLabStatus.enabled)
-    logger.info(
-      { gateway: codeLabStatus.gateway, maxConcurrent: codeLabStatus.maxConcurrent },
-      'Nexora Code Lab initialized',
-    );
-} catch (error) {
-  logger.error(
-    { message: error.message },
-    'Nexora Code Lab initialization failed; WhatsApp bot continues without code preview',
-  );
-}
 const whatsappConfig = getConfig().whatsapp;
 const AUTH_DIR = whatsappConfig.sessionDir;
 const AUTH_MODE = whatsappConfig.authMode;
@@ -183,10 +220,11 @@ if (AUTH_MODE === 'pairing' && !isValidInternationalNumber(PAIRING_NUMBER)) {
 }
 await loadStore();
 await loadPlugins();
-const autoGitSync = await startAutoPushRuntime();
+const autoGitSync = createDeferredRuntime(() => startAutoPushRuntime());
 
 let reconnectTimer;
 let restartTimer;
+let pendingSourceRestartTimer;
 let activeSocket;
 let socketGeneration = 0;
 let reconnectAttempt = 0;
@@ -195,45 +233,353 @@ let restarting = false;
 let shutdownInProgress = false;
 let credsSaveQueue = Promise.resolve();
 let invalidSessionRecoveryUsed = false;
+let authRecoveryInFlight = false;
+let whatsappConnectionState = 'disconnected';
+let whatsappConnectedAt = 0;
+let whatsappConnectionStateSinceAt = Date.now();
+let whatsappInterventionRequired = null;
+let whatsappLastDisconnect = null;
+let whatsappLastInboundAt = null;
+let whatsappWatchdogTimer = null;
+let whatsappRuntimeHeartbeatTimer = null;
+let whatsappWatchdogInFlight = false;
+let whatsappSocketRecoveryInFlight = false;
+let whatsappStatusWriteQueue = Promise.resolve();
+const WHATSAPP_MISSING_SOCKET_GRACE_MS = 10_000;
+let whatsappMissingSocketSinceAt = null;
+let pendingSourceRestartBatch = null;
+const runtimeStartedAt = new Date().toISOString();
+const runtimeProcessIdentity = await readProcessIdentity(process.pid);
+const AUTH_RECOVERY_LEDGER = path.resolve('data/operations/whatsapp-auth-recovery.json');
+const AUTH_RECOVERY_COOLDOWN_MS = 15 * 60_000;
 const processedIncoming = new Map();
 let waWebVersionPromise;
+let negotiatedWaWebVersion = null;
+let negotiatedWaWebVersionSource = null;
+let waWebVersionRequestSequence = 0;
+let waWebVersionAppliedSequence = 0;
+let waWeb405RecoveryAttempts = 0;
+let waWeb405RecoveryInFlight = false;
+let authMaterialObserved = false;
 
-async function getCompatibleWhatsAppWebVersion() {
-  if (!waWebVersionPromise) {
-    waWebVersionPromise = (async () => {
+function setWhatsAppInterventionRequired(reason, statusCode = null) {
+  whatsappInterventionRequired = {
+    active: true,
+    reason: String(reason || 'owner_intervention_required').slice(0, 160),
+    statusCode: Number.isFinite(Number(statusCode)) ? Number(statusCode) : null,
+    at: new Date().toISOString(),
+  };
+}
+
+function getWhatsAppTransportState(sock = activeSocket) {
+  if (!sock?.ws) return null;
+  const ws = sock.ws;
+  const readyState = typeof ws?.readyState === 'number' && Number.isInteger(ws.readyState) ? ws.readyState : null;
+  return {
+    isOpen: ws?.isOpen === true || readyState === 1,
+    isConnecting: ws?.isConnecting === true || readyState === 0,
+    isClosing: ws?.isClosing === true || readyState === 2,
+    isClosed: ws?.isClosed === true || readyState === 3,
+    readyState,
+  };
+}
+
+function currentWhatsAppRuntimeSnapshot() {
+  const socket = getWhatsAppTransportState();
+  return {
+    schemaVersion: 1,
+    pid: process.pid,
+    processIdentity: runtimeProcessIdentity,
+    startedAt: runtimeStartedAt,
+    updatedAt: new Date().toISOString(),
+    connectionState: whatsappConnectionState,
+    connectionStateSinceAt: new Date(whatsappConnectionStateSinceAt).toISOString(),
+    connectedAt: whatsappConnectedAt ? new Date(whatsappConnectedAt).toISOString() : null,
+    socket,
+    socketGeneration,
+    reconnectPending: Boolean(reconnectTimer),
+    reconnectAttempt,
+    startInFlight,
+    recoveryInFlight: Boolean(authRecoveryInFlight || waWeb405RecoveryInFlight || whatsappSocketRecoveryInFlight),
+    interventionRequired: whatsappInterventionRequired,
+    lastDisconnect: whatsappLastDisconnect,
+    lastInboundAt: whatsappLastInboundAt,
+    processUptimeSeconds: Math.floor(process.uptime()),
+    eventLoopDelayMs: summarizeEventLoopDelay(whatsappEventLoopDelay),
+  };
+}
+
+function persistWhatsAppRuntimeStatus(reason = 'heartbeat') {
+  const snapshot = currentWhatsAppRuntimeSnapshot();
+  whatsappStatusWriteQueue = whatsappStatusWriteQueue
+    .catch(() => {})
+    .then(() => writeWhatsAppRuntimeStatus(snapshot))
+    .catch(error =>
+      logger.warn(
+        { reason, code: error?.code || error?.name || 'UNKNOWN' },
+        'WhatsApp runtime status could not be persisted',
+      ),
+    );
+  return whatsappStatusWriteQueue;
+}
+
+async function recoverUnhealthyWhatsAppSocket({ sock, health }) {
+  if (whatsappSocketRecoveryInFlight || restarting || shutdownInProgress || whatsappInterventionRequired?.active)
+    return;
+  whatsappSocketRecoveryInFlight = true;
+  logger.error(
+    {
+      pid: process.pid,
+      generation: socketGeneration,
+      healthState: health.state,
+      reason: health.reason,
+      ageMs: health.ageMs,
+      wsState: getWhatsAppTransportState(sock),
+    },
+    'WhatsApp runtime watchdog detected an unhealthy native WebSocket; bounded socket recovery is starting',
+  );
+  try {
+    if (sock && activeSocket === sock) {
+      // sock.end() is event-driven and its return value is not a close promise.
+      // Attach the waiter first so an immediate close event cannot be missed.
+      const closeEvent = waitForWhatsAppCloseEvent(sock.ev, { timeoutMs: 5_000 });
       try {
-        const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8_000) : undefined;
-        const result = await fetchLatestWaWebVersion(signal ? { signal } : {});
-        const version = Array.isArray(result?.version) ? result.version.map(Number) : null;
-        if (result?.isLatest === true && version?.length === 3 && version.every(Number.isSafeInteger)) {
-          logger.info({ waWebVersion: version.join('.') }, 'WhatsApp Web revision diperbarui dari metadata resmi');
-          return version;
-        }
-        logger.warn(
-          { reason: result?.error?.message || 'latest_revision_unavailable' },
-          'Metadata WhatsApp Web terbaru tidak tersedia; Baileys memakai versi bawaan paket',
-        );
+        // Baileys owns its internal cleanup; do not mutate auth/session files.
+        sock.end?.(new Error(`Ocha WhatsApp watchdog recovery: ${health.reason}`));
       } catch (error) {
         logger.warn(
-          { message: String(error?.message || error).slice(0, 160) },
-          'Gagal mengambil metadata WhatsApp Web; Baileys memakai versi bawaan paket',
+          { errorName: error?.name || 'Error', reason: health.reason },
+          'Baileys socket.end threw during watchdog recovery',
         );
       }
-      return null;
-    })();
+      const closeResult = await closeEvent;
+      // connection.update(close) normally detaches and schedules reconnect.
+      // If no close event arrived, fail closed instead of opening a second socket
+      // while the previous underlying transport may still exist.
+      if (!closeResult.closed && activeSocket === sock) {
+        setWhatsAppInterventionRequired(
+          `watchdog_${closeResult.reason}; inspect socket and restart process after review`,
+        );
+        await persistWhatsAppRuntimeStatus('watchdog-close-event-missing');
+        logger.error(
+          { generation: socketGeneration },
+          'WhatsApp watchdog could not verify that the old socket closed; automatic replacement is blocked to prevent duplicate sessions',
+        );
+      }
+    } else if (!activeSocket && !reconnectTimer && !startInFlight) {
+      scheduleReconnect(0);
+    }
+  } finally {
+    whatsappSocketRecoveryInFlight = false;
+    await persistWhatsAppRuntimeStatus('watchdog-recovery-finished');
   }
+}
+
+async function runWhatsAppRuntimeWatchdog() {
+  if (whatsappWatchdogInFlight || shutdownInProgress || restarting) return;
+  whatsappWatchdogInFlight = true;
+  try {
+    const now = Date.now();
+    if (!activeSocket) {
+      if (
+        whatsappInterventionRequired?.active ||
+        reconnectTimer ||
+        startInFlight ||
+        authRecoveryInFlight ||
+        waWeb405RecoveryInFlight ||
+        whatsappSocketRecoveryInFlight
+      ) {
+        whatsappMissingSocketSinceAt = null;
+      } else {
+        whatsappMissingSocketSinceAt ??= now;
+        if (
+          now - whatsappMissingSocketSinceAt >= WHATSAPP_MISSING_SOCKET_GRACE_MS &&
+          shouldRecoverMissingWhatsAppSocket({
+            socketPresent: false,
+            reconnectPending: Boolean(reconnectTimer),
+            startInFlight,
+            recoveryInFlight: authRecoveryInFlight || waWeb405RecoveryInFlight || whatsappSocketRecoveryInFlight,
+            interventionRequired: Boolean(whatsappInterventionRequired?.active),
+            restarting,
+            shuttingDown: shutdownInProgress,
+          })
+        ) {
+          whatsappMissingSocketSinceAt = null;
+          logger.error(
+            { pid: process.pid, graceMs: WHATSAPP_MISSING_SOCKET_GRACE_MS },
+            'WhatsApp watchdog found no active socket or reconnect timer; scheduling one bounded connection start',
+          );
+          scheduleReconnect(0);
+        }
+      }
+      await persistWhatsAppRuntimeStatus('watchdog-no-socket');
+      return;
+    }
+
+    whatsappMissingSocketSinceAt = null;
+    const transport = getWhatsAppTransportState(activeSocket);
+    const health = evaluateWhatsAppSocketHealth({
+      socketPresent: true,
+      connectionState: whatsappConnectionState,
+      stateSinceAt: whatsappConnectionStateSinceAt,
+      wsState: transport,
+      now,
+    });
+    if (health.action === 'RECOVER') {
+      await recoverUnhealthyWhatsAppSocket({ sock: activeSocket, health });
+    } else {
+      await persistWhatsAppRuntimeStatus(`watchdog-${health.state.toLowerCase()}`);
+    }
+  } catch (error) {
+    logger.warn({ errorName: error?.name || 'Error' }, 'WhatsApp runtime watchdog cycle failed');
+  } finally {
+    whatsappWatchdogInFlight = false;
+  }
+}
+
+function startWhatsAppRuntimeMonitoring() {
+  clearInterval(whatsappRuntimeHeartbeatTimer);
+  clearInterval(whatsappWatchdogTimer);
+  void persistWhatsAppRuntimeStatus('runtime-started');
+  whatsappRuntimeHeartbeatTimer = setInterval(() => {
+    void persistWhatsAppRuntimeStatus('runtime-heartbeat');
+  }, 10_000);
+  whatsappRuntimeHeartbeatTimer.unref?.();
+  whatsappWatchdogTimer = setInterval(() => {
+    void runWhatsAppRuntimeWatchdog();
+  }, DEFAULT_WHATSAPP_WATCHDOG_INTERVAL_MS);
+  whatsappWatchdogTimer.unref?.();
+}
+
+async function fetchCompatibleWhatsAppWebVersion({ reason = 'startup' } = {}) {
+  const requestSequence = ++waWebVersionRequestSequence;
+  try {
+    const signal = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(8_000) : undefined;
+    const result = await fetchLatestWaWebVersion(signal ? { signal } : {});
+    const normalized = normalizeLatestWhatsAppWebVersion(result);
+    if (normalized.version) {
+      if (requestSequence >= waWebVersionAppliedSequence) {
+        negotiatedWaWebVersion = normalized.version;
+        negotiatedWaWebVersionSource = normalized.source;
+        waWebVersionAppliedSequence = requestSequence;
+      }
+      logger.info(
+        {
+          waWebVersion: formatWhatsAppWebVersion(normalized.version),
+          source: normalized.source,
+          reason,
+          requestSequence,
+        },
+        'WhatsApp Web revision tervalidasi dari metadata live',
+      );
+      return normalized.version;
+    }
+    logger.warn(
+      { reason, validation: normalized.reason },
+      'Revisi WhatsApp Web live tidak dapat diverifikasi; revisi Baileys bawaan tidak akan dianggap sebagai versi terbaru',
+    );
+  } catch (error) {
+    logger.warn(
+      { reason, errorName: error?.name || 'Error', statusCode: Number(error?.output?.statusCode) || null },
+      'Pengambilan revisi WhatsApp Web live gagal',
+    );
+  }
+  return null;
+}
+
+async function getCompatibleWhatsAppWebVersion() {
+  if (!waWebVersionPromise)
+    waWebVersionPromise = fetchCompatibleWhatsAppWebVersion({ reason: 'startup-background-discovery' });
   return waWebVersionPromise;
 }
 
-// Rental expiry, 24-hour quota windows, invoice timeout and reminders are autonomous.
-// A single in-process scheduler is restored at every npm start; no cron/systemd required.
-startRentalScheduler(() => activeSocket, { intervalMs: 60_000, runImmediately: true });
-try {
-  const rentalApi = await startRentalApiServer({ logger });
-  if (rentalApi.active) logger.info({ ...rentalApi }, 'Rental dashboard API initialized');
-} catch (error) {
-  logger.warn({ err: error }, 'Rental dashboard API could not initialize; WhatsApp rental commands remain available');
+async function refreshCompatibleWhatsAppWebVersion() {
+  const version = await fetchCompatibleWhatsAppWebVersion({ reason: 'http-405-client-version-recovery' });
+  if (version) waWebVersionPromise = Promise.resolve(version);
+  return version;
 }
+
+async function recoverWhatsAppWebVersionAfter405({
+  socketVersion = null,
+  socketVersionSource = null,
+  diagnostics = {},
+} = {}) {
+  if (waWeb405RecoveryInFlight || restarting || shutdownInProgress) return;
+  waWeb405RecoveryInFlight = true;
+  try {
+    if (waWeb405RecoveryAttempts >= WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS) {
+      setWhatsAppInterventionRequired('whatsapp_405_revision_recovery_exhausted', 405);
+      await persistWhatsAppRuntimeStatus('intervention-required-405');
+      logger.error(
+        {
+          recoveryAttempts: waWeb405RecoveryAttempts,
+          maxAttempts: WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS,
+          socketWaWebVersion: formatWhatsAppWebVersion(socketVersion),
+          socketWaWebVersionSource: socketVersionSource,
+          ...diagnostics,
+        },
+        'WhatsApp masih menolak koneksi dengan 405 setelah batas pemulihan revisi tercapai; reconnect otomatis dihentikan dan seluruh kredensial dipertahankan',
+      );
+      return;
+    }
+
+    const refreshedVersion = await refreshCompatibleWhatsAppWebVersion();
+    // A 405 recovery must use a newly fetched live revision. A startup cache is
+    // not sufficient evidence after the server has rejected the current socket.
+    const candidateVersion = refreshedVersion;
+    const candidateSource = refreshedVersion ? WHATSAPP_WEB_VERSION_SOURCE : null;
+    const shouldRecover = shouldRecoverWhatsAppWebVersionAfter405({
+      statusCode: 405,
+      attempts: waWeb405RecoveryAttempts,
+      maxAttempts: WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS,
+      currentVersion: socketVersion,
+      currentSource: socketVersionSource,
+      candidateVersion,
+      candidateSource,
+    });
+
+    if (!shouldRecover) {
+      setWhatsAppInterventionRequired('whatsapp_405_no_verified_live_revision', 405);
+      await persistWhatsAppRuntimeStatus('intervention-required-405');
+      logger.error(
+        {
+          recoveryAttempts: waWeb405RecoveryAttempts,
+          maxAttempts: WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS,
+          socketWaWebVersion: formatWhatsAppWebVersion(socketVersion),
+          socketWaWebVersionSource: socketVersionSource,
+          candidateWaWebVersion: formatWhatsAppWebVersion(candidateVersion),
+          candidateWaWebVersionSource: candidateSource,
+          metadataRefreshSucceeded: Boolean(refreshedVersion),
+          ...diagnostics,
+        },
+        'HTTP 405 tidak dapat dipulihkan dengan revisi WhatsApp Web baru yang tervalidasi; reconnect otomatis dihentikan dan credentials/session tidak diubah',
+      );
+      return;
+    }
+
+    negotiatedWaWebVersion = candidateVersion;
+    negotiatedWaWebVersionSource = candidateSource;
+    waWeb405RecoveryAttempts += 1;
+    reconnectAttempt = 0;
+    logger.warn(
+      {
+        attempt: waWeb405RecoveryAttempts,
+        maxAttempts: WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS,
+        previousVersion: formatWhatsAppWebVersion(socketVersion),
+        previousSource: socketVersionSource,
+        nextVersion: formatWhatsAppWebVersion(candidateVersion),
+        nextSource: candidateSource,
+        ...diagnostics,
+      },
+      'HTTP 405 diperlakukan sebagai kemungkinan revisi client_too_old; sesi dipertahankan dan satu reconnect akan memakai revisi WhatsApp Web live yang tervalidasi',
+    );
+    scheduleReconnect(405);
+  } finally {
+    waWeb405RecoveryInFlight = false;
+  }
+}
+
+// Rental scheduler and HTTP dashboard are optional local services; start after the first WhatsApp socket attempt.
 
 function isDuplicateIncoming(key) {
   const id = key?.id;
@@ -303,26 +649,97 @@ async function closeSocketForHandoff() {
   if (closeListener) ws?.removeListener?.('close', closeListener);
 }
 
+function mergePendingSourceRestart(current, incoming) {
+  const left = Array.isArray(current?.files) ? current.files : [];
+  const right = Array.isArray(incoming?.files) ? incoming.files : [incoming?.file].filter(Boolean);
+  return {
+    files: [...new Set([...left, ...right])],
+    requiresInstall: Boolean(current?.requiresInstall || incoming?.requiresInstall),
+    requiresRestart: true,
+    coreFiles: [...new Set([...(current?.coreFiles || []), ...(incoming?.coreFiles || [])])],
+  };
+}
+
+function schedulePendingSourceRestart() {
+  if (!pendingSourceRestartBatch || pendingSourceRestartTimer || restarting || shutdownInProgress) return;
+  if (whatsappConnectionState !== 'open' || !activeSocket?.user?.id || authRecoveryInFlight) return;
+  const connectedForMs = whatsappConnectedAt ? Date.now() - whatsappConnectedAt : 0;
+  const waitMs = Math.max(0, DEFAULT_AUTO_HANDOFF_STABLE_MS - connectedForMs);
+  pendingSourceRestartTimer = setTimeout(() => {
+    pendingSourceRestartTimer = undefined;
+    if (whatsappConnectionState !== 'open' || !activeSocket?.user?.id || authRecoveryInFlight) return;
+    const batch = pendingSourceRestartBatch;
+    pendingSourceRestartBatch = null;
+    if (batch) void requestControlledRestart(batch);
+  }, waitMs);
+}
+
 async function requestControlledRestart(batch = {}) {
   if (restarting || shutdownInProgress || restartBatchInFlight) return;
+  const files = Array.isArray(batch.files) ? batch.files : [batch.file].filter(Boolean);
+  const decision = evaluateAutomaticRuntimeHandoff({
+    connectionState: whatsappConnectionState,
+    authenticated: Boolean(activeSocket?.user?.id),
+    connectedForMs: whatsappConnectedAt ? Date.now() - whatsappConnectedAt : 0,
+    fileCount: files.length,
+    authRecoveryInProgress: authRecoveryInFlight,
+  });
+
+  if (!decision.allowed) {
+    if (decision.mode === 'manual') {
+      logger.warn(
+        { fileCount: files.length, sample: files.slice(0, 12) },
+        'Bulk source update detected; automatic handoff is disabled. Keep WhatsApp runtime intact and perform one operator-controlled restart after reviewing the update.',
+      );
+      return;
+    }
+    pendingSourceRestartBatch = mergePendingSourceRestart(pendingSourceRestartBatch, batch);
+    logger.warn(
+      {
+        reason: decision.reason,
+        fileCount: files.length,
+        connectedForMs: whatsappConnectedAt ? Date.now() - whatsappConnectedAt : 0,
+      },
+      'Source handoff deferred; WhatsApp pairing/authentication is protected from process restart',
+    );
+    schedulePendingSourceRestart();
+    return;
+  }
+
   restarting = true;
   restartBatchInFlight = true;
-  const files = Array.isArray(batch.files) ? batch.files : [batch.file].filter(Boolean);
   logger.warn(
     { pid: process.pid, files, requiresInstall: Boolean(batch.requiresInstall) },
-    'A stable core source update batch was detected; preparing one serialized runtime handoff',
+    'A small stable core source update batch was approved for serialized runtime handoff',
   );
   clearTimeout(restartTimer);
   restartTimer = setTimeout(async () => {
     let child;
     try {
+      const latestDecision = evaluateAutomaticRuntimeHandoff({
+        connectionState: whatsappConnectionState,
+        authenticated: Boolean(activeSocket?.user?.id),
+        connectedForMs: whatsappConnectedAt ? Date.now() - whatsappConnectedAt : 0,
+        fileCount: files.length,
+        authRecoveryInProgress: authRecoveryInFlight,
+      });
+      if (!latestDecision.allowed) {
+        restarting = false;
+        restartBatchInFlight = false;
+        pendingSourceRestartBatch = mergePendingSourceRestart(pendingSourceRestartBatch, batch);
+        logger.warn(
+          { reason: latestDecision.reason },
+          'Source handoff cancelled because WhatsApp state changed before commit',
+        );
+        schedulePendingSourceRestart();
+        return;
+      }
+
       if (batch.requiresInstall) {
         logger.info({ files }, 'Dependency manifest changed; reconciling Node dependencies before restart');
         await runCommand('npm', ['install', '--no-audit', '--no-fund']);
       }
 
-      // Flush both publication lanes before the process handoff. A source update
-      // must not terminate the watchers before Ocha and AC have a chance to push.
       const publication = await autoGitSync.flush('pre-restart controlled source update');
       const failedPublications = Object.entries(publication || {}).filter(([, result]) => result?.ok === false);
       if (failedPublications.length) {
@@ -358,9 +775,6 @@ async function requestControlledRestart(batch = {}) {
       await once(child, 'spawn');
       const handoff = await prepareCodeLabHandoff(child.pid);
       await closeSocketForHandoff();
-      // NADI persists and owns a single global operational ledger. Stop the
-      // old sidecar before releasing the runtime lock so the replacement can
-      // never write the same ledger concurrently.
       await stopConsciousnessRuntime();
       await runtimeLock.release();
       logger.warn(
@@ -411,7 +825,6 @@ async function requestControlledRestart(batch = {}) {
       );
     }
   }, 350);
-  restartTimer.unref();
 }
 
 const sourceWatcher = watchSourceFiles({
@@ -420,27 +833,75 @@ const sourceWatcher = watchSourceFiles({
   onBatchSettled: batch => autoGitSync.resume?.('source update batch settled', { sync: batch?.accepted !== false }),
 });
 
-async function quarantineInvalidSessionAndReconnect() {
-  // Finish pending auth writes before moving the directory. The old session is
-  // kept as a timestamped backup; it is never recursively deleted.
+async function persistCleanPairingState(state, saveCreds, statusCode) {
+  if (Number(statusCode) !== Number(DisconnectReason.connectionClosed ?? 428)) return false;
   await credsSaveQueue;
-  if (restarting || shutdownInProgress || activeSocket) return;
-  const source = path.resolve(AUTH_DIR);
-  let backup;
-  try {
-    await fs.access(source);
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    backup = `${source}.invalid-${stamp}-${process.pid}`;
-    await fs.rename(source, backup);
-  } catch (error) {
-    if (error?.code !== 'ENOENT') throw error;
-  }
-
+  const cleared = clearUncommittedPairingArtifacts(state.creds, PAIRING_NUMBER);
+  if (!cleared) return false;
+  credsSaveQueue = credsSaveQueue
+    .then(() => saveCreds())
+    .catch(error =>
+      logger.error(
+        { code: error?.code || error?.name || 'UNKNOWN' },
+        'Failed to persist cleaned provisional WhatsApp pairing state',
+      ),
+    );
+  await credsSaveQueue;
   logger.warn(
-    { authDir: AUTH_DIR, backup: backup || '(session directory was already absent)' },
-    'Sesi tersimpan ditolak WhatsApp (401). Backup dipertahankan; Ocha Lidya akan memulai pairing baru satu kali.',
+    'Baileys pairing write failed before WebSocket OPEN (428); only provisional me/pairingCode fields were cleared. Device identity keys were preserved.',
   );
-  scheduleReconnect(0);
+  return true;
+}
+
+async function quarantineInvalidSessionAndReconnect({ code = 401, diagnostics = {} } = {}) {
+  if (authRecoveryInFlight) return;
+  authRecoveryInFlight = true;
+  try {
+    await credsSaveQueue;
+    if (restarting || shutdownInProgress || activeSocket) return;
+    const result = await quarantineWhatsAppAuthDirectory({
+      authDir: AUTH_DIR,
+      ledgerPath: AUTH_RECOVERY_LEDGER,
+      statusCode: code,
+      cooldownMs: AUTH_RECOVERY_COOLDOWN_MS,
+      allowedRoot: process.cwd(),
+    });
+    if (!result.quarantined) {
+      setWhatsAppInterventionRequired(`whatsapp_auth_recovery_blocked:${result.reason || 'unknown'}`, code);
+      await persistWhatsAppRuntimeStatus('intervention-required-auth');
+      logger.error(
+        {
+          code,
+          reason: result.reason,
+          cooldownUntil: result.cooldownUntilMs ? new Date(result.cooldownUntilMs).toISOString() : null,
+          backup: result.previousBackup || null,
+          ...diagnostics,
+        },
+        'WhatsApp rejected authentication again; automatic credential reset is blocked to prevent a pairing loop. Owner action is required.',
+      );
+      return;
+    }
+    invalidSessionRecoveryUsed = true;
+    logger.warn(
+      {
+        authDir: AUTH_DIR,
+        backup: result.backupDir,
+        cooldownUntil: new Date(result.cooldownUntilMs).toISOString(),
+        ...diagnostics,
+      },
+      'WhatsApp returned definitive logged-out 401. The complete auth directory was quarantined (not destroyed); a clean pairing session will be prepared once.',
+    );
+    scheduleReconnect(0);
+  } catch (error) {
+    setWhatsAppInterventionRequired('whatsapp_auth_quarantine_failed_credentials_preserved', code);
+    await persistWhatsAppRuntimeStatus('intervention-required-auth-error');
+    logger.error(
+      { err: error, authDir: AUTH_DIR },
+      'Automatic WhatsApp auth quarantine failed; original credentials were retained and automatic reconnect was stopped',
+    );
+  } finally {
+    authRecoveryInFlight = false;
+  }
 }
 
 function scheduleReconnect(code) {
@@ -460,7 +921,6 @@ function scheduleReconnect(code) {
       scheduleReconnect(error?.output?.statusCode);
     });
   }, delay);
-  reconnectTimer.unref?.();
 }
 
 async function start() {
@@ -472,9 +932,20 @@ async function start() {
     // while a preceding saveCreds() write is still pending.
     await credsSaveQueue;
     if (restarting || shutdownInProgress || activeSocket) return;
+    await fs.mkdir(AUTH_DIR, { recursive: true, mode: 0o700 });
+    await fs.chmod(AUTH_DIR, 0o700).catch(() => {});
+    const existingAuthEntries = await fs.readdir(AUTH_DIR).catch(() => []);
+    authMaterialObserved = existingAuthEntries.some(name => !name.startsWith('.tmp-') && !name.endsWith('.tmp'));
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     if (restarting || shutdownInProgress || activeSocket) return;
-    const waWebVersion = await getCompatibleWhatsAppWebVersion();
+    // Do not hold the first WhatsApp socket on a metadata request. The pinned
+    // Baileys revision is used immediately; a successful lookup is applied to
+    // the next socket/reconnect in this process.
+    if (!waWebVersionPromise) {
+      void getCompatibleWhatsAppWebVersion().catch(error => {
+        logger.warn({ errorName: error?.name || 'Error' }, 'Background WhatsApp Web revision discovery failed');
+      });
+    }
     if (restarting || shutdownInProgress || activeSocket) return;
     const socketOptions = {
       auth: state,
@@ -492,12 +963,15 @@ async function start() {
       retryRequestDelayMs: 250,
       getMessage: async () => undefined,
     };
-    // A current WA Web revision can prevent handshake failures after upstream
-    // protocol changes; when metadata fetch fails, leave version unset so the
-    // pinned Baileys package default remains in force.
-    if (waWebVersion) socketOptions.version = waWebVersion;
+    // Keep the first socket attempt non-blocking. If live metadata resolves in
+    // the background, subsequent sockets use it. A 405 triggers a bounded
+    // refresh/retry below rather than deleting auth state.
+    const socketWaWebVersion = negotiatedWaWebVersion ? [...negotiatedWaWebVersion] : null;
+    const socketWaWebVersionSource = socketWaWebVersion ? negotiatedWaWebVersionSource : 'baileys-package-default';
+    if (socketWaWebVersion) socketOptions.version = socketWaWebVersion;
     sock = makeWASocket(socketOptions);
     extendSocket(sock);
+    await wrapWhatsAppSocket(sock);
     if (restarting || shutdownInProgress) {
       try {
         sock.end?.(new Error('Runtime is shutting down or restarting'));
@@ -505,11 +979,29 @@ async function start() {
       return;
     }
     activeSocket = sock;
+    if (whatsappConnectionState !== 'connecting') {
+      whatsappConnectionState = 'connecting';
+      whatsappConnectionStateSinceAt = Date.now();
+      setWhatsAppConnection('connecting');
+    }
     const generation = ++socketGeneration;
-    logger.info({ pid: process.pid, generation }, 'WhatsApp socket dibuat dalam proses yang sedang berjalan');
+    void persistWhatsAppRuntimeStatus('socket-created');
+    logger.info(
+      {
+        pid: process.pid,
+        generation,
+        waWebVersion: formatWhatsAppWebVersion(socketWaWebVersion),
+        waWebVersionSource: socketWaWebVersionSource,
+      },
+      'WhatsApp socket dibuat dalam proses yang sedang berjalan',
+    );
 
-    let pairingRequested = false;
+    let pairingRequestInFlight = false;
+    let pairingCodeIssued = false;
+    let pairingAttempts = 0;
+    let latestPairingQr = null;
     sock.ev.on('creds.update', () => {
+      authMaterialObserved = true;
       // Serialize credential writes to avoid overlapping writes during reconnect/pairing.
       credsSaveQueue = credsSaveQueue
         .then(() => saveCreds())
@@ -525,55 +1017,146 @@ async function start() {
         return;
       }
       const { connection, lastDisconnect, qr } = update;
-      if (connection) setWhatsAppConnection(connection);
+      if (connection) {
+        if (whatsappConnectionState !== connection) whatsappConnectionStateSinceAt = Date.now();
+        whatsappConnectionState = connection;
+        if (connection === 'open') {
+          whatsappInterventionRequired = null;
+          whatsappLastDisconnect = null;
+          whatsappConnectedAt = Date.now();
+          schedulePendingSourceRestart();
+        } else if (connection === 'close') {
+          whatsappConnectedAt = 0;
+          clearTimeout(pendingSourceRestartTimer);
+          pendingSourceRestartTimer = undefined;
+        }
+        setWhatsAppConnection(connection);
+        void persistWhatsAppRuntimeStatus(`connection-${connection}`);
+      }
+
+      if (qr) latestPairingQr = qr;
 
       if (qr && AUTH_MODE === 'qr') {
         logger.info('Scan QR WhatsApp Ocha Lidya melalui Perangkat tertaut:');
         qrcode.generate(qr, { small: true });
       }
 
-      // In Baileys the first QR event is emitted after the initial pair-device stanza.
-      // Use it as the readiness signal so requestPairingCode is not sent too early.
+      // `connecting` is not proof that the native WebSocket is OPEN. Baileys
+      // requestPairingCode() sends an IQ immediately and throws 428 while the
+      // transport is not open, so wait for the underlying socket first.
+      const registeredSession = isWhatsAppCredentialsRegistered(state.creds);
+      const pairingReady = shouldRequestPairingCode({
+        authMode: AUTH_MODE,
+        registered: registeredSession,
+        connection,
+        qr,
+        pairingRequested:
+          pairingRequestInFlight || pairingCodeIssued || pairingAttempts >= PAIRING_REQUEST_MAX_ATTEMPTS,
+      });
       if (
-        shouldRequestPairingCode({
-          authMode: AUTH_MODE,
-          registered: Boolean(state.creds.registered || state.creds.me?.id),
-          qr,
-          pairingRequested,
-        })
+        pairingReady &&
+        !pairingRequestInFlight &&
+        !pairingCodeIssued &&
+        pairingAttempts < PAIRING_REQUEST_MAX_ATTEMPTS
       ) {
-        pairingRequested = true;
-        logger.debug('Baileys pairing readiness signal received; requesting phone-number code');
-        void sock
-          .requestPairingCode(PAIRING_NUMBER)
-          .then(code => {
-            if (activeSocket !== sock || restarting || shutdownInProgress) {
-              logger.debug('Mengabaikan respons kode pairing dari socket yang sudah tidak aktif');
+        pairingRequestInFlight = true;
+        const trigger = qr ? 'qr' : connection;
+        void (async () => {
+          let lastError = null;
+          for (let attempt = pairingAttempts + 1; attempt <= PAIRING_REQUEST_MAX_ATTEMPTS; attempt += 1) {
+            if (attempt > 1) {
+              await new Promise(resolve => setTimeout(resolve, PAIRING_REQUEST_RETRY_DELAY_MS));
+            }
+            const readiness = await waitForWhatsAppWebSocketStable(sock, {
+              timeoutMs: Math.min(Math.max(Number(whatsappConfig.connectTimeoutMs) || 20_000, 10_000), 30_000),
+              isCurrent: () => activeSocket === sock && !restarting && !shutdownInProgress,
+            });
+            if (!readiness.ready) {
+              logger.warn(
+                { trigger, attempt, reason: readiness.reason },
+                'Phone-number pairing waits for a stable OPEN WebSocket; no pairing request was sent',
+              );
               return;
             }
-            logger.info(
-              { phone: `${PAIRING_NUMBER.slice(0, 3)}••••${PAIRING_NUMBER.slice(-3)}` },
-              'Kode pairing Ocha Lidya siap',
+
+            if (activeSocket !== sock || restarting || shutdownInProgress) return;
+            pairingAttempts = attempt;
+            logger.debug(
+              { trigger, attempt, transport: 'websocket-open-stable-5s' },
+              'WhatsApp pairing prerequisites passed; requesting one phone-number pairing code',
             );
-            process.stdout.write(`\n\n OCHA LIDYA PAIRING CODE: ${code}\n`);
-            process.stdout.write(
-              'Buka WhatsApp > Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon.\n\n',
-            );
-          })
-          .catch(error => {
-            // The same socket may already have closed and a replacement may be
-            // connecting. A late rejection from this old request must be inert.
+            try {
+              const code = await sock.requestPairingCode(PAIRING_NUMBER);
+              if (activeSocket !== sock || restarting || shutdownInProgress) {
+                logger.debug('Mengabaikan respons kode pairing dari socket yang sudah tidak aktif');
+                return;
+              }
+              pairingCodeIssued = true;
+              logger.info(
+                { phone: `${PAIRING_NUMBER.slice(0, 3)}••••${PAIRING_NUMBER.slice(-3)}` },
+                'Kode pairing Ocha Lidya siap; server-side acceptance still requires phone confirmation',
+              );
+              process.stdout.write(`\n\n OCHA LIDYA PAIRING CODE: ${code}\n`);
+              process.stdout.write(
+                'Buka WhatsApp > Perangkat tertaut > Tautkan perangkat > Tautkan dengan nomor telepon.\n\n',
+              );
+              return;
+            } catch (error) {
+              lastError = error;
+              const statusCode = Number(error?.output?.statusCode) || null;
+              logger.error(
+                { errorName: error?.name || 'Error', statusCode, attempt },
+                'Gagal meminta kode pairing WhatsApp',
+              );
+              if (
+                statusCode !== Number(DisconnectReason.connectionClosed ?? 428) ||
+                attempt >= PAIRING_REQUEST_MAX_ATTEMPTS
+              )
+                throw error;
+
+              await persistCleanPairingState(state, saveCreds, statusCode);
+              if (!isWhatsAppWebSocketOpen(sock)) {
+                logger.warn(
+                  { attempt, statusCode },
+                  'Baileys menolak pairing karena WebSocket tertutup; kredensial utama dipertahankan dan socket reconnect akan menangani percobaan berikutnya',
+                );
+                return;
+              }
+              logger.warn(
+                { attempt, retryDelayMs: PAIRING_REQUEST_RETRY_DELAY_MS },
+                'Pairing request 428 received while transport remains open; one bounded retry will be attempted after settling',
+              );
+            }
+          }
+          if (lastError) throw lastError;
+        })()
+          .catch(async error => {
             if (activeSocket !== sock || restarting || shutdownInProgress) {
               logger.debug('Mengabaikan kegagalan pairing dari socket yang sudah tidak aktif');
               return;
             }
-            pairingRequested = false;
-            logger.error({ err: error }, 'Gagal meminta kode pairing WhatsApp');
-            activeSocket = undefined;
-            try {
-              sock.end?.(error);
-            } catch {}
-            scheduleReconnect(0);
+            const statusCode = Number(error?.output?.statusCode) || null;
+            logger.error(
+              { errorName: error?.name || 'Error', statusCode },
+              'Pairing code gagal setelah percobaan terbatas; sesi tidak dihapus kecuali WhatsApp kemudian mengirim status logged-out 401',
+            );
+            if (statusCode === Number(DisconnectReason.connectionClosed ?? 428)) {
+              await persistCleanPairingState(state, saveCreds, statusCode).catch(cleanError => {
+                logger.error(
+                  { code: cleanError?.code || cleanError?.name || 'UNKNOWN' },
+                  'Failed to clear provisional pairing markers after a closed WebSocket',
+                );
+              });
+            }
+            if (latestPairingQr && AUTH_MODE === 'pairing') {
+              logger.warn(
+                'Kode pairing tidak tersedia; QR sementara ditampilkan sebagai fallback. Jangan bagikan QR ini kepada siapa pun.',
+              );
+              qrcode.generate(latestPairingQr, { small: true });
+            }
+          })
+          .finally(() => {
+            pairingRequestInFlight = false;
           });
       }
 
@@ -584,7 +1167,9 @@ async function start() {
             throw new Error('WhatsApp owner notification socket is unavailable');
           const owner = String(getConfig().bot.owner || '').replace(/\D/g, '');
           if (!owner) throw new Error('Owner number is not configured in config.js');
-          await sock.sendMessage(`${owner}@s.whatsapp.net`, { text });
+          await runWithOutboundContext({ kind: 'background', source: 'llama-owner-notification' }, () =>
+            sock.sendMessage(`${owner}@s.whatsapp.net`, { text }),
+          );
         });
         clearTimeout(reconnectTimer);
         reconnectTimer = undefined;
@@ -601,7 +1186,9 @@ async function start() {
           },
           'Ocha Lidya connected',
         );
-        void resumePendingAI(sock).catch(error => logger.error({ err: error }, 'AI checkpoint recovery failed'));
+        void runWithOutboundContext({ kind: 'background', source: 'pending-ai-recovery' }, () =>
+          resumePendingAI(sock),
+        ).catch(error => logger.error({ err: error }, 'AI checkpoint recovery failed'));
         void hydrateParticipatingGroupsOnce(sock).catch(error =>
           logger.warn({ err: error }, 'Group cache bootstrap failed'),
         );
@@ -611,26 +1198,75 @@ async function start() {
       }
 
       if (connection === 'close') {
+        whatsappConnectionState = 'closed';
+        whatsappConnectedAt = 0;
+        clearTimeout(pendingSourceRestartTimer);
+        pendingSourceRestartTimer = undefined;
         activeSocket = undefined;
         if (restarting || shutdownInProgress) return;
         const disconnectError = lastDisconnect?.error;
         const code = disconnectError?.output?.statusCode;
         const diagnostics = getDisconnectDiagnostics(disconnectError, code);
-        logger.warn({ pid: process.pid, generation, ...diagnostics }, 'Koneksi WhatsApp terputus');
+        whatsappLastDisconnect = {
+          at: new Date().toISOString(),
+          statusCode: Number.isFinite(Number(code)) ? Number(code) : null,
+          errorName: String(disconnectError?.name || 'Error').slice(0, 80),
+          message: String(disconnectError?.message || 'connection_closed')
+            .replace(/[\r\n]+/g, ' ')
+            .slice(0, 180),
+        };
+        void persistWhatsAppRuntimeStatus('connection-closed');
+        logger.warn(
+          {
+            pid: process.pid,
+            generation,
+            waWebVersion: formatWhatsAppWebVersion(socketWaWebVersion),
+            waWebVersionSource: socketWaWebVersionSource,
+            ...diagnostics,
+          },
+          'Koneksi WhatsApp terputus',
+        );
+        if ([401, 403, 440].includes(Number(code))) {
+          void pauseWhatsAppOutbound(`WhatsApp connection rejected/replaced (${Number(code)}); owner review required`, {
+            kind: 'connection_rejected',
+            source: 'connection.update',
+            statusCode: Number(code),
+          }).catch(error => {
+            logger.error(
+              { code: error?.code || error?.name || 'UNKNOWN' },
+              'Failed to persist outbound pause after WhatsApp connection rejection',
+            );
+          });
+        }
 
-        const registeredSession = Boolean(state.creds.registered || state.creds.me?.id);
+        const registeredSession = isWhatsAppCredentialsRegistered(state.creds);
+        const hasPartialAuthState = authMaterialObserved || Boolean(state.creds?.me?.id || state.creds?.pairingCode);
         if (
           shouldRecoverInvalidSession({
             code,
             authMode: AUTH_MODE,
             recoverEnabled: whatsappConfig.recoverInvalidSession,
             registered: registeredSession,
+            hasAuthMaterial: hasPartialAuthState,
             recoveryUsed: invalidSessionRecoveryUsed,
           })
         ) {
-          invalidSessionRecoveryUsed = true;
-          void quarantineInvalidSessionAndReconnect().catch(error => {
+          void quarantineInvalidSessionAndReconnect({ code, diagnostics }).catch(error => {
             logger.error({ err: error, authDir: AUTH_DIR }, 'Pemulihan sesi gagal; sesi lama tetap dipertahankan');
+          });
+          return;
+        }
+
+        if (Number(code) === 405) {
+          void recoverWhatsAppWebVersionAfter405({
+            socketVersion: socketWaWebVersion,
+            socketVersionSource: socketWaWebVersionSource,
+            diagnostics,
+          }).catch(error => {
+            logger.error(
+              { errorName: error?.name || 'Error' },
+              'Pemulihan revisi WhatsApp Web setelah 405 gagal; auth state tetap dipertahankan',
+            );
           });
           return;
         }
@@ -644,12 +1280,19 @@ async function start() {
             badSessionCode: DisconnectReason.badSession ?? 500,
           })
         ) {
+          setWhatsAppInterventionRequired(
+            `whatsapp_disconnect_requires_owner_review:${Number(code) || 'unknown'}`,
+            code,
+          );
+          void persistWhatsAppRuntimeStatus('intervention-required-terminal-disconnect');
           const message =
             Number(code) === Number(DisconnectReason.connectionReplaced ?? 440)
-              ? 'Sesi WhatsApp digantikan koneksi lain (440). Reconnect otomatis dihentikan agar dua instance tidak saling merebut sesi; periksa proses bot lain.'
+              ? 'Sesi WhatsApp digantikan koneksi lain (440). Reconnect otomatis dihentikan; periksa apakah ada instance kedua yang memakai auth directory yang sama.'
               : Number(code) === Number(DisconnectReason.forbidden ?? 403)
-                ? 'WhatsApp menolak handshake (403). Kredensial sesi TIDAK dihapus. Reconnect otomatis dihentikan; cek metadata Web version pada log, akun Perangkat tertaut, serta jaringan/proxy sebelum melakukan pairing ulang.'
-                : 'Sesi WhatsApp ditolak atau memerlukan tindakan pengguna. Kredensial tetap dipertahankan; reconnect otomatis dihentikan untuk mencegah loop login.';
+                ? 'WhatsApp menolak handshake (403). Kredensial TIDAK dihapus karena 403 bukan bukti bahwa creds.json rusak; periksa status akun, linked devices, jaringan, dan client compatibility.'
+                : Number(code) === Number(DisconnectReason.badSession ?? 500)
+                  ? 'WhatsApp melaporkan bad session (500). Kredensial dipertahankan untuk pemeriksaan; jangan menghapus otomatis tanpa alasan 401 yang definitif.'
+                  : 'Sesi WhatsApp memerlukan tindakan pengguna. Kredensial dipertahankan; status koneksi ini tidak mengizinkan penghapusan auth state.';
           logger.error({ code, authDir: AUTH_DIR, registered: registeredSession, ...diagnostics }, message);
           return;
         }
@@ -693,13 +1336,17 @@ async function start() {
             },
             'Incoming sender identity verified from WhatsApp metadata',
           );
+          whatsappLastInboundAt = new Date().toISOString();
           observeIncomingMessage(message);
           if (!message.fromMe) recordIncomingMessage({ isGroup: Boolean(message.isGroup) });
           if (message.fromMe && !message.isOwner) continue;
           if (!message.fromMe && senderPn) await addContactFromPnJid(senderPn);
           if (message.isGroup) await ensureGroupMetadata(sock, message.chat);
           const reactionMode = classifyReactionTarget(sock, message);
-          await dispatchWithAutoReaction(sock, message, () => dispatch(sock, message), reactionMode);
+          await runWithOutboundContext(
+            { kind: 'inbound', source: 'whatsapp-inbound-message', inbound: true, owner: message.isOwner },
+            () => dispatchWithAutoReaction(sock, message, () => dispatch(sock, message), reactionMode),
+          );
         } catch (error) {
           logger.error({ err: error }, 'Message pipeline failed');
         }
@@ -719,7 +1366,11 @@ async function start() {
         await handleGroupParticipantsUpdate(sock, update);
         if (update?.action === 'add') {
           const rental = await getTenantStatus(update.id);
-          if (rental.status === 'active') await handleGroupWelcome(sock, update.id, update.participants || [], 'add');
+          if (rental.status === 'active') {
+            await runWithOutboundContext({ kind: 'background', source: 'group-membership-welcome' }, () =>
+              handleGroupWelcome(sock, update.id, update.participants || [], 'add'),
+            );
+          }
         }
       })().catch(error =>
         logger.error({ err: error, groupId: update?.id }, 'Group participant cache/welcome handling failed'),
@@ -748,6 +1399,15 @@ async function shutdownRuntime(signal, exitCode = 0) {
   if (shutdownInProgress) return;
   shutdownInProgress = true;
   logger.warn({ signal }, 'Shutting down Ocha runtime and temporary Code Lab sessions');
+  whatsappInterventionRequired = {
+    active: false,
+    reason: `process_shutdown:${signal}`,
+    statusCode: null,
+    at: new Date().toISOString(),
+  };
+  clearInterval(whatsappWatchdogTimer);
+  clearInterval(whatsappRuntimeHeartbeatTimer);
+  await persistWhatsAppRuntimeStatus('runtime-stopping');
   clearTimeout(reconnectTimer);
   reconnectTimer = undefined;
   clearTimeout(restartTimer);
@@ -757,6 +1417,7 @@ async function shutdownRuntime(signal, exitCode = 0) {
     socketToClose?.end?.(new Error(`Process shutdown: ${signal}`));
   } catch {}
   stopModelCatalogScheduler();
+  stopModelCatalogWorkerSupervisor();
   stopRentalScheduler();
   try {
     await stopRentalApiServer();
@@ -791,10 +1452,18 @@ async function shutdownRuntime(signal, exitCode = 0) {
     logger.warn({ message: error.message }, 'Kernel telemetry could not be flushed during shutdown');
   }
   try {
+    await flushWhatsAppTrafficAudit();
+  } catch (error) {
+    logger.warn({ message: error.message }, 'WhatsApp traffic audit could not be flushed during shutdown');
+  }
+  try {
     await runtimeLock.release();
   } catch (error) {
     logger.error({ message: error.message }, 'Runtime instance lock release failed');
   }
+  whatsappInterventionRequired = null;
+  await persistWhatsAppRuntimeStatus('runtime-stopped');
+  whatsappEventLoopDelay.disable();
   process.exit(exitCode);
 }
 
@@ -813,8 +1482,72 @@ process.on('uncaughtException', error => {
   void shutdownRuntime('uncaughtException', 1);
 });
 
-start().catch(error => {
-  logger.fatal({ err: error }, 'Startup failed');
-  process.exitCode = 1;
-  scheduleReconnect(error?.output?.statusCode);
-});
+startWhatsAppRuntimeMonitoring();
+start()
+  .catch(error => {
+    logger.error(
+      { err: error },
+      'WhatsApp socket startup failed; bounded reconnect policy will retry transient errors',
+    );
+    scheduleReconnect(error?.output?.statusCode);
+  })
+  .then(() => {
+    // WhatsApp connection is now being attempted. Optional services must never
+    // hold the transport startup path or prevent one another from initializing.
+    launchBackgroundStartupTasks(
+      [
+        {
+          name: 'Ocha and AC Git synchronization',
+          run: () => autoGitSync.start(),
+          onSuccess: () =>
+            logger.info({ state: autoGitSync.status }, 'Optional Git synchronization runtime initialized'),
+        },
+        {
+          name: 'Rental expiry scheduler',
+          run: () => startRentalScheduler(() => activeSocket, { intervalMs: 60_000, runImmediately: true }),
+        },
+        {
+          name: 'Rental dashboard API',
+          run: async () => {
+            const result = await startRentalApiServer({ logger });
+            if (result.active) logger.info({ ...result }, 'Rental dashboard API initialized');
+            return result;
+          },
+        },
+        {
+          name: 'Nexora host preflight',
+          run: async () => {
+            const result = await runNexoraBootstrap(getConfig().codeLab);
+            applyHostPreflightResult(result || {});
+            return result;
+          },
+        },
+        {
+          name: 'NADI consciousness sidecar',
+          run: async () => {
+            const result = await startConsciousnessRuntime({ logger });
+            if (!result.ready)
+              throw Object.assign(new Error('NADI health check did not become ready'), { code: 'NADI_NOT_READY' });
+            return result;
+          },
+          onSuccess: result =>
+            logger.info(
+              { ready: result.ready, heartbeatMs: result.heartbeatMs },
+              'Ocha operational self-state / NADI runtime initialized',
+            ),
+        },
+        {
+          name: 'Nexora Code Lab gateway',
+          run: () => startCodeLab(),
+          onSuccess: result => {
+            if (result?.enabled)
+              logger.info(
+                { gateway: result.gateway, maxConcurrent: result.maxConcurrent },
+                'Nexora Code Lab initialized',
+              );
+          },
+        },
+      ],
+      { logger },
+    );
+  });

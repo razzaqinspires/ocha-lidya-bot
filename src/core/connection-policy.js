@@ -34,17 +34,30 @@ export function shouldStopReconnect(
   return terminalCodes.some(value => Number(code) === Number(value));
 }
 
-export function shouldRequestPairingCode({ authMode, registered, qr, pairingRequested }) {
-  return authMode === 'pairing' && !registered && Boolean(qr) && !pairingRequested;
+export function shouldRequestPairingCode({ authMode, registered, connection, qr, pairingRequested }) {
+  // Baileys documents both the first `connecting` transition and the QR event
+  // as valid readiness signals for requestPairingCode(). Accept either, but
+  // request only once per socket attempt (the caller owns the retry budget).
+  const transportReady = connection === 'connecting' || Boolean(qr);
+  return authMode === 'pairing' && !registered && transportReady && !pairingRequested;
 }
 
-export function shouldRecoverInvalidSession({ code, authMode, recoverEnabled, registered, recoveryUsed }) {
+export function shouldRecoverInvalidSession({
+  code,
+  authMode,
+  recoverEnabled,
+  registered,
+  hasAuthMaterial = false,
+  recoveryUsed = false,
+} = {}) {
+  // Only Baileys' definitive loggedOut (401) permits auth-state quarantine.
+  // In pairing mode a partially written auth directory also qualifies, which
+  // covers an operator who removed creds.json but left Signal key shards.
+  // A plain 'Connection Failure' string, 405, 408, 428, 403 or 503 never does.
+  const supportedMode = authMode === 'pairing';
+  const hasRecoverableState = registered === true || hasAuthMaterial === true;
   return (
-    Number(code) === 401 &&
-    authMode === 'pairing' &&
-    recoverEnabled === true &&
-    registered === true &&
-    recoveryUsed !== true
+    Number(code) === 401 && supportedMode && recoverEnabled === true && hasRecoverableState && recoveryUsed !== true
   );
 }
 

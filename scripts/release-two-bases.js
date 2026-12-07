@@ -16,7 +16,7 @@ try {
 } catch {}
 
 const OCHA_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_AC_ROOT = path.resolve(OCHA_ROOT, '.private', 'artificial-consciousness-component');
+const DEFAULT_AC_ROOT = path.resolve(OCHA_ROOT, '..', 'artificial-consciousness-component');
 const args = process.argv.slice(2);
 function arg(name, fallback) {
   const index = args.indexOf(name);
@@ -168,10 +168,10 @@ const ochaBundleMeta = {
     sourceSnapshot: acReleaseMarker.sourceSnapshot || null,
     defaultRemoteRef: acReleaseMarker.defaultRemoteRef || componentPin,
     version: acVersion,
-    localPrivatePath: '.private/artificial-consciousness-component',
-    sourceMode: 'independent-nested-git-checkout',
+    operatorSourcePath: '../artificial-consciousness-component',
+    sourceMode: 'independent-sibling-source-base',
     pythonSourceTrackedByOchaGit: false,
-    pythonSourceIncludedOnlyInOperatorBundle: true,
+    pythonSourceIncludedInOchaOperatorBundle: false,
     independentGitRoot: true,
   },
   menuDesign: {
@@ -212,10 +212,12 @@ const ochaBundleMeta = {
   },
   excluded: [
     '.env and credentials',
+    'config/runtime.json (operator-owned configuration preserved outside the overlay)',
     'sessions',
     'live databases and runtime state',
     'logs',
     'ACIE contribution registry/vault state',
+    'AC Python source (delivered only in the independent AC archive)',
     'node_modules',
   ],
 };

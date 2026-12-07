@@ -33,16 +33,36 @@ test('Nexora host bootstrap dry-run lists Docker images and Cloudflare without m
   assert.match(output, /bukan konfirmasi bahwa dependensi sudah terpasang/);
 });
 
-test('bootstrap agent is wired before Code Lab startup in the main entrypoint', () => {
+test('WhatsApp socket startup is not blocked by optional host bootstrap or Code Lab', () => {
   const source = fs.readFileSync(path.join(root, 'src', 'index.js'), 'utf8');
-  const bootstrap = source.indexOf('await runNexoraBootstrap(getConfig().codeLab)');
-  const codeLab = source.indexOf('await startCodeLab()');
-  assert.notEqual(bootstrap, -1);
+  const firstSocketAttempt = source.lastIndexOf('\nstart().catch(');
+  const backgroundTasks = source.indexOf('launchBackgroundStartupTasks([', firstSocketAttempt);
+  const bootstrap = source.indexOf('runNexoraBootstrap(getConfig().codeLab)', backgroundTasks);
+  const codeLab = source.indexOf('run: () => startCodeLab()', backgroundTasks);
+  const gitSync = source.indexOf('run: () => autoGitSync.start()', backgroundTasks);
+  const rentalApi = source.indexOf('startRentalApiServer({ logger })', backgroundTasks);
+  const hostPreflight = source.indexOf("process.env.OCHA_HOST_PREFLIGHT_COMPLETED = '1'");
+  assert.ok(firstSocketAttempt > 0, 'main WhatsApp socket attempt must remain wired');
+  assert.ok(
+    hostPreflight > 0 && hostPreflight < firstSocketAttempt,
+    'host preflight guard must be set before WhatsApp socket startup',
+  );
+  assert.ok(
+    backgroundTasks > firstSocketAttempt,
+    'optional startup tasks must be launched only after the first socket attempt',
+  );
+  assert.ok(bootstrap > backgroundTasks, 'host provisioning must not block the WhatsApp socket');
+  assert.ok(codeLab > backgroundTasks, 'Code Lab must not block the WhatsApp socket');
+  assert.ok(gitSync > backgroundTasks, 'GitHub remote authentication checks must not block the WhatsApp socket');
+  assert.ok(rentalApi > backgroundTasks, 'optional rental HTTP server must not block the WhatsApp socket');
+  assert.doesNotMatch(
+    source.slice(0, firstSocketAttempt),
+    /await startAutoPushRuntime\(\)|await startRentalApiServer\(/,
+  );
+  assert.match(source, /startConsciousnessRuntime\(\{ logger \}\)/, 'NADI is initialized as an optional sidecar');
   const adapter = fs.readFileSync(path.join(root, 'src', 'runtime', 'bootstrap-agent.js'), 'utf8');
   assert.match(adapter, /configuredRuntime = String\(codeLabConfig\.containerRuntime \|\| 'auto'\)/);
   assert.match(adapter, /\['auto', 'docker', 'podman'\]\.includes\(configuredRuntime\)/);
-  assert.notEqual(codeLab, -1);
-  assert.ok(bootstrap < codeLab, 'host dependency check must run before Code Lab initialization');
 });
 
 test('npm prestart dependency checker supports a non-mutating dry-run', () => {

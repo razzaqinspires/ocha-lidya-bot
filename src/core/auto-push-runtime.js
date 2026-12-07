@@ -1,6 +1,7 @@
 import { startAutoGitSync } from './auto-git-sync.js';
 import { startAcAutoGitSync } from './ac-auto-git-sync.js';
 import { loadAutoPushConfig, saveAutoPushConfig, AUTO_PUSH_TARGETS } from './auto-push-config.js';
+import { lockAndDrainAutoGitServices, releaseAutoGitMaintenanceLock } from './git-sync-policy.js';
 
 let runtime = null;
 
@@ -60,6 +61,12 @@ export async function startAutoPushRuntime({ watch = true } = {}) {
         results[name] = await services[name].flush(reason);
       }
       return results;
+    },
+    async pauseForRemoteUpdate(reason = 'Owner Git pull', { timeoutMs = 30_000 } = {}) {
+      return lockAndDrainAutoGitServices(services, reason, { timeoutMs });
+    },
+    resumeAfterRemoteUpdate(reason = 'Owner Git pull finished', { sync = true } = {}) {
+      releaseAutoGitMaintenanceLock(services, reason, { sync });
     },
     pause(reason) {
       for (const service of Object.values(services)) service.pause?.(reason);

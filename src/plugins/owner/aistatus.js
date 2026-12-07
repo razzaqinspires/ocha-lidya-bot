@@ -4,6 +4,7 @@ import { getRelationshipEngineStatus } from '../../ai/user-profiles.js';
 import { getPublicIdentity } from '../../core/public-identity.js';
 import { getModelCatalogStatus } from '../../ai/model-catalog.js';
 import { getLlamaRuntimeStatus } from '../../ai/llama-runtime.js';
+import { formatModelCatalogWorkerStatus } from '../../ai/model-catalog-worker-status.js';
 export default {
   name: 'aistatus',
   aliases: ['aihealth'],
@@ -45,7 +46,7 @@ export default {
       `Llama final fallback: ${llama.enabled ? 'ON' : 'OFF'} · local endpoint ${llama.baseUrl} · no API key`,
       `Free-only routing: ${status.freeOnly === false ? 'OFF (paid providers allowed)' : 'ON (Groq/Gemini free model allowlist)'}`,
       `Model catalog scheduler: ${catalog.scheduler?.active ? 'ACTIVE' : 'INACTIVE'} (${catalog.scheduler?.mode || 'in-process'}) · next ${catalog.scheduler?.nextRunAt || catalog.nextCheckAt || 'pending'} · DB data/ai-model-catalog.json`,
-      `Model catalog detached worker: ${catalog.scheduler?.workerActive ? `ACTIVE · PID ${catalog.scheduler.workerPid}` : 'INACTIVE'} · heartbeat ${catalog.scheduler?.workerHeartbeatAt || '-'}`,
+      formatModelCatalogWorkerStatus(catalog.scheduler),
       `Model catalog last check: ${catalog.checkedAt || 'belum tersedia'} · normal cadence 24h · transient outage retry ${catalog.scheduler?.retryMinutes || 60}m`,
       `Catalog provider state: ${
         Object.entries(catalog.providers || {})

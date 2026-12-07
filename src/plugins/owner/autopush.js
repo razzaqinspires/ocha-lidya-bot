@@ -15,6 +15,7 @@ function formatStatus(statuses) {
       `Repository   : ${status.repository || '-'}`,
       `Branch       : ${status.branch || '-'}`,
       `Token        : ${status.tokenAvailable ? 'TERSEDIA' : 'BELUM ADA'}`,
+      `Git pull lock: ${status.maintenanceLocked ? 'LOCKED' : 'OPEN'}`,
       `Perubahan    : ${status.pendingChanges ?? '-'}`,
       status.reason ? `Catatan      : ${status.reason}` : '',
     );

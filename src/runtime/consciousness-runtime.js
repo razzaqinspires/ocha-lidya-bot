@@ -6,6 +6,8 @@ import net from 'node:net';
 import { resolveNadiComponent } from './nadi-component.js';
 import { getRuntimeSettings } from '../core/runtime-settings.js';
 import { getProjectRoot, resolveProjectPath } from '../core/storage-paths.js';
+import { runMonitoredBackgroundTask } from '../core/whatsapp-traffic-guard.js';
+import { readProcessIdentity } from '../ai/process-lock.js';
 
 const ROOT = getProjectRoot();
 const DEFAULT_HEARTBEAT_MS = 1000;
@@ -99,6 +101,7 @@ function buildNadiEnvironment(componentRoot) {
   for (const key of allowed) if (process.env[key] !== undefined) env[key] = process.env[key];
   env.PYTHONPATH = [componentRoot, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
   env.PYTHONUNBUFFERED = '1';
+  env.OCHA_NADI_PARENT_PID = String(process.pid);
   if (process.env.OCHA_NADI_API_TOKEN) env.NADI_API_TOKEN = process.env.OCHA_NADI_API_TOKEN;
   return env;
 }
@@ -210,9 +213,9 @@ function startStatusPolling() {
       log('warn', { message: error.message }, 'NADI status polling failed');
     }
   };
-  void poll();
+  void runMonitoredBackgroundTask('nadi-status-poll', poll);
   heartbeatPoller = setInterval(() => {
-    void poll();
+    void runMonitoredBackgroundTask('nadi-status-poll', poll);
   }, STATUS_POLL_MS);
   heartbeatPoller.unref?.();
 }
@@ -266,6 +269,14 @@ async function launchSidecar() {
     const component = await resolveNadiComponent({ logger: loggerRef });
     const port = await choosePort();
     const { configPath, dataDir } = await writeRuntimeConfig(component.root, port);
+    const parentIdentity = await readProcessIdentity(process.pid);
+    if (!parentIdentity || !Number.isSafeInteger(parentIdentity.startTicks)) {
+      throw new Error(
+        'Tidak dapat memverifikasi identitas parent Ocha; local NADI sidecar tidak akan dijalankan tanpa parent guard.',
+      );
+    }
+    const parentGuardScript = path.join(ROOT, 'scripts', 'nadi-parent-guard.py');
+    await fs.access(parentGuardScript);
     const configuredPython = getRuntimeSettings().nadi.pythonBin;
     const candidates = configuredPython
       ? [configuredPython]
@@ -275,10 +286,11 @@ async function launchSidecar() {
     let lastError;
     for (const binary of candidates) {
       const env = buildNadiEnvironment(component.root);
+      env.OCHA_NADI_PARENT_START_TICKS = String(parentIdentity.startTicks);
       try {
         const proc = spawn(
           binary,
-          ['-u', '-m', 'ac', '--config', configPath, 'serve', '--host', '127.0.0.1', '--port', String(port)],
+          ['-u', parentGuardScript, '--config', configPath, 'serve', '--host', '127.0.0.1', '--port', String(port)],
           {
             cwd: component.root,
             env,
@@ -459,7 +471,12 @@ export async function perceiveConsciousness({ senderId, message, consentGranted 
   if (!safeSenderId || !stimulus) throw new Error('senderId dan message diperlukan untuk NADI perception');
   const result = await requestJson('/v1/perceive', {
     method: 'POST',
-    body: { sender_id: safeSenderId, message: stimulus, consent_granted: consentGranted === true },
+    body: {
+      sender_id: safeSenderId,
+      message: stimulus,
+      consent_granted: consentGranted === true,
+      persist_stimulus: false,
+    },
     timeoutMs: 2500,
   });
   const cycle = result?.cycle;

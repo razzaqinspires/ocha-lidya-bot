@@ -1,8 +1,8 @@
-# Ocha NADI External Runtime — Ocha v1.10.60 / AC v2.1.1
+# Ocha NADI External Runtime — Ocha v1.10.68 / AC v2.1.2
 
 ## Architecture
 
-Ocha Lidya and Artificial Consciousness Component (AC-Kernel NADI) are independent source bases. Ocha owns a Node.js loader, lifecycle manager and HTTP client. The AC Python package remains under its own base at `.private/artificial-consciousness-component` in the confidential operator bundle; it is not copied into `src/`. Ocha communicates with the Python sidecar over the versioned NADI HTTP API v1.
+Ocha Lidya and Artificial Consciousness Component (AC-Kernel NADI) are independent source bases. Ocha owns a Node.js loader, lifecycle manager and HTTP client. The AC Python package remains in its independent sibling source base `../artificial-consciousness-component`; it is not embedded in the Ocha operator ZIP or copied into `src/`. Ocha communicates with the Python sidecar over the versioned NADI HTTP API v1.
 
 ```text
 Ocha Lidya (Node.js)
@@ -27,7 +27,7 @@ Operational settings belong in `config/runtime.json`, not `.env`. The current pa
   "nadi": {
     "repositoryUrl": "https://github.com/razzaqinspires/artificial-consciousness-component",
     "ref": "16c2fa6e1b500745f260bcf091284a6e18726883",
-    "sourceDir": ".private/artificial-consciousness-component",
+    "sourceDir": "../artificial-consciousness-component",
     "update": false,
     "port": 18765,
     "heartbeatMs": 1000
@@ -37,7 +37,7 @@ Operational settings belong in `config/runtime.json`, not `.env`. The current pa
 
 Other optional NADI fields are `home`, `sha256`, `baseUrl`, `dataDir`, and `pythonBin`. Leave them omitted or empty to use documented defaults. `paths.kernelDashboardDir`, `paths.kernelTelemetryFile`, `paths.rooRoot`, `privateRuntime.required`, `privateRuntime.path`, `rentalApi.*`, and `tooling.*` are also configured in this file. See `config/runtime.json` for the complete active settings.
 
-The current `sourceDir` selects the co-located AC v2.1.2 source. The supplied source archive has no `.git` metadata, so no new upstream commit SHA is claimed for that snapshot. The `ref` remains the pinned remote fallback if `sourceDir` is cleared. Do not enable `nadi.update` or change the pin without reviewing the new component source and compatibility marker.
+The current `sourceDir` selects the sibling AC v2.1.2 source outside the Ocha application tree. Extract `artificial-consciousness-component-v2.1.2.zip` beside the Ocha directory so that the resolved path exists. The Ocha operator ZIP intentionally contains no AC Python files. The supplied source archive has no `.git` metadata, so no new upstream commit SHA is claimed for that snapshot. The `ref` remains the pinned remote fallback if `sourceDir` is cleared. Do not enable `nadi.update` or change the pin without reviewing the new component source and compatibility marker.
 
 Legacy environment overrides such as `OCHA_NADI_SOURCE_DIR`, `OCHA_NADI_REF`, and `OCHA_NADI_PORT` remain accepted for compatibility with old deployments and tests. They are not standard `.env` settings and the recommended deployment configuration is `config/runtime.json`.
 
@@ -70,12 +70,12 @@ Persisted NADI data must be backed up before upgrades. Do not delete the configu
 
 ## Paired release status
 
-- Ocha: v1.10.60.
-- AC component: v2.1.1.
+- Ocha: v1.10.68.
+- AC component: v2.1.2.
 - HTTP API: v1.
-- Local source: `.private/artificial-consciousness-component`.
-- Git commit for the supplied local AC snapshot: unavailable because the archive contains no `.git` metadata.
-- Python source: unchanged during Ocha v1.10.60 pairing; only compatibility metadata is updated.
+- Local source: sibling directory `../artificial-consciousness-component`; it is excluded from the Ocha operator ZIP.
+- Git commit for the supplied local AC snapshot: unavailable because the source archive contains no `.git` metadata.
+- Python source and algorithms: unchanged during v1.10.68 pairing; only compatibility metadata is updated.
 
 Run the component checks from the AC root with `python -m py_compile ac/*.py`, `python selftest.py`, and `python test_prime.py`. The Ocha HTTP client integration is tested separately with `node --test test/nadi-runtime.integration.test.js`.
 

@@ -1,26 +1,23 @@
-# Dual-Repository Automatic Git Push — Ocha v1.10.57
+# Dual-Repository Automatic Git Push — Ocha v1.10.68
 
 ## Decision and repository boundaries
 
 The operator workspace contains two independent Git roots:
 
 ```text
-ocha-lidya-bot/                         # Git root 1
-├── .git/                               # Ocha history
-├── src/
-├── scripts/
-└── .private/                           # ignored by the Ocha root Git repository
-    ├── ocha-private-runtime/
-    ├── project/
-    ├── automation/                     # local control/configuration only
-    └── artificial-consciousness-component/  # Git root 2
-        ├── .git/                       # AC history, independent remote
-        ├── ac/
-        ├── tests/
-        └── pyproject.toml
+workspace/
+├── ocha-lidya-bot/                         # Git root 1
+│   ├── .git/                               # Ocha history
+│   ├── src/
+│   └── .private/                           # ignored local Ocha runtime/automation
+└── artificial-consciousness-component/    # Git root 2; sibling directory
+    ├── .git/                               # AC history, independent remote
+    ├── ac/
+    ├── tests/
+    └── pyproject.toml
 ```
 
-Repository 1 is fixed to `razzaqinspires/ocha-lidya-whatsapp-bot`, branch `main`, authenticated by the shared `GITHUB_PAT`. Repository 2 is fixed to `razzaqinspires/artificial-consciousness-component`, branch `main`, authenticated by that same `GITHUB_PAT`. The root Ocha watcher and publication firewall exclude `.private/`; the AC watcher starts at the nested AC root and never stages outside it. The nested `.git` directory is excluded from both operator ZIPs.
+Repository 1 is fixed to `razzaqinspires/ocha-lidya-whatsapp-bot`, branch `main`, authenticated by the shared `GITHUB_PAT`. Repository 2 is fixed to `razzaqinspires/artificial-consciousness-component`, branch `main`, authenticated by that same `GITHUB_PAT`. The root Ocha watcher and publication firewall exclude `.private/`; the AC watcher starts at the sibling AC root and never stages outside it. The nested `.git` directory is excluded from both operator ZIPs.
 
 **Critical:** `.gitignore` does not untrack files already committed in Ocha history. Before enabling publication on an existing Ocha clone, inspect `git ls-files -- .private`. If it lists private paths, stop and review them. Use `git rm -r --cached -- .private` only after confirming the intended removal from the Ocha repository index; this leaves local files in place but stages deletions in Ocha. Old GitHub commits, forks and clones are not erased by this action.
 
@@ -39,7 +36,7 @@ The only credential required by these two lanes is the shared `GITHUB_PAT` in `.
 ```json
 {
   "nadi": {
-    "sourceDir": ".private/artificial-consciousness-component"
+    "sourceDir": "../artificial-consciousness-component"
   }
 }
 ```
@@ -50,15 +47,15 @@ The AC repository must be private on GitHub when its source is intended to remai
 
 ## One-time AC nested-repository setup
 
-Extract the Ocha operator archive. It contains the AC source under `.private/artificial-consciousness-component` but intentionally does not contain Git metadata. Ensure `GITHUB_PAT` in the local `.env` has access to both repositories, then run:
+Extract the Ocha and AC archives into sibling directories. The Ocha operator archive does not contain AC Python source. Extract the independent AC archive as `../artificial-consciousness-component`. Ensure `GITHUB_PAT` in the Ocha `.env` has access to both repositories, then run:
 
 ```bash
 npm run ac:git:setup
 ```
 
-The setup routine does not blindly run `git init` over an existing remote history. It checks the canonical remote and branch, clones `main` into a temporary location, compares package versions, backs up the original source snapshot, applies a higher-version snapshot to the cloned worktree, then atomically promotes the clone into the nested path. If the remote is newer, a same-version tree differs, a different remote branch exists, authentication fails, or validation is inconclusive, setup aborts and retains the original snapshot. An empty remote may be initialized with `main`; the first automatic sync creates the initial commit.
+The setup routine does not blindly run `git init` over an existing remote history. It checks the canonical remote and branch, clones `main` into a temporary location, compares package versions, backs up the original source snapshot, applies a higher-version snapshot to the cloned worktree, then atomically promotes the clone into the sibling path. If the remote is newer, a same-version tree differs, a different remote branch exists, authentication fails, or validation is inconclusive, setup aborts and retains the original snapshot. An empty remote may be initialized with `main`; the first automatic sync creates the initial commit.
 
-After successful setup, restart with `npm start`. The AC watcher requires that `.private/artificial-consciousness-component` resolves to its own Git top-level directory and has the exact `origin` remote and `main` branch. If Git queries resolve to the parent Ocha root, the nested AC watcher remains disabled until setup is completed.
+After successful setup, restart with `npm start`. The AC watcher requires that `../artificial-consciousness-component` resolves to its own Git top-level directory and has the exact `origin` remote and `main` branch. It is independent of the Ocha root and cannot stage files into the Ocha repository.
 
 For Ocha, preserve the existing `.git` history by running the source from a clone of the canonical Ocha repository. `npm run git:setup` remains available for compatibility, but it refuses to create a new orphan history when the existing GitHub `main` branch already has commits. Do not force-push a ZIP-extracted snapshot to a non-empty remote.
 
@@ -97,7 +94,7 @@ npm run git:push
 - AC stages only paths relative to its own repository root. It rejects symlinks, special files, secret matches, ignored runtime state and paths escaping the nested root.
 - Excluded AC material includes `.git`, `.env*` except `.env.example`, `ac_config.json`, local configuration, `data/`, `logs/`, NADI state/ledger files, database files, caches, virtual environments, build artifacts and binary archives.
 - Both lanes validate the exact allowlisted HTTPS remote and branch. They do not rewrite remotes, merge divergent histories automatically, or force-push.
-- The Ocha operator ZIP includes private source for local deployment convenience but must never be uploaded to the public Ocha GitHub repository. Release packaging excludes nested `.git` metadata and operator secrets/configuration. The standalone AC ZIP is a separate artifact.
+- The Ocha operator ZIP does not contain AC Python source; the standalone AC ZIP is the only AC source artifact. The Ocha operator ZIP remains confidential because it contains private Ocha runtime modules. Neither artifact should contain `.env`, credentials, runtime state or Git metadata.
 
 ## Operational limitations
 

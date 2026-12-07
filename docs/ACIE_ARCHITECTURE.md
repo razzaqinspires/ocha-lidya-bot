@@ -2,7 +2,7 @@
 
 ## Placement in Ocha
 
-ACIE initializes after the existing JSONL database and before the WhatsApp socket begins. Its `.acie` command is a normal owner plugin, so it inherits the current prefix parser, dispatcher, private-chat gate and verified-owner authorization. It extends the existing `src/core/plugin-loader.js` registry through virtual plugin descriptors; it does not replace the loader, `src/core/dispatcher.js`, `src/core/plugin-execution.js`, `src/core/repository.js` or the JSONL database.
+ACIE initializes after the existing JSONL database and before the WhatsApp socket begins. The optional NADI sidecar and Nexora Code Lab gateway initialize independently after the first WhatsApp socket attempt; they are not transport prerequisites. Its `.acie` command is a normal owner plugin, so it inherits the current prefix parser, dispatcher, private-chat gate and verified-owner authorization. It extends the existing `src/core/plugin-loader.js` registry through virtual plugin descriptors; it does not replace the loader, `src/core/dispatcher.js`, `src/core/plugin-execution.js`, `src/core/repository.js` or the JSONL database.
 
 ```mermaid
 flowchart TD

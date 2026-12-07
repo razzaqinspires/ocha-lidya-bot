@@ -1,4 +1,5 @@
 import { authorize } from './permissions.js';
+import { runWithOutboundContext } from './whatsapp-traffic-guard.js';
 import { getConfig } from './config.js';
 import { logger } from './logger.js';
 import { isVerifiedOwnerMessage } from './identity.js';
@@ -181,15 +182,25 @@ export async function executeRegisteredPlugin({
       return { handled: true, allowed: false, reason: premiumGate.reason };
     }
     premiumTokenCost = premiumGate.cost;
-    const result = await plugin.execute({
-      sock,
-      m: message,
-      args: parsed?.args || [],
-      text: parsed?.text || '',
-      command: executionCommand,
-      config,
-      isOwner: auth.owner,
-    });
+    const result = await runWithOutboundContext(
+      {
+        kind: 'command',
+        source: `command:${String(plugin.name || executionCommand).toLowerCase()}`,
+        command: String(plugin.name || executionCommand).toLowerCase(),
+        owner: auth.owner,
+        inbound: true,
+      },
+      () =>
+        plugin.execute({
+          sock,
+          m: message,
+          args: parsed?.args || [],
+          text: parsed?.text || '',
+          command: executionCommand,
+          config,
+          isOwner: auth.owner,
+        }),
+    );
     if (plugin.menu !== false) {
       try {
         await recordMenuCommandUsage({

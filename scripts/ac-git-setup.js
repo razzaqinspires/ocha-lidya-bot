@@ -154,7 +154,7 @@ async function main() {
     await fs.access(AC_ROOT);
   } catch {
     throw new Error(
-      `Folder snapshot AC tidak ditemukan: ${AC_ROOT}. Ekstrak paket AC ke .private/artificial-consciousness-component terlebih dahulu.`,
+      `Folder snapshot AC tidak ditemukan: ${AC_ROOT}. Ekstrak paket AC sebagai direktori saudara ../artificial-consciousness-component terlebih dahulu.`,
     );
   }
 

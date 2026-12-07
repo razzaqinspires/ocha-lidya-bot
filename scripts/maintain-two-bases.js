@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { getRuntimeSettings } from '../src/core/runtime-settings.js';
 
 const OCHA_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_AC_ROOT = path.resolve(OCHA_ROOT, '.private', 'artificial-consciousness-component');
+const DEFAULT_AC_ROOT = path.resolve(OCHA_ROOT, '..', 'artificial-consciousness-component');
 const args = process.argv.slice(2);
 function arg(name, fallback) {
   const index = args.indexOf(name);

@@ -26,7 +26,7 @@ test(
     const priorFetch = globalThis.fetch;
     let requests = 0;
     try {
-      process.env.OCHA_NADI_SOURCE_DIR = path.resolve('.private/artificial-consciousness-component');
+      process.env.OCHA_NADI_SOURCE_DIR = path.resolve('../artificial-consciousness-component');
       globalThis.fetch = async () => {
         requests += 1;
         throw new TypeError('unexpected network access');
@@ -34,7 +34,7 @@ test(
       const result = await resolveNadiComponent({ logger: { info() {} } });
       assert.equal(result.source, 'external-directory');
       assert.equal(result.version, '2.1.2');
-      assert.equal(path.resolve(result.root), path.resolve('.private/artificial-consciousness-component'));
+      assert.equal(path.resolve(result.root), path.resolve('../artificial-consciousness-component'));
       assert.equal(requests, 0);
     } finally {
       globalThis.fetch = priorFetch;

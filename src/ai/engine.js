@@ -89,7 +89,13 @@ import {
 import { executeRegisteredPlugin } from '../core/plugin-execution.js';
 import { buildIdentityKernelPrompt } from './identity-kernel.js';
 import { buildLocalGreeting } from './persona-style.js';
-import { isSubstantiveUserTurn, isGenericNonAnswerResponse, buildNonAnswerFallback } from './response-quality.js';
+import {
+  isSubstantiveUserTurn,
+  isAcknowledgementOnlyInput,
+  isGenericNonAnswerResponse,
+  buildNonAnswerFallback,
+} from './response-quality.js';
+import { AIInboundTurnGuard } from './turn-guard.js';
 import { migrateLegacyPrivateAIHistory } from './legacy-history-migration.js';
 import {
   getConsciousnessPrompt,
@@ -163,7 +169,14 @@ export function isAIQuotedReply(message) {
 }
 
 export function isAITrigger(sock, message, { prefixed = false, hasKnownCommand = false } = {}) {
-  if (!message?.body?.trim() || prefixed || hasKnownCommand || message.fromMe) return false;
+  if (
+    !message?.body?.trim() ||
+    prefixed ||
+    hasKnownCommand ||
+    message.fromMe ||
+    isAcknowledgementOnlyInput(message.body)
+  )
+    return false;
   // Private chats remain conversational by default. In groups, only an explicit
   // bot mention or a reply to a persisted AI answer can enter the AI lane. The
   // AI anchor cache is warmed before the socket starts accepting messages.
@@ -1105,6 +1118,13 @@ async function answerMessageUnlockedCore(sock, message) {
     config.maxInputChars,
   );
   const { userText, hasQuotedMessage, quotedContext, quoteText, quoteType } = quotedContextData;
+  if (isAcknowledgementOnlyInput(userText)) {
+    logger.debug(
+      { chat: message.chat, messageId: message.id || message.key?.id || null },
+      'AI core ignored acknowledgement-only turn',
+    );
+    return null;
+  }
   logger.debug(
     {
       messageId: message.id || message.key?.id || null,
@@ -1432,6 +1452,23 @@ async function answerMessageUnlockedCore(sock, message) {
   });
   if (codeExecution.handled)
     return { provider: 'nexora-capability', capability: 'code_execution', result: codeExecution };
+  // Apply duplicate suppression only after deterministic local intents have
+  // been handled. This prevents repeated model calls without blocking valid
+  // repeated identity, memory, command-directory, or greeting shortcuts.
+  const guard = inboundTurnGuard.inspect(message);
+  if (!guard.allowed) {
+    logger.info(
+      {
+        chat: message.chat,
+        messageId: message.id || message.key?.id || null,
+        reason: guard.reason,
+        ageMs: guard.ageMs,
+      },
+      'Repeated AI inbound turn suppressed before provider invocation',
+    );
+    return null;
+  }
+
   // NADI receives each actual AI stimulus for affect appraisal. The NADI v1
   // /perceive contract isolates the sender scope and does not persist raw text.
   // Failure is non-blocking: the normal Ocha provider chain remains available.
@@ -1534,22 +1571,9 @@ async function answerMessageUnlockedCore(sock, message) {
     const generated = await executeWithFallback(job);
     let result = await completeTruncatedResponse(job, generated);
     let finalResponseText = result.text;
-    if (
-      hasQuotedMessage &&
-      (isGenericGreetingResponse(finalResponseText) || isGenericNonAnswerResponse(finalResponseText))
-    ) {
-      finalResponseText = buildQuotedFallbackResponse({ userText, quoteText, quoteType });
-      logger.warn(
-        {
-          jobId: id,
-          messageId: message.id || message.key?.id || null,
-          quoteType,
-          quoteLength: quoteText.length,
-          reason: 'generic_non_answer',
-        },
-        'Generic response suppressed for a quoted AI turn',
-      );
-    } else if (isSubstantiveUserTurn(userText) && isGenericNonAnswerResponse(finalResponseText)) {
+    const genericOutput = isGenericGreetingResponse(finalResponseText) || isGenericNonAnswerResponse(finalResponseText);
+    const shouldRepairOutput = genericOutput && (hasQuotedMessage || isSubstantiveUserTurn(userText));
+    if (shouldRepairOutput) {
       let repaired = null;
       try {
         repaired = await repairGenericNonAnswer(job, result);
@@ -1559,12 +1583,29 @@ async function answerMessageUnlockedCore(sock, message) {
           'AI response repair attempt failed',
         );
       }
-      if (repaired?.text && !isGenericNonAnswerResponse(repaired.text)) {
+      if (repaired?.text && !isGenericGreetingResponse(repaired.text) && !isGenericNonAnswerResponse(repaired.text)) {
         finalResponseText = repaired.text;
         result = { ...result, ...repaired, responseRepairApplied: true };
         logger.info(
-          { jobId: id, provider: repaired.provider || result.provider || null, reason: 'generic_non_answer_repaired' },
-          'AI generic response successfully repaired',
+          {
+            jobId: id,
+            provider: repaired.provider || result.provider || null,
+            reason: 'generic_non_answer_repaired',
+            quoted: hasQuotedMessage,
+          },
+          'AI generic non-answer successfully repaired',
+        );
+      } else if (hasQuotedMessage) {
+        finalResponseText = buildQuotedFallbackResponse({ userText, quoteText, quoteType });
+        logger.warn(
+          {
+            jobId: id,
+            messageId: message.id || message.key?.id || null,
+            quoteType,
+            quoteLength: quoteText.length,
+            reason: 'quoted_non_answer_after_repair',
+          },
+          'Generic quoted response replaced with contextual fallback',
         );
       } else {
         finalResponseText = buildNonAnswerFallback(userText);
@@ -1681,9 +1722,17 @@ async function answerMessageUnlocked(sock, message) {
 }
 
 const pendingTurns = new Map();
+const inboundTurnGuard = new AIInboundTurnGuard({ ttlMs: 30_000, maxEntries: 5_000 });
 
 /** Coalesce adjacent short messages from the same sender for one quick answer. */
 export function answerMessage(sock, message) {
+  if (isAcknowledgementOnlyInput(message?.body)) {
+    logger.debug(
+      { chat: message.chat, messageId: message.id || message.key?.id || null },
+      'AI reply suppressed for acknowledgement-only message',
+    );
+    return Promise.resolve(null);
+  }
   const key = conversationKey(message.chat, message.sender);
   const waitMs = Math.max(0, Math.min(1000, Number(aiConfig().coalesceMs ?? 120)));
   return new Promise((resolve, reject) => {

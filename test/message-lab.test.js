@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isPrivatePluginSourcePath } from '../src/core/private-source-policy.js';
+import { shouldIncludeOchaFile } from '../scripts/release-policy.js';
 
 const root = process.cwd();
 const pluginPath = path.join(root, '.private/ocha-private-runtime/src/plugins/owner/message-lab.js');
@@ -43,6 +45,19 @@ test('message test lab fixtures exist locally and cover the predefined media pac
   if (hasPrivateSource) assert.match(source, /assets',\s*'message-test/);
 });
 
-test('message test lab remains an internal private-runtime capability in the public source tree', () => {
-  assert.equal(fs.existsSync(path.join(root, 'src/plugins/owner/message-lab.js')), false);
+test('message test lab source is preserved byte-for-byte but excluded from public loading and release', () => {
+  const sourcePath = 'src/plugins/owner/message-lab.js';
+  const publicSource = path.join(root, sourcePath);
+  const privateOriginal = path.join(root, '.private/ocha-private-runtime', sourcePath);
+  const immutableOriginal = path.join(root, '.private/ocha-private-runtime/original-source', sourcePath);
+  assert.equal(fs.existsSync(publicSource), false, 'private plugin source must not be duplicated into the public tree');
+  assert.equal(fs.existsSync(privateOriginal), true, 'private runtime implementation must remain preserved');
+  assert.equal(fs.existsSync(immutableOriginal), true, 'immutable original source receipt must remain preserved');
+  assert.deepEqual(
+    fs.readFileSync(immutableOriginal),
+    fs.readFileSync(privateOriginal),
+    'private source bytes must remain identical',
+  );
+  assert.equal(isPrivatePluginSourcePath(sourcePath), true, 'runtime plugin loader must classify the path as private');
+  assert.equal(shouldIncludeOchaFile(sourcePath), false, 'operator release must exclude the private plugin source');
 });

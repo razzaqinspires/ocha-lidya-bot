@@ -10,8 +10,10 @@ import { isPrivatePluginSourcePath } from './private-source-policy.js';
 import { canCommitSourceBatch, classifySourceBatch, DEPENDENCY_MANIFESTS, validateJsonFile } from './source-batch.js';
 import { loadGeneratedCommandPlugins } from '../acie/command-engine/runtime-commands.js';
 import { isPrivateRuntimeRequired, loadPrivateRuntime } from '../private-runtime/loader.js';
+import { createSourceWatcherMaintenanceGate } from './source-update-lock.js';
 
 const registry = new Map();
+let activeSourceWatcherGate = null;
 const PROJECT_ROOT = path.resolve('.');
 const SOURCE_ROOT = path.join(PROJECT_ROOT, 'src');
 const PLUGIN_ROOT = path.join(SOURCE_ROOT, 'plugins');
@@ -316,6 +318,11 @@ function requireStatSync(file) {
   return fsSync.statSync(file);
 }
 
+export function acquireSourceWatcherMaintenanceLock(reason = 'Owner Git update') {
+  if (!activeSourceWatcherGate) return { ok: false, reason: 'source_watcher_not_ready' };
+  return activeSourceWatcherGate.acquire(reason);
+}
+
 export function watchSourceFiles({
   onRestartRequired = () => {},
   onBatchStart = () => {},
@@ -350,8 +357,10 @@ export function watchSourceFiles({
   let watcherFailureHandled = false;
   let batchRevision = 0;
 
+  let maintenanceGate;
   const scheduleFlush = () => {
     clearTimeout(settleTimer);
+    if (maintenanceGate?.isLocked()) return;
     const wait = QUIET_WINDOW_MS;
     settleTimer = setTimeout(() => {
       void flushChanges();
@@ -360,7 +369,7 @@ export function watchSourceFiles({
   };
 
   const flushChanges = async () => {
-    if (stopped || flushing || !pending.size) return;
+    if (stopped || maintenanceGate?.isLocked() || flushing || !pending.size) return;
     flushing = true;
     clearTimeout(settleTimer);
     const revision = batchRevision;
@@ -435,6 +444,15 @@ export function watchSourceFiles({
     }
   };
 
+  maintenanceGate = createSourceWatcherMaintenanceGate({
+    hasPending: () => pending.size > 0,
+    isFlushing: () => flushing,
+    onRelease: () => {
+      if (pending.size) scheduleFlush();
+    },
+  });
+  activeSourceWatcherGate = maintenanceGate;
+
   watcher.on('all', (event, absolutePath) => {
     if (!['add', 'change', 'unlink'].includes(event)) return;
     const file = path.resolve(absolutePath);
@@ -484,6 +502,7 @@ export function watchSourceFiles({
       stopped = true;
       clearTimeout(settleTimer);
       pending.clear();
+      if (activeSourceWatcherGate === maintenanceGate) activeSourceWatcherGate = null;
       await watcher.close();
     },
   };

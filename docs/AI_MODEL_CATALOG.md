@@ -22,7 +22,6 @@ Run the bot normally:
 npm start
 ```
 
-
 ## What is and is not automatic
 
 The provider catalogue APIs return model IDs and model metadata, not a universal free-tier flag. Free-tier status is therefore based on checked official pricing/rate-limit documentation and a curated allowlist. The machine automatically discovers models visible to each supplied key every 24 hours and selects the newest preferred model that is both listed by the provider and in the verified free-tier policy. Unknown models are never auto-promoted into free-only routing because doing so could incur a charge. The live model catalogue is autonomous; `.aimodels status` reports newly listed chat models that are not yet classified by the free/paid policy. Free-tier eligibility remains a conservative policy gate and is not guessed from model names or a successful model-list response; new IDs must be verified against official pricing documentation before they can enter free-only routing.
@@ -84,3 +83,42 @@ When every eligible provider fails, the user-facing AI lane remains silent. The 
 - Gemini model/pricing catalogue: https://ai.google.dev/gemini-api/docs/models and https://ai.google.dev/gemini-api/docs/pricing
 - DeepSeek model pricing: https://api-docs.deepseek.com/quick_start/pricing/
 - OpenAI model catalogue: https://developers.openai.com/api/docs/models
+
+## Worker lifecycle hardening — engineering candidate based on v1.10.66
+
+> This section documents a local review patch against the v1.10.66 operator archive. It is not evidence of a VPS deployment. The VPS `main` branch was reported five commits ahead of its local `origin/main`; the patch must be rebased and re-tested against that exact source before release.
+
+The detached worker now uses an explicit lifecycle contract:
+
+`REQUESTED → SPAWNING → LOCK_ACQUIRED → INITIALIZING → HEALTHY`
+
+Terminal and degraded states are `DEGRADED`, `STOPPING`, `STOPPED`, and `FAILED`. `active` is retained as a compatibility field meaning the process is running; it does not mean healthy. `HEALTHY` requires a successful startup handshake, scheduler activation, lock ownership verification, Linux process identity verification, and a fresh heartbeat.
+
+### Process identity and lock ownership
+
+`src/ai/process-lock.js` provides a shared process-lock primitive for the catalog refresh lock and detached worker lock. A lock record includes a random token, PID, owner label, start timestamp, Linux `/proc` process start ticks, command-line SHA-256 fingerprint, and entrypoint. The command line is hashed before persistence; raw command arguments are not stored in the lock record. A live PID with mismatched start ticks or command fingerprint is treated as PID reuse, not as the original owner. Legacy lock records without process identity are handled conservatively while their PID exists.
+
+Stale-lock reclamation is serialized by an exclusive `<lock>.recovery` guard. The stale record is moved to a unique quarantine name, its contents are rechecked, and only the observed stale record is removed. Lock release uses the same move-and-verify pattern so a process cannot intentionally unlink a replacement owner's token. Before the catalog snapshot is persisted, the refresh process revalidates lock ownership.
+
+A recovery guard left behind by a process killed during the short reclamation critical section intentionally fails closed. Do not delete it blindly. Verify its PID and process identity first; if the owning reclaimer is confirmed dead, preserve a copy for diagnostics and then remove the abandoned guard manually. This is a rare operator-recovery path and remains a limitation of the filesystem-only lock implementation.
+
+### Worker startup and supervision
+
+`src/ai/model-catalog-worker-manager.js` starts the detached process with a private IPC handshake. The manager reports `active: true` only after it receives `HEALTHY`; a spawned or initializing process is reported as not yet healthy. Ocha starts the manager asynchronously so provider metadata refresh and worker handshake do not block WhatsApp core startup. The worker starts its heartbeat immediately after lock acquisition, before provider-key initialization and the initial catalog refresh. Initial refresh has a 120-second timeout.
+
+The main Ocha process supervises the detached worker every 60 seconds. A dead worker is restarted; repeated startup failures use bounded exponential backoff up to ten minutes. A worker with a verified process identity and heartbeat older than five minutes receives SIGTERM, then SIGKILL only if the same process identity is still present after the grace period. A PID that has been reused is never signalled as the old worker.
+
+`src/ai/model-catalog.js` reports worker health only when lifecycle is `HEALTHY`, the process identity matches, and heartbeat age is below 90 seconds. The in-process catalog scheduler remains an independent fallback if detached worker startup is unavailable.
+
+### Data and compatibility
+
+- Worker status remains in `data/ai-model-catalog-worker.json`; worker logs remain in `data/logs/ai-model-catalog-worker.log`.
+- The refresh lock remains `data/ai-model-catalog.lock`; the detached worker lock remains `data/ai-model-catalog-worker.lock`.
+- Existing catalog snapshot schema is unchanged.
+- Existing `.aimodels status` / `.aistatus` command names, aliases, and provider policy are unchanged; their owner-facing output now distinguishes `HEALTHY`, `DEGRADED / NOT HEALTHY`, and `NOT RUNNING`, including lifecycle and process-verification fields.
+- No new command, plugin, provider, alias, or registry entry is introduced.
+- Legacy status files without lifecycle/process-identity metadata cannot be declared healthy. A still-live legacy worker is left untouched to avoid starting a duplicate; an operator-controlled restart may be required for migration.
+
+### Focused regression coverage
+
+`test/ai-model-catalog-worker-lifecycle.test.js` covers exclusive lock acquisition, ownership-safe release, dead-PID recovery, conservative legacy lock handling, malformed-lock grace periods, PID reuse detection, health-state gating, concurrent stale-lock recovery, abandoned recovery-guard fail-closed behavior, and separate-process contention. The focused suite must pass before this candidate is considered releasable.

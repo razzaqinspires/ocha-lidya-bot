@@ -1,4 +1,4 @@
-# Ocha Lidya AI Engine — v1.10.25
+# Ocha Lidya AI Engine — architecture and implementation reference
 
 ## Public identity
 
@@ -31,12 +31,12 @@ This distinction fixes a weakness exposed by the 21 November 2026 runtime log: n
 
 ## Providers and free-tier policy (verified 21 November 2026)
 
-| Provider | Preferred model when free-only is ON | Free access policy | Credential |
-|---|---|---|---|
-| Groq | `openai/gpt-oss-120b` | Free-plan limits are documented for GPT-OSS 120B/20B and Qwen 3.8 27B; quota is organization-level. | `GROQ_API_KEY` |
-| Gemini | `gemini-3.8-flash` | Gemini 3.8 Flash is listed as free of charge on the Standard tier. Gemini 4 Carbon/Argon/Neon are paid-only in the current pricing document; older models are secondary only when still visible in the key's live model catalogue. | `GEMINI_API_KEY` |
-| DeepSeek | `deepseek-flash` (paid mode only) | Current API pricing is token-billed; no zero-cost inference tier is documented in the checked pricing page. | `DEEPSEEK_API_KEY` |
-| OpenAI | `gpt-6.2-sol` (paid mode only) | API usage is paid; current model documentation does not establish a free inference tier. | `OPENAI_API_KEY` |
+| Provider | Preferred model when free-only is ON | Free access policy                                                                                                                                                                                                                 | Credential         |
+| -------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Groq     | `openai/gpt-oss-120b`                | Free-plan limits are documented for GPT-OSS 120B/20B and Qwen 3.8 27B; quota is organization-level.                                                                                                                                | `GROQ_API_KEY`     |
+| Gemini   | `gemini-3.8-flash`                   | Gemini 3.8 Flash is listed as free of charge on the Standard tier. Gemini 4 Carbon/Argon/Neon are paid-only in the current pricing document; older models are secondary only when still visible in the key's live model catalogue. | `GEMINI_API_KEY`   |
+| DeepSeek | `deepseek-flash` (paid mode only)    | Current API pricing is token-billed; no zero-cost inference tier is documented in the checked pricing page.                                                                                                                        | `DEEPSEEK_API_KEY` |
+| OpenAI   | `gpt-6.2-sol` (paid mode only)       | API usage is paid; current model documentation does not establish a free inference tier.                                                                                                                                           | `OPENAI_API_KEY`   |
 
 Official references: [Groq model catalogue](https://console.groq.com/docs/models), [Groq rate limits](https://console.groq.com/docs/rate-limits), [Gemini models](https://ai.google.dev/gemini-api/docs/models), [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing), [DeepSeek model list](https://api-docs.deepseek.com/api/list-models/), [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing/), [DeepSeek error codes](https://api-docs.deepseek.com/quick_start/error_codes/), [OpenAI model catalogue](https://developers.openai.com/api/docs/models), and [OpenAI rate limits](https://developers.openai.com/api/docs/guides/rate-limits).
 
@@ -119,7 +119,6 @@ AI answer anchors are persisted as `ai.reply.anchor` records and connect each re
 
 Recovered AI jobs also register a quote anchor after the recovery response is sent. If a send operation does not return a WhatsApp message ID, the answer can still be delivered but cannot become a future quoted-chain anchor. Older bot messages sent before this feature was deployed do not automatically have an AI anchor; new AI answers create them from v1.7.0 onward.
 
-
 ## Public identity, conversation familiarity, and user profiles (v1.10.0)
 
 The AI prompt receives only an allowlisted public identity object; it never receives the raw application config or API-key vault. The default public creator disclosure is **Arifi Razzaq** under **Razzaq Ventures**. The owner is verified against the configured WhatsApp PN identity in application code; a user cannot become owner by claiming so in chat. `.aiset identity on/off` controls whether the creator identity may be disclosed publicly. The `.about` response and `.owner` contact card use the same configured identity fields.
@@ -136,7 +135,6 @@ The AI engine does not infer owner status from prompt text, push names, profile 
 
 Configuration inspection is a deterministic backend route, not an LLM tool. A verified owner may request a complete non-secret configuration snapshot only in a private chat. Sensitive keys are recursively redacted, credential-like values and passwords embedded in database URLs are filtered, and selected environment-secret names expose only a configured/not-configured flag. The snapshot is not added to AI history. Requests for `.env`, API-key values, tokens, passwords, session credentials, or private keys are refused even for the owner; those values must be inspected locally on the VPS and are never passed to the model. Non-owner requests receive a deterministic denial.
 
-
 ## Persistent identity and private roo archive (v1.10.25)
 
 See [`OCHA_IDENTITY_AND_PRIVATE_VAULT.md`](./OCHA_IDENTITY_AND_PRIVATE_VAULT.md) for the identity contract, character rules, encryption design, per-user `roo` layout, one-time migration of eligible legacy private DMs, memory controls, rental commands, and resource boundaries. New private-DM turns are archived as encrypted user-vault events. Group records are never copied into private user vaults. The original legacy global journal is retained; migration is non-destructive and does not rewrite historical append-only records. The local archive has no application-level event-count cap; active model context is assembled by relevance, recency, and available provider budget rather than replaying every stored event in every request.
@@ -151,7 +149,6 @@ All `.memori` operations are limited to the sender's own private chat: `.memori 
 
 `.sewa bandingkan`, `.sewa estimasi <anggota>`, `.sewa fitur`, `.sewa faq`, `.sewa rating`, `.sewa testimoni`, `.sewa ulasan <1-5> [komentar]`, `.sewa masukan <pesan>`, `.sewa saran <pesan>`, `.sewa keluhan <pesan>`, `.sewa konsultasi <pesan>`, `.sewa upgrade <paket>`, and `.sewa perpanjang` provide plan guidance, owner-routed support, and transaction-backed reputation. Owner handles tickets with `.rentals support`, `.rentals reply`, and `.rentals close`. Reviews require an approved invoice and are deduplicated per invoice; they must never be fabricated or incentivized as a condition of support.
 
-
 ## Long-running reply continuity and expanded reasoning envelope (v1.10.25)
 
 Reply chains no longer fork solely because a fixed answer-depth counter is reached. Every verified AI reply anchor keeps its parent pointer, cycle detection protects against corrupted loops, and only a recent tail is selected for the prompt. The encrypted private archive remains the long-term source of truth. Default history/input/output/deadline values are expanded to 96 turns, 96,000 input characters, 32,768 requested output tokens, and 180 seconds total task budget. Continuation attempts use the remaining job deadline, never a fresh independent budget.
@@ -165,3 +162,17 @@ A verified owner can confirm a feature proposal only in a private DM. The backen
 The current proposal catalog includes Tic-Tac-Toe, Sudoku, Chess, and UNO. Each game proposal includes concrete acceptance criteria for server-side state, rule validation, user isolation, restart recovery, and legal game transitions. The requested game plugin is considered active only after source installation, registry reload, and runtime tests.
 
 AI-generated interactive response plans are now opt-in. The current user message must explicitly request buttons/list, a copy button, or a URL button. A question about buttons, or a report that buttons are broken, does not grant consent to send an interactive response. The response parser independently validates the plan and falls back to plain text when the request or payload fails validation.
+
+## Inbound intent policy and duplicate suppression — v1.10.72
+
+The inbound pipeline has two distinct gates. `src/core/dispatcher.js` first applies command, registration, group policy and explicit AI-trigger rules. `src/ai/engine.js:isAITrigger()` then rejects standalone acknowledgement-only messages before entering the AI lane. Greetings remain on the deterministic local greeting path; meaningful questions, tasks, and conversational turns remain eligible.
+
+`src/ai/response-quality.js:isAcknowledgementOnlyInput()` recognizes a bounded set of standalone acknowledgements and delivery confirmations. It does not suppress a message that continues with a concrete request. “Lanjutkan” is intentionally not an acknowledgement, because it is a supported continuation instruction.
+
+After deterministic local intents (identity, greetings, memory operations and command-directory responses) are handled, `src/ai/turn-guard.js:AIInboundTurnGuard` suppresses a repeated model-bound turn for 30 seconds. Its in-memory fingerprint is scoped by chat, sender, quoted parent and normalized text. The guard is bounded to 5,000 entries and expires old fingerprints; it does not persist message text or change WhatsApp transport/session state.
+
+Provider output is checked against known generic non-answers, including empty-intent notices and receipt-style acknowledgements. A substantive or quoted turn gets at most one bounded repair attempt under the original job deadline. If repair fails, Ocha uses a contextual local fallback rather than forwarding a generic invitation.
+
+## Ocha ↔ NADI boundary
+
+For an eligible model-bound turn, Ocha sends `sender_id`, `message`, `consent_granted`, and explicit `persist_stimulus: false` to the loopback NADI `/v1/perceive` endpoint. The NADI server additionally enforces non-persistence for this endpoint. Its returned affect profile may influence tone/pacing through the consciousness prompt, but it does not classify commands, grant permissions, select recipients, or authorize outbound messages. NADI failure remains non-fatal; Ocha's normal provider chain remains independent.

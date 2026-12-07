@@ -42,14 +42,15 @@ No `CHANGELOG.md`, `PROJECT_STRUCTURE.md`, or `OPERATOR_BUNDLE.json` file is kep
 │   ├── architecture/
 │   │   └── PROJECT_STRUCTURE.md
 │   ├── releases/
-│   │   └── CHANGELOG.md               # Release-history index
+│   │   ├── CHANGELOG.md               # Release-history index
+│   │   └── patches/                   # Versioned patch manifests and review notes
 │   ├── CHANGE_LOG.md                  # Detailed canonical release history
 │   └── ...                            # Domain architecture, startup troubleshooting, operations, registries, audits
 ├── scripts/                            # Bootstrap, maintenance, audit, release, and env inventory scripts
 ├── src/                                # Public application source and compatibility facades
 │   ├── acie/
 │   ├── ai/
-│   ├── core/                           # Includes Git auth/backoff policy, private-source policy + plugin loader
+│   ├── core/                           # Includes outbound traffic guard, Git auth/backoff, private-source policy + plugin loader
 │   ├── lib/
 │   ├── plugins/
 │   ├── private-runtime/                # Public optional loader and compatibility adapters
@@ -69,9 +70,14 @@ No `CHANGELOG.md`, `PROJECT_STRUCTURE.md`, or `OPERATOR_BUNDLE.json` file is kep
 ## Documentation and release metadata locations
 
 - Public architecture map: `docs/architecture/PROJECT_STRUCTURE.md`.
+- WhatsApp outbound governance and observer limits: `docs/WHATSAPP_TRAFFIC_GOVERNANCE_1.10.69.md`.
+- WhatsApp pairing incident recovery and AC watcher isolation: `docs/WHATSAPP_PAIRING_RECOVERY_1.10.70.md`.
+- Safe source upgrade procedure: `docs/UPGRADE_TO_1.10.70.md`.
+- v1.10.70 release QA: `docs/RELEASE_REPORT_1.10.70.md`.
 - Release history index: `docs/releases/CHANGELOG.md`.
 - Detailed changelog: `docs/CHANGE_LOG.md`.
 - Operator bundle metadata: `.release/OPERATOR_BUNDLE.json` (generated, local-only, Git-ignored). The same relative path is used inside the operator ZIP; it is not generated at the ZIP root.
+- Versioned `PATCH_MANIFEST.json` and `PATCH_NOTES.md` live under `docs/releases/patches/<version>/`; they are never repository-root entries. The v1.10.66 candidate metadata is archived under `docs/releases/patches/1.10.66-candidate/`.
 - Two-base release checksums and build manifests are written to the selected output directory, outside the Ocha repository by default.
 
 ## Local-only policy
@@ -87,7 +93,7 @@ Run `npm run security:publication` before staging. Review `git status`, `git ls-
 
 ## Independent auto-push repositories (Ocha v1.10.57)
 
-The operator checkout can contain two separate Git roots: the Ocha root and `.private/artificial-consciousness-component/.git`. The parent Ocha repository ignores the entire `.private/` tree and has a pre-commit tracked-path guard; the nested AC repository owns its own remote, branch, and token. Persistent toggles live in `.private/automation/auto-push.json`, outside both Git publication roots. See [`../AUTO_PUSH_TWO_REPOSITORIES.md`](../AUTO_PUSH_TWO_REPOSITORIES.md).
+The operator workspace contains two sibling Git roots: the Ocha root and `../artificial-consciousness-component/.git`. The AC repository owns its own remote, branch and isolated index; its Python source is excluded from the Ocha operator ZIP. Persistent toggles live in `.private/automation/auto-push.json`, outside both Git publication roots. See [`../AUTO_PUSH_TWO_REPOSITORIES.md`](../AUTO_PUSH_TWO_REPOSITORIES.md).
 
 ## Menu design pipeline — v1.10.58
 
@@ -120,7 +126,7 @@ Relevant source: `src/core/menu-renderer.js`, `src/plugins/general/menu.js`, `sr
 - `src/ai/providers.js`: invokes `llama-local` only after the complete configured remote chain and ChatNivo have failed.
 - `config/runtime.json#/llama`: non-secret runtime settings. Local endpoint defaults to loopback.
 - `src/runtime/consciousness-runtime.js`: reads AC mood profile and builds response-style guidance.
-- `.private/artificial-consciousness-component/ac/rasa.py`: derived mood percentages and OCC intensity map; serialized in NADI v1 status.
+- `../artificial-consciousness-component/ac/rasa.py`: derived mood percentages and OCC intensity map; serialized in NADI v1 status.
 
 ## Runtime fallback and mood flow
 
@@ -133,7 +139,7 @@ flowchart TD
   E --> F[Validated local completion]
 ```
 
-`src/ai/llama-runtime.js` owns only local runtime lifecycle and inference. `scripts/bootstrap/llama-runtime.js` is a manual operator utility and is never part of normal startup. Ocha calls the existing NADI `/v1/perceive` endpoint per AI turn with sender-scoped processing and raw-text persistence disabled. The AC mood profile is derived in `.private/artificial-consciousness-component/ac/rasa.py`, returned as part of the existing NADI v1 affect object, and translated to response-style guidance by `src/runtime/consciousness-runtime.js`.
+`src/ai/llama-runtime.js` owns only local runtime lifecycle and inference. `scripts/bootstrap/llama-runtime.js` is a manual operator utility and is never part of normal startup. Ocha calls the existing NADI `/v1/perceive` endpoint per AI turn with sender-scoped processing and raw-text persistence disabled. The AC mood profile is derived in `../artificial-consciousness-component/ac/rasa.py`, returned as part of the existing NADI v1 affect object, and translated to response-style guidance by `src/runtime/consciousness-runtime.js`.
 
 ## Runtime path identity (v1.10.62)
 
@@ -172,3 +178,78 @@ flowchart TD
 ```
 
 See [`USER_REGISTRATION_PREMIUM.md`](USER_REGISTRATION_PREMIUM.md) and [`../PREMIUM_REGISTRATION_AND_BILLING.md`](../PREMIUM_REGISTRATION_AND_BILLING.md).
+
+## AI Model Catalog worker lifecycle (candidate patch)
+
+The catalog subsystem has two independent schedulers: the in-process scheduler owned by Ocha and an optional detached Node.js worker. Both share `src/ai/process-lock.js` for cross-process exclusion, but use separate lock files: `data/ai-model-catalog.lock` protects a refresh transaction and `data/ai-model-catalog-worker.lock` protects the detached worker process.
+
+```mermaid
+flowchart TD
+  A[Ocha startup] --> B[In-process catalog scheduler]
+  A --> C[Worker manager]
+  C --> D[Read persisted worker status]
+  D --> E{Verified HEALTHY?}
+  E -->|Yes| F[Reuse existing worker]
+  E -->|No| G[Spawn detached worker with IPC]
+  G --> H[Acquire exclusive worker lock]
+  H --> I[Start early heartbeat]
+  I --> J[Initialize provider keys]
+  J --> K[Run initial catalog scheduler refresh]
+  K --> L{Lock owned and scheduler active?}
+  L -->|Yes| M[Persist HEALTHY and send handshake]
+  L -->|No| N[FAILED / cleanup]
+  C --> O[60-second supervisor]
+  O --> P[Verify PID identity and heartbeat]
+  P --> Q[Bounded restart / stale process recovery]
+```
+
+```mermaid
+sequenceDiagram
+  participant M as Worker Manager
+  participant W as Detached Worker
+  participant L as Process Lock
+  participant S as Catalog Scheduler
+  M->>W: spawn + IPC channel
+  W->>L: acquireProcessLock(worker lock)
+  L-->>W: lock token + process identity
+  W->>W: persist INITIALIZING; start heartbeat
+  W->>S: initialize providers and initial refresh
+  S-->>W: scheduler active
+  W->>L: verify lock ownership
+  W->>W: persist HEALTHY
+  W-->>M: HEALTHY handshake
+  Note over M,W: HEALTHY requires fresh heartbeat and verified process identity
+```
+
+The lifecycle source map is `src/ai/process-lock.js`, `src/ai/model-catalog-worker.js`, `src/ai/model-catalog-worker-manager.js`, `src/ai/model-catalog-worker-status.js`, `src/ai/model-catalog.js`, `src/plugins/owner/aimodels.js`, `src/plugins/owner/aistatus.js`, and `src/index.js`. Regression tests are in `test/ai-model-catalog-worker-lifecycle.test.js` and `test/ai-model-catalog.test.js`. This is a candidate patch against v1.10.66 and is not deployed to the VPS.
+
+## WhatsApp pairing and optional watcher isolation (v1.10.70)
+
+- `src/core/connection-policy.js`: pairing readiness policy; accepts Baileys `connecting` or QR events for an unregistered pairing session.
+- `src/index.js`: bounded pairing request and QR fallback on request failure.
+- `src/core/ac-auto-git-sync.js`: explicit debounce constant and rejection-safe watcher callbacks.
+- Tests: `test/connection-policy.test.js`, `test/ac-auto-git-sync.test.js`.
+
+## Owner Git pull and auto-push maintenance lock — v1.10.76
+
+`src/plugins/owner/gitpull.js` is the Owner/private command surface. It calls `src/core/git-pull-update.js`, which validates the fixed Ocha Git root/origin/branch and executes a bounded fast-forward-only pull. `src/core/auto-push-runtime.js` coordinates separate `maintenanceLocked` state across `src/core/auto-git-sync.js` and `src/core/ac-auto-git-sync.js`; both lanes must drain before the operation starts. `src/core/git-sync-policy.js` makes the maintenance lock authoritative over scheduled and forced pushes, independent of source-watcher pause/resume callbacks. A second gate in `src/core/source-update-lock.js`, integrated by `src/core/plugin-loader.js`, refuses a pull while a prior source batch is pending/flushing and delays hot reload/handoff for file events received during checkout until Git has finished and the resulting tree is verified.
+
+The operation updates only the Ocha Git root. The AC lane is locked for cross-lane publication safety but the AC repository and Python source are not pulled. On success the lock is released without scheduling remote-downloaded source for auto-push. It does not restart the Node process or guarantee that already-loaded core modules are replaced in memory. See [`../GIT_PULL_OWNER_UPDATE.md`](../GIT_PULL_OWNER_UPDATE.md).
+
+## WhatsApp runtime reliability and PM2 supervision — v1.10.77
+
+The primary WhatsApp process publishes a privacy-safe atomic runtime heartbeat and a watchdog evaluates the native Baileys WebSocket, not message volume. `src/core/whatsapp-runtime-policy.js` holds bounded classification thresholds; `src/runtime/whatsapp-runtime-status.js` verifies the process identity and heartbeat; `src/index.js` owns the socket recovery decision and respects explicit Owner-intervention states.
+
+The local Linux NADI process is launched through `scripts/nadi-parent-guard.py`, an Ocha-side adapter that verifies parent PID/start ticks and applies `PR_SET_PDEATHSIG`. The AC Python package remains a separate source base. PM2 supervises exactly one `src/index.js` process through `ecosystem.config.cjs`; the provider must invoke `scripts/pm2-start.sh` after a host reboot when systemd is not available.
+
+```mermaid
+flowchart TD
+  HOST[Host startup hook] --> PM2[PM2 one fork instance]
+  PM2 --> OCHA[Ocha Node runtime]
+  OCHA --> WA[Baileys WebSocket]
+  WATCH[Socket watchdog] --> WA
+  OCHA --> HB[Atomic runtime heartbeat]
+  HB --> DIAG[Verified live-state diagnostics]
+  OCHA --> PARENT[NADI parent guard]
+  PARENT --> NADI[Independent AC/NADI process]
+```

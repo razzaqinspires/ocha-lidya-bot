@@ -1,3 +1,4 @@
+import { runMonitoredBackgroundTask } from './whatsapp-traffic-guard.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +19,7 @@ import {
 } from './publication-policy.js';
 import { getRuntimeSettings } from './runtime-settings.js';
 import { classifyGitAccessFailure, getGitSyncRetryDelayMs, isGitCredentialFailure } from './git-auth-policy.js';
+import { canRunAutoGitSync, canScheduleAutoGitSync } from './git-sync-policy.js';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPOSITORY = 'razzaqinspires/ocha-lidya-whatsapp-bot';
@@ -396,6 +398,10 @@ function unavailableHandle(reason, configuredEnabled = true) {
     },
     pause() {},
     resume() {},
+    setMaintenanceLock() {},
+    async waitForIdle() {
+      return { ok: true };
+    },
     async close() {},
   };
 }
@@ -431,6 +437,8 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
   let queued = false;
   let stopped = false;
   let suspended = false;
+  let maintenanceLocked = false;
+  let maintenanceReason = null;
   let configuredEnabled = Boolean(enabled);
   let active = configuredEnabled;
   let authBlocked = false;
@@ -440,7 +448,7 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
   let lastResult = null;
 
   const schedule = reason => {
-    if (stopped || suspended || !active || authBlocked) return;
+    if (!canScheduleAutoGitSync({ stopped, suspended, maintenanceLocked, active, authBlocked })) return;
     clearTimeout(timer);
     const delay = Math.max(QUIET_WINDOW_MS, retryAfter - Date.now());
     timer = setTimeout(() => {
@@ -450,8 +458,11 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
   };
 
   const runSync = async (reason, { force = false } = {}) => {
-    if (stopped || authBlocked || (!active && !force) || (suspended && !force))
-      return { ok: false, reason: authBlockReason || 'disabled_or_paused' };
+    if (!canRunAutoGitSync({ stopped, maintenanceLocked, authBlocked, active, suspended }, { force }))
+      return {
+        ok: false,
+        reason: maintenanceLocked ? 'git_update_maintenance_lock' : authBlockReason || 'disabled_or_paused',
+      };
     if (syncing) {
       queued = true;
       return { ok: false, reason: 'sync_already_running' };
@@ -459,7 +470,7 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
     syncing = true;
     try {
       logger.debug({ reason }, 'Memeriksa perubahan proyek untuk auto-push');
-      const result = await syncOnce();
+      const result = await runMonitoredBackgroundTask('ocha-git-sync', () => syncOnce());
       lastResult = { ok: true, ...result };
       return lastResult;
     } catch (error) {
@@ -482,7 +493,7 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
           { reason, retryInMs: backoffMs },
           'Ocha Auto Git Sync gagal; perubahan lokal dipertahankan dan percobaan berikutnya dibatasi.',
         );
-        if (queued && !stopped && !suspended && active) {
+        if (queued && canScheduleAutoGitSync({ stopped, suspended, maintenanceLocked, active, authBlocked })) {
           queued = false;
           schedule('bounded retry after Git sync failure');
         }
@@ -490,7 +501,7 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
       return lastResult;
     } finally {
       syncing = false;
-      if (queued && !stopped && !suspended && active && !authBlocked) {
+      if (queued && canScheduleAutoGitSync({ stopped, suspended, maintenanceLocked, active, authBlocked })) {
         queued = false;
         schedule('queued filesystem change');
       }
@@ -631,6 +642,8 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
         configuredEnabled,
         authBlocked,
         authBlockReason,
+        maintenanceLocked,
+        maintenanceReason,
         ready: true,
         repository: REPOSITORY,
         branch: BRANCH,
@@ -638,6 +651,28 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
         pendingChanges: pending,
         lastResult,
       };
+    },
+    async waitForIdle({ timeoutMs = 30_000 } = {}) {
+      const deadline = Date.now() + Math.max(1, Number(timeoutMs) || 30_000);
+      while (syncing && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(1, deadline - Date.now()))));
+      }
+      return syncing ? { ok: false, reason: 'sync_drain_timeout' } : { ok: true };
+    },
+    setMaintenanceLock(locked, reason = 'owner git update', { sync = true } = {}) {
+      maintenanceLocked = Boolean(locked);
+      maintenanceReason = maintenanceLocked ? String(reason).slice(0, 160) : null;
+      if (maintenanceLocked) {
+        queued = true;
+        clearTimeout(timer);
+        logger.info({ reason: maintenanceReason }, 'Ocha auto-push dikunci sementara untuk operasi Git owner');
+        return;
+      }
+      if (!sync) queued = false;
+      else if (queued && !suspended && active && !authBlocked) {
+        queued = false;
+        schedule('Ocha Git maintenance lock released');
+      }
     },
     pause(reason = 'source update batch') {
       suspended = true;
@@ -653,7 +688,7 @@ export async function startAutoGitSync({ root = PROJECT_ROOT, enabled = true, wa
         logger.warn({ reason }, 'Auto Git Sync resume skipped because source batch validation was rejected');
         return;
       }
-      if (queued && active && !authBlocked) {
+      if (queued && active && !authBlocked && !maintenanceLocked) {
         queued = false;
         schedule(reason);
       }

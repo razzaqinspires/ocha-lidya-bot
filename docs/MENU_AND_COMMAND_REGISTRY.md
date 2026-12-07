@@ -73,3 +73,11 @@ The `games` category is shown as `GAMES · TRENDING`; both `.menu game` and `.me
 `.order_lumora` lives in `src/plugins/general/order-lumora.js`. It uses the product title and description supplied by the owner, the normal price Rp49.900 and catalog price Rp39.900, and catalog link already in use. It opens the catalog and does not assert that checkout or payment occurs inside the command.
 
 Menu analytics uses `.menu privacy on|off|status|reset`. Per-user tracking defaults to OFF; opt-in is required before command/category usage is retained. The owner can disable global capture with `.setmenu analytics off|on|status`. The event store contains only command name, category, event type and timestamp under an HMAC pseudonym. It does not store raw JIDs, message text or arguments and does not send telemetry to any LLM provider. See `docs/architecture/MENU_RECOMMENDATION_AGENT.md`.
+
+## WhatsApp traffic controls (v1.10.74)
+
+The existing owner-only/private `.guard` command supports traffic subcommands `status`, `pause`, `resume`, `diagnose`, and `history`. These are subcommands on the existing `guard` descriptor; no new canonical command or alias is registered. `.doctor` is not a registered command alias; it is accepted only as an alternate token after `.guard traffic`. `.guard` remains unavailable in group chats. The existing `.broadcast`/`.bc` descriptor remains fail-closed until recipient opt-in can be verified. See `docs/WHATSAPP_TRAFFIC_GOVERNANCE_1.10.69.md` and `docs/WHATSAPP_TRAFFIC_DIAGNOSTICS_1.10.74.md`.
+
+## Owner-private Git pull — v1.10.76
+
+`src/plugins/owner/gitpull.js` registers `.gitpull` with alias `.gitupdate`, `ownerOnly: true`, `privateOnly: true`, and `menu: false`. It supports `.gitpull` and read-only `.gitpull status`; it does not accept arbitrary repository URLs, branches, or Git arguments. While updating the fixed Ocha `main` branch it locks both in-process auto-push lanes and never schedules remote-downloaded files for push-back. See [`GIT_PULL_OWNER_UPDATE.md`](GIT_PULL_OWNER_UPDATE.md) and [`COMMAND_REGISTRY_AUDIT_1.10.76.md`](COMMAND_REGISTRY_AUDIT_1.10.76.md).

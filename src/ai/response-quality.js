@@ -1,4 +1,5 @@
-const GREETING_ONLY = /^(?:hai+|halo+|hello+|hi+|hey+|assalamualaikum|assalamu['’]alaikum|pagi|siang|sore|malam|wkwk+|haha+|hehe+|ok(?:e|ay)?|sip|baik)[!.?,\s]*$/iu;
+const GREETING_ONLY =
+  /^(?:hai+|halo+|hello+|hi+|hey+|assalamualaikum|assalamu['’]alaikum|pagi|siang|sore|malam|wkwk+|haha+|hehe+|ok(?:e|ay)?|sip|baik)[!.?,\s]*$/iu;
 
 const GENERIC_NON_ANSWERS = Object.freeze([
   /^apa\s+yang\s+ingin\s+(?:kamu|anda)\s+(?:lakukan|kerjakan)(?:\s+hari\s+ini)?[.!?\s]*$/iu,
@@ -10,14 +11,34 @@ const GENERIC_NON_ANSWERS = Object.freeze([
   /^ada\s+(?:sesuatu|hal)\s+yang\s+ingin\s+kamu\s+(?:ceritakan|bahas|kerjakan)(?:\s+hari\s+ini)?[.!?\s]*$/iu,
   /^silakan\s+sampaikan\s+(?:apa\s+yang\s+ingin\s+kamu\s+(?:bahas|tanyakan)|keperluanmu)(?:\s+hari\s+ini)?[.!?\s]*$/iu,
   /^apa\s+topik\s+yang\s+ingin\s+kamu\s+bahas(?:\s+hari\s+ini)?[.!?\s]*$/iu,
-  /^(?:halo|hai|hello)[,!\s]+(?:ada\s+yang\s+bisa\s+(?:saya|aku)\s+bantu|apa\s+yang\s+(?:ingin|mau)\s+kamu\s+(?:bahas|lakukan|tanyakan))(?:\s+hari\s+ini)?[.!?\s]*$/iu
+  /^(?:halo|hai|hello)[,!\s]+(?:ada\s+yang\s+bisa\s+(?:saya|aku)\s+bantu|apa\s+yang\s+(?:ingin|mau)\s+kamu\s+(?:bahas|lakukan|tanyakan))(?:\s+hari\s+ini)?[.!?\s]*$/iu,
+  /^tidak ada permintaan yang terdeteksi[.!?\s]*$/iu,
+  /^silakan beri (?:pertanyaan(?: atau permintaan)?|permintaan(?: atau pertanyaan)?) anda[.!?\s]*$/iu,
+  /^siap membantu[.!?\s]*(?:silakan beri (?:pertanyaan(?: atau permintaan)?|permintaan(?: atau pertanyaan)?) anda)?[.!?\s]*$/iu,
+  /^terima kasih[,]? saya mencatat pesan anda[.!?\s]*(?:jika ada hal yang ingin anda tanyakan.*)?$/iu,
+  /^pesan anda telah dicatat[.!?\s]*(?:silakan.*)?$/iu,
+  /^jika ada hal yang ingin anda tanyakan(?: atau butuh bantuan)?[,]? silakan beri tahu[.!?\s]*$/iu,
+  /^saya belum mendeteksi (?:pertanyaan|permintaan)(?: yang jelas)?[.!?\s]*$/iu,
 ]);
 
-const CURRENT_INFO = /\b(?:hari\s+ini|saat\s+ini|sekarang|terbaru|terkini|barusan|minggu\s+ini|today|currently|latest|right\s+now|breaking)\b/iu;
+const ACKNOWLEDGEMENT_ONLY =
+  /^(?:(?:makasih|terima kasih|trim(?:a|s)|thanks|thank you|thx|oke|ok|okay|baik|siap|sip|noted|paham|mengerti|iya|ya|betul|benar|mantap|done|beres|selesai|sudah|sudah ya|sudah dikirim|sudah saya kirim|sudah aku kirim|sudah terkirim|saya kirim|aku kirim|terkirim|diterima|konfirmasi|aman)(?:\s*[, ]+\s*(?:noted|ya|terima kasih|thanks))?\s*[.!?,…]*|(?:makasih|terima kasih|thanks|thank you)[, ]+(?:oke|ok|baik|siap|sip|noted)[.!?,…]*)$/iu;
+
+const CURRENT_INFO =
+  /\b(?:hari\s+ini|saat\s+ini|sekarang|terbaru|terkini|barusan|minggu\s+ini|today|currently|latest|right\s+now|breaking)\b/iu;
 const TOPIC_GAZA = /\b(?:gaza|palestina|palestinian|israel|rafah|jalur\s+gaza)\b/iu;
 
 export function isGreetingOnlyInput(value) {
   return GREETING_ONLY.test(String(value || '').trim());
+}
+
+/** Messages that acknowledge a previous turn but do not request another response. */
+export function isAcknowledgementOnlyInput(value) {
+  const text = String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text || text.length > 100) return false;
+  return ACKNOWLEDGEMENT_ONLY.test(text);
 }
 
 /**
@@ -30,14 +51,23 @@ export function isSubstantiveUserTurn(value) {
   const words = text.match(/[\p{L}\p{N}]{2,}/gu) || [];
   if (words.length >= 3 && text.length >= 12) return true;
   if (/[?？]/u.test(text) && words.length >= 2) return true;
-  return /^(?:tolong|jelaskan|uraikan|bandingkan|analisis|buatkan|ringkas|terjemahkan|hitungkan|periksa|cek|carikan|siapa|apa|bagaimana|mengapa|kenapa|kapan|dimana|di mana|berapa|apakah)\b/iu.test(text);
+  return /^(?:tolong|jelaskan|uraikan|bandingkan|analisis|buatkan|ringkas|terjemahkan|hitungkan|periksa|cek|carikan|siapa|apa|bagaimana|mengapa|kenapa|kapan|dimana|di mana|berapa|apakah)\b/iu.test(
+    text,
+  );
 }
 
 /** Detect an answer consisting only of a generic invitation instead of task fulfillment. */
 export function isGenericNonAnswerResponse(value) {
-  const text = String(value || '').replace(/```[\s\S]*?```/g, '').replace(/[*_~`]/g, '').replace(/\s+/g, ' ').trim();
+  const text = String(value || '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/[*_~`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!text || text.length > 320) return false;
-  const segments = text.split(/(?<=[.!?])\s+/u).map(part => part.trim()).filter(Boolean);
+  const segments = text
+    .split(/(?<=[.!?])\s+/u)
+    .map(part => part.trim())
+    .filter(Boolean);
   if (!segments.length || segments.length > 3) return false;
   const isBareGreeting = part => /^(?:hai+|halo+|hello+|hi+|hey+)[,! .]*$/iu.test(part);
   return segments.every(part => isBareGreeting(part) || GENERIC_NON_ANSWERS.some(pattern => pattern.test(part)));
@@ -45,7 +75,11 @@ export function isGenericNonAnswerResponse(value) {
 
 /** Truthful local response if the model still fails its single repair attempt. */
 export function buildNonAnswerFallback(userText) {
-  const request = String(userText || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 260);
+  const request = String(userText || '')
+    .replace(/[\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 260);
   if (CURRENT_INFO.test(request) && TOPIC_GAZA.test(request)) {
     return 'Pertanyaanmu meminta perkembangan Gaza yang paling baru. Jawaban model tadi tidak menjawab pertanyaan, dan jalur percakapan ini belum mengambil sumber berita real-time untuk memverifikasi keadaan hari ini. Saya tidak akan mengarang angka korban, kondisi bantuan, atau perkembangan di lapangan. Kirimkan artikel atau tautan berita yang ingin diperiksa; saya dapat merangkum isinya dan memisahkan fakta terkonfirmasi dari klaim.';
   }

@@ -11,27 +11,12 @@ test('operator ZIP selectively traverses the private parent but allows only revi
   assert.equal(shouldIncludeOchaFile('.private/unreviewed-folder/secret.txt'), false);
 });
 
-test('operator ZIP includes AC source selectively but never nested Git metadata or runtime secrets', () => {
+test('operator ZIP excludes the independent AC source base completely', () => {
   for (const file of [
     '.private/artificial-consciousness-component/ac/kernel.py',
     '.private/artificial-consciousness-component/README.md',
     '.private/artificial-consciousness-component/OCHA_COMPONENT_RELEASE.json',
-  ])
-    assert.equal(shouldIncludeOchaFile(file), true, file);
-
-  for (const file of [
     '.private/artificial-consciousness-component/.git/config',
-    '.private/artificial-consciousness-component/.env',
-    '.private/artificial-consciousness-component/.env.production',
-    '.private/artificial-consciousness-component/ac_config.json',
-    '.private/artificial-consciousness-component/data/eternal_chain.jsonl',
-    '.private/artificial-consciousness-component/ac/__pycache__/kernel.pyc',
-    '.private/artificial-consciousness-component/.ssh/id_ed25519',
-    '.private/artificial-consciousness-component/.aws/credentials',
-    '.private/artificial-consciousness-component/secrets/provider.json',
-    '.private/artificial-consciousness-component/certificates/server.pem',
-    '.private/artificial-consciousness-component/private-keys/signing.key',
-    '.private/automation/auto-push.json',
   ])
     assert.equal(shouldIncludeOchaFile(file), false, file);
 });
@@ -57,4 +42,9 @@ test('Ocha Git publication guard identifies every indexed .private path', async 
     findProtectedStagedPaths(privatePaths, ['.private/artificial-consciousness-component/ac/kernel.py']),
     ['.private/automation/auto-push.json'],
   );
+});
+
+test('operator ZIP preserves the production runtime configuration by excluding it from the overlay', () => {
+  assert.equal(shouldIncludeOchaFile('config/runtime.json'), false);
+  assert.equal(shouldIncludeOchaFile('config/acie.runtime.example.json'), true);
 });

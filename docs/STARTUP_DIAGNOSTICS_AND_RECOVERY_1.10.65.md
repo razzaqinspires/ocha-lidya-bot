@@ -65,3 +65,7 @@ flowchart TD
 ## Verification boundary
 
 Unit tests validate the installer gate, Git failure classification/backoff, and disconnect diagnostics. Syntax checks and source-level tests do not establish that GitHub currently accepts an operator token, that WhatsApp accepts the account/session, that the remote network is unrestricted, or that Ollama can run on a particular VPS. Those are live host checks and must be reported separately.
+
+## Superseded by v1.10.67
+
+For current WhatsApp startup ordering, use [`WHATSAPP_STARTUP_RECOVERY_1.10.67.md`](WHATSAPP_STARTUP_RECOVERY_1.10.67.md). The first socket no longer waits for the 8-second remote WhatsApp Web revision lookup; the pinned Baileys revision is used first and a successful metadata result applies on a later connection. Nexora host preflight, NADI, and Code Lab are background optional tasks after the first socket attempt.

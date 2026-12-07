@@ -97,6 +97,7 @@ test('ACIE runtime audit does not call unpopulated registries a successful provi
 
 test('runtime audit CLI emits machine-readable JSON without plugin log contamination', async () => {
   const { spawnSync } = await import('node:child_process');
+  const fs = await import('node:fs/promises');
   const { fileURLToPath } = await import('node:url');
   const path = await import('node:path');
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,6 +112,7 @@ test('runtime audit CLI emits machine-readable JSON without plugin log contamina
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const audit = JSON.parse(result.stdout);
   assert.equal(audit.project, 'Ocha Lidya AI');
-  assert.equal(audit.projectVersion, '1.10.66');
+  const packageMeta = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(audit.projectVersion, packageMeta.version);
   assert.ok(['NO_RUNTIME_DATA', 'WARN', 'PASS', 'FAIL'].includes(audit.audit.status));
 });

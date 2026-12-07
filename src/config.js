@@ -12,7 +12,7 @@ import {
 } from './core/database.js';
 
 const DEFAULTS = Object.freeze({
-  schemaVersion: 39,
+  schemaVersion: 40,
   bot: {
     name: 'Ocha Lidya',
     aliases: ['Ocha', 'Lidya'],
@@ -52,6 +52,17 @@ const DEFAULTS = Object.freeze({
     analytics: { enabled: true },
   },
   commandGuard: { cooldown: { enabled: false }, antiSpam: { enabled: false, dailyWarnings: 5 } },
+  whatsappTrafficGuard: {
+    enabled: true,
+    maxGlobalPerMinute: 45,
+    maxPerChatPerMinute: 8,
+    maxUnattributedPerMinute: 4,
+    duplicateWindowMs: 20000,
+    autoPauseOnRateLimit: true,
+    rateLimitCooldownMs: 1800000,
+    fetchWarnPerHostPerMinute: 45,
+    fetchWarnGlobalPerMinute: 180,
+  },
   groupMetadata: { initialSync: true, fetchCooldownMs: 600000 },
   prefix: { mode: 'multi', single: '.', list: ['.', '!', '/', '#'] },
   commands: { caseSensitive: false, ignoreEmpty: true },
@@ -691,8 +702,18 @@ async function loadConfigInternal() {
       reason: 'v1.10.58 add owner-controlled menu themes, fonts, ordering, spacing and borders',
     });
   }
+  if (activeConfig.schemaVersion < 40) {
+    activeConfig.schemaVersion = 40;
+    activeConfig.whatsappTrafficGuard = merge(DEFAULTS.whatsappTrafficGuard, activeConfig.whatsappTrafficGuard || {});
+    await appendRecord('config.replace', {
+      config: activeConfig,
+      changedBy: 'system:migration',
+      reason: 'v1.10.69 outbound WhatsApp traffic guard and runtime observability defaults',
+    });
+  }
   activeConfig.menu = merge(DEFAULTS.menu, activeConfig.menu || {});
   activeConfig.commandGuard = merge(DEFAULTS.commandGuard, activeConfig.commandGuard || {});
+  activeConfig.whatsappTrafficGuard = merge(DEFAULTS.whatsappTrafficGuard, activeConfig.whatsappTrafficGuard || {});
   activeConfig.security = { ...DEFAULTS.security, ...(activeConfig.security || {}) };
   delete activeConfig.security.masterExecEnabled;
   if (!['compact', 'detailed', 'off'].includes(activeConfig.security.masterWorkloadWarningMode))
@@ -841,6 +862,27 @@ function validateConfig(c) {
     throw new Error('menu.pagination.pageSize harus 10-200');
   if (typeof c.commandGuard?.cooldown?.enabled !== 'boolean' || typeof c.commandGuard?.antiSpam?.enabled !== 'boolean')
     throw new Error('commandGuard flags harus boolean');
+  if (
+    typeof c.whatsappTrafficGuard?.enabled !== 'boolean' ||
+    typeof c.whatsappTrafficGuard?.autoPauseOnRateLimit !== 'boolean'
+  )
+    throw new Error('whatsappTrafficGuard flags harus boolean');
+  for (const [key, min, max] of [
+    ['maxGlobalPerMinute', 5, 300],
+    ['maxPerChatPerMinute', 1, 60],
+    ['maxUnattributedPerMinute', 1, 30],
+    ['duplicateWindowMs', 0, 300000],
+    ['rateLimitCooldownMs', 60000, 86400000],
+    ['fetchWarnPerHostPerMinute', 5, 1000],
+    ['fetchWarnGlobalPerMinute', 20, 5000],
+  ]) {
+    if (
+      !Number.isInteger(c.whatsappTrafficGuard?.[key]) ||
+      c.whatsappTrafficGuard[key] < min ||
+      c.whatsappTrafficGuard[key] > max
+    )
+      throw new Error(`whatsappTrafficGuard.${key} harus integer ${min}-${max}`);
+  }
   if (c.commandGuard?.antiSpam?.dailyWarnings !== 5)
     throw new Error('commandGuard.antiSpam.dailyWarnings saat ini ditetapkan 5');
 

@@ -1,3 +1,4 @@
+import { runMonitoredBackgroundTask } from './whatsapp-traffic-guard.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,11 @@ import {
   normalizeAcRemote,
 } from './ac-git-policy.js';
 import { classifyGitAccessFailure, getGitSyncRetryDelayMs, isGitCredentialFailure } from './git-auth-policy.js';
+import { canRunAutoGitSync, canScheduleAutoGitSync } from './git-sync-policy.js';
+
+// Debounce accepted source changes before attempting an AC Git synchronization.
+// Keep this local to the sync lane: it must never gate WhatsApp transport startup.
+export const AC_WATCH_QUIET_WINDOW_MS = 2200;
 
 function run(command, args, { cwd = AC_ROOT, env = process.env, allowFailure = false, timeoutMs = 120000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -111,7 +117,7 @@ async function assertStagedSafe(root) {
 async function assertAcRepository(root) {
   const top = await run('git', ['rev-parse', '--show-toplevel'], { cwd: root });
   if (path.resolve(top.stdout.trim()) !== path.resolve(root))
-    throw new Error('Root Git nested tidak sama dengan .private/artificial-consciousness-component.');
+    throw new Error('Root Git AC tidak sama dengan direktori source saudara artificial-consciousness-component.');
   const branch = await run('git', ['branch', '--show-current'], { cwd: root });
   if (branch.stdout.trim() !== AC_BRANCH)
     throw new Error(
@@ -286,6 +292,10 @@ function unavailableHandle(reason, enabled) {
     },
     pause() {},
     resume() {},
+    setMaintenanceLock() {},
+    async waitForIdle() {
+      return { ok: true };
+    },
     async close() {},
   };
 }
@@ -293,7 +303,9 @@ function unavailableHandle(reason, enabled) {
 export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch = true } = {}) {
   const resolvedRoot = path.resolve(root);
   if (resolvedRoot !== path.resolve(AC_ROOT))
-    throw new Error('AC Auto Git Sync hanya boleh berjalan pada .private/artificial-consciousness-component.');
+    throw new Error(
+      'AC Auto Git Sync hanya boleh berjalan pada direktori source saudara artificial-consciousness-component.',
+    );
   if (!enabled) return unavailableHandle('disabled_in_configuration', false);
   try {
     await fs.access(resolvedRoot);
@@ -328,6 +340,8 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
   let queued = false;
   let stopped = false;
   let suspended = false;
+  let maintenanceLocked = false;
+  let maintenanceReason = null;
   let active = Boolean(enabled);
   let authBlocked = false;
   let failureCount = 0;
@@ -335,9 +349,9 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
   let lastResult = null;
 
   const schedule = reason => {
-    if (stopped || suspended || !active || authBlocked) return;
+    if (!canScheduleAutoGitSync({ stopped, suspended, maintenanceLocked, active, authBlocked })) return;
     clearTimeout(timer);
-    const delay = Math.max(QUIET_WINDOW_MS, retryAfter - Date.now());
+    const delay = Math.max(AC_WATCH_QUIET_WINDOW_MS, retryAfter - Date.now());
     timer = setTimeout(() => {
       void runSync(reason);
     }, delay);
@@ -345,8 +359,15 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
   };
 
   const runSync = async (reason, { force = false } = {}) => {
-    if (stopped || authBlocked || (!active && !force) || (suspended && !force))
-      return { ok: false, reason: authBlocked ? 'github_auth_blocked' : 'disabled_or_paused' };
+    if (!canRunAutoGitSync({ stopped, maintenanceLocked, authBlocked, active, suspended }, { force }))
+      return {
+        ok: false,
+        reason: maintenanceLocked
+          ? 'git_update_maintenance_lock'
+          : authBlocked
+            ? 'github_auth_blocked'
+            : 'disabled_or_paused',
+      };
     if (syncing) {
       queued = true;
       return { ok: false, reason: 'sync_already_running' };
@@ -354,7 +375,7 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
     syncing = true;
     try {
       logger.debug({ reason, repository: AC_REPOSITORY }, 'Memeriksa perubahan AC untuk auto-push');
-      lastResult = await syncOnce(resolvedRoot);
+      lastResult = await runMonitoredBackgroundTask('ac-git-sync', () => syncOnce(resolvedRoot));
       failureCount = 0;
       retryAfter = 0;
       if (!lastResult.ok && lastResult.reason)
@@ -379,7 +400,7 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
           { reason, retryInMs: backoffMs },
           'AC Auto Git Sync gagal; perubahan source lokal dipertahankan dan percobaan berikutnya dibatasi.',
         );
-        if (queued && !stopped && !suspended && active) {
+        if (queued && canScheduleAutoGitSync({ stopped, suspended, maintenanceLocked, active, authBlocked })) {
           queued = false;
           schedule('bounded AC sync retry');
         }
@@ -387,7 +408,7 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
       return lastResult;
     } finally {
       syncing = false;
-      if (queued && !stopped && !suspended && active && !authBlocked) {
+      if (queued && canScheduleAutoGitSync({ stopped, suspended, maintenanceLocked, active, authBlocked })) {
         queued = false;
         schedule('queued AC filesystem change');
       }
@@ -407,29 +428,52 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
       ignorePermissionErrors: true,
     });
 
-    watcher.on('all', async (event, absolutePath) => {
-      const relative = path.relative(resolvedRoot, absolutePath).replaceAll(path.sep, '/');
-      if (!relative || isAcRuntimeIgnored(relative)) return;
-      try {
-        if (await isIgnoredByGit(resolvedRoot, relative)) return;
-      } catch (error) {
-        logger.warn({ err: error, file: relative }, 'Aturan .gitignore AC belum dapat diperiksa; sinkronisasi ditunda');
-        return;
-      }
-      logger.debug({ file: relative, event }, 'Perubahan source AC terdeteksi');
-      schedule(`${event}: ${relative}`);
+    watcher.on('all', (event, absolutePath) => {
+      // EventEmitter does not await async listeners. Attach an explicit catch so
+      // a filesystem/Git inspection failure cannot become an unhandled rejection
+      // and terminate the WhatsApp process.
+      void (async () => {
+        const relative = path.relative(resolvedRoot, absolutePath).replaceAll(path.sep, '/');
+        if (!relative || isAcRuntimeIgnored(relative)) return;
+        try {
+          if (await isIgnoredByGit(resolvedRoot, relative)) return;
+        } catch (error) {
+          logger.warn(
+            { code: error?.code || error?.name || 'UNKNOWN', file: relative },
+            'Aturan .gitignore AC belum dapat diperiksa; sinkronisasi ditunda',
+          );
+          return;
+        }
+        logger.debug({ file: relative, event }, 'Perubahan source AC terdeteksi');
+        schedule(`${event}: ${relative}`);
+      })().catch(error => {
+        logger.warn(
+          { code: error?.code || error?.name || 'UNKNOWN', event },
+          'AC component watcher event gagal; runtime WhatsApp tetap berjalan',
+        );
+      });
     });
 
     watcher.on('ready', () => {
-      logger.info(
-        { root: resolvedRoot, repository: AC_REPOSITORY, branch: AC_BRANCH, enabled: active },
-        'AC component watcher siap',
-      );
-      schedule('AC startup reconciliation');
+      try {
+        logger.info(
+          { root: resolvedRoot, repository: AC_REPOSITORY, branch: AC_BRANCH, enabled: active },
+          'AC component watcher siap',
+        );
+        schedule('AC startup reconciliation');
+      } catch (error) {
+        logger.warn(
+          { code: error?.code || error?.name || 'UNKNOWN' },
+          'AC component watcher ready callback gagal; runtime WhatsApp tetap berjalan',
+        );
+      }
     });
-    watcher.on('error', error =>
-      logger.error({ code: error?.code, message: error?.message }, 'AC component filesystem watcher gagal'),
-    );
+    watcher.on('error', error => {
+      logger.error(
+        { code: error?.code || error?.name || 'UNKNOWN', message: String(error?.message || '').slice(0, 160) },
+        'AC component filesystem watcher gagal',
+      );
+    });
   }
 
   return {
@@ -467,7 +511,30 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
         pendingChanges: pending,
         lastResult,
         authBlocked,
+        maintenanceLocked,
+        maintenanceReason,
       };
+    },
+    async waitForIdle({ timeoutMs = 30_000 } = {}) {
+      const deadline = Date.now() + Math.max(1, Number(timeoutMs) || 30_000);
+      while (syncing && Date.now() < deadline)
+        await new Promise(resolve => setTimeout(resolve, Math.min(50, Math.max(1, deadline - Date.now()))));
+      return syncing ? { ok: false, reason: 'sync_drain_timeout' } : { ok: true };
+    },
+    setMaintenanceLock(locked, reason = 'owner git update', { sync = true } = {}) {
+      maintenanceLocked = Boolean(locked);
+      maintenanceReason = maintenanceLocked ? String(reason).slice(0, 160) : null;
+      if (maintenanceLocked) {
+        queued = true;
+        clearTimeout(timer);
+        logger.info({ reason: maintenanceReason }, 'AC auto-push dikunci sementara untuk operasi Git owner');
+        return;
+      }
+      if (!sync) queued = false;
+      else if (queued && !suspended && active && !authBlocked) {
+        queued = false;
+        schedule('AC Git maintenance lock released');
+      }
     },
     pause(reason = 'source update batch') {
       suspended = true;
@@ -482,7 +549,7 @@ export async function startAcAutoGitSync({ root = AC_ROOT, enabled = true, watch
         queued = false;
         return;
       }
-      if (queued) {
+      if (queued && !maintenanceLocked) {
         queued = false;
         schedule(reason);
       }

@@ -31,31 +31,82 @@ test('stops on invalid, replaced, or user-action-required sessions', () => {
   assert.equal(shouldStopReconnect(411), true); // multideviceMismatch
   assert.equal(shouldStopReconnect(440), true); // connectionReplaced
   assert.equal(shouldStopReconnect(500), true); // badSession
+  assert.equal(shouldStopReconnect(405), false); // handled by bounded live WA Web revision recovery
   assert.equal(shouldStopReconnect(408), false); // connectionLost / timeout
   assert.equal(shouldStopReconnect(428), false); // connectionClosed
   assert.equal(shouldStopReconnect(503), false); // service unavailable
   assert.equal(shouldStopReconnect(515), false); // restartRequired
 });
 
-test('pairing-code request waits for the initial QR readiness event', () => {
+test('pairing-code request accepts Baileys connecting or QR readiness, but only once per socket', () => {
   assert.equal(
-    shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: false, pairingRequested: false }),
+    shouldRequestPairingCode({
+      authMode: 'pairing',
+      registered: false,
+      connection: 'close',
+      qr: false,
+      pairingRequested: false,
+    }),
     false,
   );
   assert.equal(
-    shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: 'qr-payload', pairingRequested: false }),
+    shouldRequestPairingCode({
+      authMode: 'pairing',
+      registered: false,
+      connection: 'connecting',
+      qr: false,
+      pairingRequested: false,
+    }),
     true,
   );
   assert.equal(
-    shouldRequestPairingCode({ authMode: 'pairing', registered: true, qr: 'qr-payload', pairingRequested: false }),
+    shouldRequestPairingCode({
+      authMode: 'pairing',
+      registered: false,
+      connection: undefined,
+      qr: 'qr-payload',
+      pairingRequested: false,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldRequestPairingCode({
+      authMode: 'pairing',
+      registered: false,
+      connection: 'open',
+      qr: false,
+      pairingRequested: false,
+    }),
     false,
   );
   assert.equal(
-    shouldRequestPairingCode({ authMode: 'qr', registered: false, qr: 'qr-payload', pairingRequested: false }),
+    shouldRequestPairingCode({
+      authMode: 'pairing',
+      registered: true,
+      connection: 'connecting',
+      qr: 'qr-payload',
+      pairingRequested: false,
+    }),
     false,
   );
   assert.equal(
-    shouldRequestPairingCode({ authMode: 'pairing', registered: false, qr: 'qr-payload', pairingRequested: true }),
+    shouldRequestPairingCode({
+      authMode: 'qr',
+      registered: false,
+      connection: 'connecting',
+      qr: 'qr-payload',
+      pairingRequested: false,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldRequestPairingCode({
+      authMode: 'pairing',
+      registered: false,
+      connection: 'connecting',
+      qr: false,
+      pairingRequested: true,
+    }),
     false,
   );
 });
@@ -67,6 +118,8 @@ test('recovers one invalid registered session only in pairing mode when enabled'
   assert.equal(shouldRecoverInvalidSession({ ...base, recoverEnabled: false }), false);
   assert.equal(shouldRecoverInvalidSession({ ...base, registered: false }), false);
   assert.equal(shouldRecoverInvalidSession({ ...base, authMode: 'qr' }), false);
+  assert.equal(shouldRecoverInvalidSession({ ...base, registered: false, hasAuthMaterial: true }), true);
+  assert.equal(shouldRecoverInvalidSession({ ...base, registered: false, hasAuthMaterial: false }), false);
   assert.equal(shouldRecoverInvalidSession({ ...base, code: 408 }), false);
 });
 

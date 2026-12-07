@@ -71,6 +71,11 @@ test('AI batches rapid adjacent messages and answers once through the fast provi
     assert.equal(replies, 2);
     assert.equal(calls, 1, 'public identity response does not expose or call an upstream model');
 
+    const acknowledgement = await engine.answerMessage(sock, makeMessage('Sudah saya kirim'));
+    assert.equal(acknowledgement, null, 'standalone delivery confirmation is silent');
+    assert.equal(replies, 2, 'acknowledgement does not generate another WhatsApp message');
+    assert.equal(calls, 1, 'acknowledgement does not invoke an AI provider');
+
     delete process.env.GROQ_API_KEY;
     process.env.GEMINI_API_KEY = 'must-not-be-used-test-key';
     let ownerReports = 0;

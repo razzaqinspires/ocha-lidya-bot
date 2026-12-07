@@ -5,6 +5,7 @@ import fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildMenuText, getMenuStats } from '../src/core/menu-renderer.js';
+import { isPrivatePluginSourcePath } from '../src/core/private-source-policy.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(root, 'src', 'plugins');
@@ -44,7 +45,10 @@ function readCommandMetadata(file) {
 }
 
 test('public source plugins contribute canonical commands while private .test stays outside the public menu', () => {
-  const plugins = walk(pluginRoot).map(readCommandMetadata).filter(Boolean);
+  const plugins = walk(pluginRoot)
+    .filter(file => !isPrivatePluginSourcePath(path.relative(root, file)))
+    .map(readCommandMetadata)
+    .filter(Boolean);
   const body = buildMenuText({ plugins, config: { mode: 'public', bot: { name: 'Ocha Lidya' } }, prefixes: ['.'] });
   const stats = getMenuStats(plugins);
   assert.ok(plugins.length >= 25, `expected broad public plugin set, found ${plugins.length}`);
@@ -95,7 +99,10 @@ test('private message lab source retains ownerOnly and privateOnly descriptor fl
 });
 
 test('two-repository auto-push control remains owner-private, hidden and collision-free', () => {
-  const plugins = walk(pluginRoot).map(readCommandMetadata).filter(Boolean);
+  const plugins = walk(pluginRoot)
+    .filter(file => !isPrivatePluginSourcePath(path.relative(root, file)))
+    .map(readCommandMetadata)
+    .filter(Boolean);
   const autopush = plugins.find(plugin => plugin.name === 'autopush');
   assert.ok(autopush, 'autopush plugin must be registered');
   assert.deepEqual(autopush.aliases, ['gitpush', 'autogit']);
@@ -114,4 +121,51 @@ test('two-repository auto-push control remains owner-private, hidden and collisi
   assert.deepEqual(collisions, [], 'all canonical commands and aliases must be unique');
   const ownerMenu = buildMenuText({ plugins, config: { mode: 'self', bot: { name: 'Ocha Lidya' } }, prefixes: ['.'] });
   assert.doesNotMatch(ownerMenu, /\.autopush|\.gitpush|\.autogit/i, 'push controls must not appear in any menu');
+});
+
+test('gitpull is a hidden Owner/private command with a single compatibility alias', () => {
+  const plugins = walk(pluginRoot)
+    .filter(file => !isPrivatePluginSourcePath(path.relative(root, file)))
+    .map(readCommandMetadata)
+    .filter(Boolean);
+  const gitpull = plugins.find(plugin => plugin.name === 'gitpull');
+  assert.ok(gitpull, 'gitpull plugin must be registered');
+  assert.deepEqual(gitpull.aliases, ['gitupdate']);
+  assert.equal(gitpull.ownerOnly, true);
+  assert.equal(gitpull.privateOnly, true);
+  assert.equal(gitpull.menuFalse, true);
+  const identifiers = new Map();
+  for (const plugin of plugins) {
+    for (const identifier of [plugin.name, ...(plugin.aliases || [])]) {
+      const key = identifier.toLowerCase();
+      assert.equal(identifiers.has(key), false, `command identifier collision: ${key}`);
+      identifiers.set(key, plugin.name);
+    }
+  }
+  const publicMenu = buildMenuText({
+    plugins,
+    config: { mode: 'public', bot: { name: 'Ocha Lidya' } },
+    prefixes: ['.'],
+  });
+  assert.doesNotMatch(publicMenu, /\.gitpull|\.gitupdate/i);
+});
+
+test('traffic diagnostics stay nested under the existing Owner-private guard command', () => {
+  const guardFile = path.join(pluginRoot, 'owner', 'guard.js');
+  const guard = readCommandMetadata(guardFile);
+  assert.ok(guard, 'guard plugin descriptor must exist');
+  assert.deepEqual(guard.aliases, ['commandguard', 'antispam']);
+  assert.equal(guard.ownerOnly, true);
+  assert.equal(guard.privateOnly, true);
+  assert.match(guard.usage, /traffic/);
+  assert.match(guard.usage, /diagnose/);
+  assert.match(guard.usage, /history/);
+  const plugins = walk(pluginRoot).map(readCommandMetadata).filter(Boolean);
+  for (const name of ['diagnose', 'doctor', 'history']) {
+    assert.equal(
+      plugins.some(plugin => plugin.name === name || plugin.aliases.includes(name)),
+      false,
+      `${name} must not be registered as a standalone command`,
+    );
+  }
 });

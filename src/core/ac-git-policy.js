@@ -5,7 +5,7 @@ const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 export const AC_REPOSITORY = 'razzaqinspires/artificial-consciousness-component';
 export const AC_REMOTE = `https://github.com/${AC_REPOSITORY}.git`;
 export const AC_BRANCH = 'main';
-export const AC_ROOT = path.join(PROJECT_ROOT, '.private', 'artificial-consciousness-component');
+export const AC_ROOT = path.resolve(PROJECT_ROOT, '..', 'artificial-consciousness-component');
 
 export function normalizeAcRemote(value) {
   return String(value || '')
@@ -15,9 +15,8 @@ export function normalizeAcRemote(value) {
 }
 
 /**
- * A Git query inside the AC folder can resolve to the parent Ocha checkout
- * before the nested .git repository exists. That means "not initialized yet",
- * not a conflicting nested repository. Other roots fail closed.
+ * AC is a sibling source base, not a nested Ocha repository. Only its exact
+ * configured root is accepted; the Ocha repository and unrelated roots fail closed.
  */
 export function isExpectedNestedAcGitRoot(foundRoot, { expectedRoot = AC_ROOT, parentRoot = PROJECT_ROOT } = {}) {
   const found = path.resolve(String(foundRoot || ''));

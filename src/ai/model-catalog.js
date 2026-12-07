@@ -1,9 +1,10 @@
+import { runMonitoredBackgroundTask } from '../core/whatsapp-traffic-guard.js';
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import { listProviderModels, providerNames, reloadProviderKeyVault } from './providers.js';
 import { logger } from '../core/logger.js';
 import { resolveDataPath } from '../core/storage-paths.js';
+import { acquireProcessLock, isProcessIdentityVerifiedAlive } from './process-lock.js';
 
 export const MODEL_CATALOG_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const MODEL_POLICY_RESEARCHED_AT = '2026-11-23';
@@ -177,27 +178,10 @@ async function loadCache({ reload = false } = {}) {
 }
 
 async function acquireCatalogLock() {
-  await fs.mkdir(path.dirname(CATALOG_FILE), { recursive: true, mode: 0o700 });
-  try {
-    const handle = await fs.open(LOCK_FILE, 'wx', 0o600);
-    await handle.writeFile(JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }));
-    await handle.close();
-    return async () => {
-      try {
-        await fs.unlink(LOCK_FILE);
-      } catch {}
-    };
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    try {
-      const stat = await fs.stat(LOCK_FILE);
-      if (Date.now() - stat.mtimeMs > LOCK_STALE_MS) {
-        await fs.unlink(LOCK_FILE);
-        return acquireCatalogLock();
-      }
-    } catch {}
-    return null;
-  }
+  return acquireProcessLock(LOCK_FILE, {
+    owner: 'ai-model-catalog-refresh',
+    staleAfterMs: LOCK_STALE_MS,
+  });
 }
 
 async function persistCatalogSnapshot(snapshot) {
@@ -249,8 +233,8 @@ export async function refreshModelCatalog({ force = false, timeoutMs = 10000 } =
   refreshPromise = (async () => {
     let previous = await loadCache({ reload: true });
     if (!force && previous && !isModelCatalogDue(previous.checkedAt)) return previous;
-    const releaseLock = await acquireCatalogLock();
-    if (!releaseLock) return (await loadCache({ reload: true })) || previous;
+    const catalogLock = await acquireCatalogLock();
+    if (!catalogLock) return (await loadCache({ reload: true })) || previous;
     try {
       previous = await loadCache({ reload: true });
       if (!force && previous && !isModelCatalogDue(previous.checkedAt)) return previous;
@@ -295,6 +279,11 @@ export async function refreshModelCatalog({ force = false, timeoutMs = 10000 } =
         sources: Object.fromEntries(providerNames.map(name => [name, MODEL_ACCESS_POLICY[name].docs])),
         providers,
       };
+      if (!(await catalogLock.isOwned())) {
+        const error = new Error('AI model catalog refresh lost its process lock before persistence');
+        error.code = 'MODEL_CATALOG_LOCK_LOST';
+        throw error;
+      }
       await persistCatalogSnapshot(snapshot);
       cachedSnapshot = snapshot;
       cacheLoaded = true;
@@ -312,7 +301,7 @@ export async function refreshModelCatalog({ force = false, timeoutMs = 10000 } =
       logger.info({ checkedAt, intervalHours: 24, providers: summary }, 'AI model catalog refreshed and persisted');
       return snapshot;
     } finally {
-      await releaseLock();
+      await catalogLock.release();
     }
   })().finally(() => {
     refreshPromise = null;
@@ -324,20 +313,46 @@ async function readDetachedWorkerStatus() {
   try {
     const status = JSON.parse(await fs.readFile(WORKER_STATUS_FILE, 'utf8'));
     const pid = Number(status?.pid);
-    let processAlive = false;
-    if (Number.isInteger(pid) && pid > 0) {
-      try {
-        process.kill(pid, 0);
-        processAlive = true;
-      } catch (error) {
-        processAlive = error.code === 'EPERM';
-      }
-    }
+    const processAlive = Boolean(
+      status.processIdentity?.startTicks !== undefined &&
+      (await isProcessIdentityVerifiedAlive({ pid, processIdentity: status.processIdentity })),
+    );
     const heartbeatAt = Date.parse(status?.heartbeatAt || '');
-    const heartbeatFresh = Number.isFinite(heartbeatAt) && Date.now() - heartbeatAt < 3 * 60_000;
-    return { ...status, active: Boolean(status?.active && processAlive && heartbeatFresh) };
+    const heartbeatFresh = Number.isFinite(heartbeatAt) && Date.now() - heartbeatAt < 90_000;
+    const healthy = Boolean(
+      status?.lifecycle === 'HEALTHY' &&
+      status?.healthy === true &&
+      status?.schedulerActive === true &&
+      processAlive &&
+      heartbeatFresh,
+    );
+    const effectiveLifecycle = !processAlive
+      ? 'STALE_PROCESS_GONE'
+      : !heartbeatFresh
+        ? 'STALE_HEARTBEAT'
+        : healthy
+          ? 'HEALTHY'
+          : 'DEGRADED';
+    return {
+      ...status,
+      recordedLifecycle: status.lifecycle || 'UNKNOWN',
+      lifecycle: effectiveLifecycle,
+      processAlive,
+      heartbeatFresh,
+      healthy,
+      active: healthy,
+    };
   } catch {
-    return { active: false, pid: null, heartbeatAt: null, nextRunAt: null };
+    return {
+      active: false,
+      healthy: false,
+      processAlive: false,
+      pid: null,
+      heartbeatAt: null,
+      nextRunAt: null,
+      lifecycle: 'NOT_STARTED',
+      recordedLifecycle: 'NOT_STARTED',
+    };
   }
 }
 
@@ -352,8 +367,11 @@ export async function getModelCatalogStatus() {
       active: schedulerActive || worker.active,
       mode: worker.active ? (schedulerActive ? 'detached-worker + in-process' : 'detached-worker') : 'in-process',
       workerActive: worker.active,
+      workerHealthy: worker.healthy,
+      workerProcessAlive: worker.processAlive,
+      workerLifecycle: worker.lifecycle || 'UNKNOWN',
       workerPid: worker.active ? worker.pid : null,
-      workerHeartbeatAt: worker.active ? worker.heartbeatAt : null,
+      workerHeartbeatAt: worker.heartbeatAt || null,
       nextRunAt: schedulerNextRunAt || worker.nextRunAt || null,
       retryMinutes: SCHEDULER_RETRY_MS / 60_000,
     },
@@ -402,7 +420,7 @@ function scheduleModelCatalogTimer(delayMs) {
   schedulerNextRunAt = new Date(Date.now() + delay).toISOString();
   schedulerTimer = setTimeout(() => {
     schedulerTimer = null;
-    void runScheduledCatalogRefresh('timer');
+    void runMonitoredBackgroundTask('ai-model-catalog-refresh', () => runScheduledCatalogRefresh('timer'));
   }, delay);
   if (!schedulerKeepAlive) schedulerTimer.unref?.();
 }
@@ -470,7 +488,7 @@ export async function startModelCatalogScheduler({
     if (awaitInitialRefresh) await runScheduledCatalogRefresh('startup');
     else {
       // Non-blocking: WhatsApp startup must not wait for provider metadata APIs.
-      void runScheduledCatalogRefresh('startup');
+      void runMonitoredBackgroundTask('ai-model-catalog-refresh', () => runScheduledCatalogRefresh('startup'));
     }
   } else {
     scheduleModelCatalogTimer(getNextModelCatalogDelay(cachedSnapshot));
@@ -486,8 +504,11 @@ export async function startModelCatalogScheduler({
 
 /** Trigger an immediate metadata-only refresh after owner key changes. */
 export function triggerModelCatalogRefresh(reason = 'credentials-changed') {
-  if (!schedulerActive) return refreshModelCatalog({ force: true });
-  return runScheduledCatalogRefresh(reason, { force: true });
+  if (!schedulerActive)
+    return runMonitoredBackgroundTask('ai-model-catalog-refresh', () => refreshModelCatalog({ force: true }));
+  return runMonitoredBackgroundTask('ai-model-catalog-refresh', () =>
+    runScheduledCatalogRefresh(reason, { force: true }),
+  );
 }
 
 export function stopModelCatalogScheduler() {

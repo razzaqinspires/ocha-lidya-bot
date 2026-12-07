@@ -3,7 +3,7 @@
   "nadi": {
     "repositoryUrl": "https://github.com/razzaqinspires/artificial-consciousness-component",
     "ref": "16c2fa6e1b500745f260bcf091284a6e18726883",
-    "sourceDir": ".private/artificial-consciousness-component",
+    "sourceDir": "../artificial-consciousness-component",
     "update": false,
     "port": 18765,
     "heartbeatMs": 1000

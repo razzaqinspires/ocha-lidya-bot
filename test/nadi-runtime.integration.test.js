@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const componentRoot = path.join(root, '.private', 'artificial-consciousness-component');
+const componentRoot = path.resolve(root, '..', 'artificial-consciousness-component');
 
 async function freePort() {
   const server = net.createServer();
@@ -44,6 +44,12 @@ test('Ocha NADI client connects to the separate AC component over loopback HTTP 
   const program = `
     import assert from 'node:assert/strict';
     const runtime = await import(${JSON.stringify(clientUrl)});
+    const nativeFetch = globalThis.fetch;
+    const perceptionRequests = [];
+    globalThis.fetch = async (url, options) => {
+      if (String(url).endsWith('/v1/perceive')) perceptionRequests.push(JSON.parse(options.body));
+      return nativeFetch(url, options);
+    };
     try {
       const started = await runtime.startConsciousnessRuntime();
       assert.equal(started.ready, true, started.lastError || 'NADI did not become ready');
@@ -52,6 +58,7 @@ test('Ocha NADI client connects to the separate AC component over loopback HTTP 
       const percept = await runtime.perceiveConsciousness({ senderId: 'test-user-01', message: 'Aku sangat senang, terima kasih. Ini berhasil dengan baik.', consentGranted: true });
       assert.equal(percept.status, 'ok');
       assert.equal(percept.cycle.committed_block_index, null);
+      assert.equal(perceptionRequests[0]?.persist_stimulus, false, 'Ocha explicitly requests non-persistent NADI perception');
       const status = await runtime.readConsciousnessStatus();
       assert.ok(status.kernel_version === '2.1.2');
       assert.equal(typeof status.heartbeat?.running, 'boolean');
@@ -79,6 +86,7 @@ test('Ocha NADI client connects to the separate AC component over loopback HTTP 
         promptTelemetry: prompt.includes('EXTERNAL RUNTIME TELEMETRY')
       }));
     } finally {
+      globalThis.fetch = nativeFetch;
       await runtime.stopConsciousnessRuntime();
     }
   `;
