@@ -1,3 +1,15 @@
+## v1.10.81 candidate — rental scheduler and WhatsApp liveness visibility (not released)
+
+This source candidate extends the existing rental maintenance log with separate Node-process and WhatsApp transport status. The bot is reported `ACTIVE` only when the application connection is `open` and the native Baileys WebSocket is verified open; reconnecting, offline, degraded and unknown states are distinct. Rental expiry/quota reconciliation remains available offline, while WhatsApp-dependent reminders and membership actions are gated until transport readiness is proven. The existing Owner-private `.rentals status` view exposes the last runtime and queue summary. No command, alias, provider, serializer or database schema is added or changed. Focused tests: 10/10 passed. This is not a release or VPS deployment; package metadata remains `1.10.77` pending repository reconciliation and release approval. See [`docs/RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md`](docs/RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md).
+
+## v1.10.80 candidate — guarded runtime supervisor and safe terminal update (not released)
+
+This candidate adds a finite PM2 supervisor CLI backed by Linux process identity, the existing Ocha single-instance lock, and PM2 inventory. PM2 remains the only resident process supervisor; the CLI does not add a daemon or restart a healthy instance. It also adds `npm run update:check` and `npm run update`, which require a clean canonical `main` checkout, a stopped Ocha/PM2 process, a newer fast-forward release, an unchanged dependency contract, a retained Git bundle backup, and post-update validation. The updater does not install dependencies or restart Ocha. The existing online Owner `.gitpull` path remains separately coordinated with both auto-push lanes and the source watcher. See [`docs/RUNTIME_SUPERVISOR_AND_UPDATE_1.10.80.md`](docs/RUNTIME_SUPERVISOR_AND_UPDATE_1.10.80.md) and [`docs/architecture/PROCESS_SUPERVISOR_AND_UPDATE.md`](docs/architecture/PROCESS_SUPERVISOR_AND_UPDATE.md). This is a local candidate based on supplied v1.10.77 source plus the v1.10.78/v1.10.79 candidate changes; `package.json` remains `1.10.77` pending source reconciliation and release approval.
+
+## v1.10.79 candidate — connection incident journal and auth path validation (not released)
+
+A local candidate adds a bounded, privacy-minimized JSONL journal for WhatsApp disconnect and authentication-quarantine events. The journal rotates at 512 KiB, retains three archives, and is readable through `npm run wa:incidents`. Auth recovery now rejects a symlink/non-file recovery ledger and rejects overlap between the ledger and auth directory. The existing 401-only quarantine policy and credential preservation for other disconnect codes remain unchanged. Focused validation is documented in [`docs/WHATSAPP_INCIDENT_JOURNAL_1.10.79.md`](docs/WHATSAPP_INCIDENT_JOURNAL_1.10.79.md) and [`docs/RELEASE_REPORT_1.10.79_CANDIDATE.md`](docs/RELEASE_REPORT_1.10.79_CANDIDATE.md). This is a local candidate, not a published release; the package version remains 1.10.77 pending source reconciliation.
+
 # Ocha Lidya WhatsApp Bot
 
 ## Ocha v1.10.77 — WhatsApp runtime reliability and self-recovery
@@ -7,6 +19,10 @@ This release adds a transport-level watchdog that checks the actual Baileys WebS
 The local Linux NADI launcher now uses an Ocha-side parent-death wrapper so a locally spawned NADI child does not remain detached after its owning Node process exits. AC v2.1.2 Python source and NADI HTTP API v1 remain unchanged. A single-instance PM2 profile and `sh scripts/pm2-start.sh` are included for process supervision. PM2's saved process list still needs the hosting provider's boot/startup hook to launch the daemon after a host reboot; systemd is not assumed.
 
 See [`docs/WHATSAPP_RUNTIME_RELIABILITY_1.10.77.md`](docs/WHATSAPP_RUNTIME_RELIABILITY_1.10.77.md), [`docs/PROCESS_SUPERVISION_PM2.md`](docs/PROCESS_SUPERVISION_PM2.md), [`docs/UPGRADE_TO_1.10.77.md`](docs/UPGRADE_TO_1.10.77.md), [`docs/SOURCE_COMPONENT_INDEX_1.10.77.md`](docs/SOURCE_COMPONENT_INDEX_1.10.77.md), and [`docs/RELEASE_REPORT_1.10.77.md`](docs/RELEASE_REPORT_1.10.77.md). Live VPS/WhatsApp behavior remains NOT_VERIFIED.
+
+## v1.10.78 candidate — watchdog closed-state precedence correction (not released)
+
+A focused regression correction is prepared for the v1.10.77 watchdog policy. Explicit native WebSocket `closing/closed` state is now evaluated before a stale application-level `connecting` state, so the five-second close grace is not delayed by the longer 75-second connecting timeout. The runtime status also preserves sanitized disconnect diagnostics to make a later incident easier to investigate. The candidate is validated locally (34 focused tests, 372 JavaScript syntax checks, 201 Markdown link checks, and publication audit); full dependency-backed checks and live VPS/WhatsApp tests remain unverified. This is not yet a GitHub-main release and must not be deployed over a Git checkout without source reconciliation. See [`docs/WHATSAPP_RUNTIME_RELIABILITY_1.10.77.md`](docs/WHATSAPP_RUNTIME_RELIABILITY_1.10.77.md).
 
 ## Previous release — Ocha v1.10.76 Owner-controlled Git pull with auto-push maintenance lock
 
@@ -1052,3 +1068,7 @@ flowchart LR
 ```
 
 The model server remains dormant during startup. AC mood values are derived operational indicators; they are not clinical scales or evidence of subjective experience.
+
+### v1.10.80 candidate — complete operator package
+
+The complete confidential operator bundle and its per-file SHA-256 manifest are described in [`docs/UPGRADE_TO_1.10.80_CANDIDATE.md`](docs/UPGRADE_TO_1.10.80_CANDIDATE.md) and [`docs/OCHA_OPERATOR_BUNDLE_MANIFEST_1.10.80.json`](docs/OCHA_OPERATOR_BUNDLE_MANIFEST_1.10.80.json). The independent AC v2.1.2 companion is delivered separately. This candidate is not yet approved or deployed.

@@ -50,3 +50,21 @@ The operator VPS stored a model-catalog worker record with `lifecycle: HEALTHY`,
 The local NADI Python process is now launched through an Ocha-side Linux parent-death adapter. The wrapper uses the kernel parent-death signal and verifies parent PID/start ticks; it is not embedded into AC Python modules. `OCHA_COMPONENT_RELEASE.json` and paired changelog metadata advance compatibility to Ocha v1.10.77.
 
 AC Python source, equations, state models, interoception, affect, neuromodulation, deliberation, memory ledger, heartbeat implementation and NADI HTTP API v1 remain unchanged. This release does not claim subjective consciousness. The parent-death test runs against the wrapper and does not substitute for a production NADI observation.
+
+## v1.10.79 candidate maintenance review
+
+- **Subsystems reviewed:** NADI heartbeat/lifecycle boundary, INTEROCEPTION, RASA, NEURO, KEHENDAK, MIMPI, DIRI/PANGGUNG, and AC memory/metrics were checked at the integration-contract level.
+- **Finding:** the new WhatsApp incident journal records only transport/auth lifecycle metadata and is not a cognitive stimulus. It does not call NADI, persist raw chat text, or feed operational disconnects into synthetic affect or memory.
+- **Change to AC source:** none. AC v2.1.2 Python files, equations, heartbeat oscillator, state models, and memory ledger remain unchanged.
+- **Expected impact:** no direct change to AC computational behavior; Ocha operators gain better evidence about WhatsApp transport availability, independently of NADI health.
+- **Test status:** Python compilation passed; AC core self-test 8/8, privacy/scope/sidecar 5/5, and extended lifecycle/stability 10/10 passed. No new AC test or metric improvement is claimed.
+- **Limitations:** WhatsApp journal events do not measure NADI heartbeat jitter, cognitive tick latency, memory integrity, or subjective awareness.
+
+## v1.10.81 candidate Artificial Consciousness Maintenance Report
+
+- **Subsystem reviewed:** Ocha-side NADI process/client lifecycle in `src/runtime/consciousness-runtime.js`, including external component resolution, health verification, heartbeat start/stop, status polling and shutdown ownership. The paired AC source modules `ac/kernel.py`, `ac/nadi.py`, `ac/intero.py`, `ac/rasa.py`, `ac/neuro.py`, `ac/kehendak.py`, `ac/mimpi.py`, `ac/diri.py`, `ac/panggung.py`, `ac/metrics.py`, and `ac/ingat.py` were inventoried/reviewed for boundary impact.
+- **Finding:** the rental scheduler is a WhatsApp transport-dependent background service. Its log telemetry must not be conflated with NADI heartbeat or cognitive state. No rental log field is sent to NADI, and no WhatsApp disconnect or membership queue data is persisted as AC affect or memory input.
+- **Changes to AC source/formulas/API:** none. AC remains v2.1.2, NADI HTTP API remains v1, and the paired AC source is kept untouched.
+- **Expected impact:** Ocha process/socket observability improves independently of AC; no AC computational behavior is claimed to change.
+- **Tests on the supplied component snapshot:** Python compile passed; self-test 8/8; privacy/scope/sidecar tests 5/5; extended stability/lifecycle tests 10/10.
+- **Limitations:** these are local source tests, not live NADI/VPS heartbeat observations. No result implies subjective consciousness.

@@ -1,3 +1,48 @@
+## 2026-12-08 — v1.10.81 candidate: rental lifecycle runtime observability
+
+- Add a conservative projection of the existing WhatsApp runtime snapshot to each rental maintenance cycle. Process liveness and WhatsApp socket state are reported separately.
+- Keep local tenant/order/quota reconciliation independent from WhatsApp connectivity, while gating reminders and membership actions on application `open` plus native WebSocket `OPEN`.
+- Report queued membership work and distinguish connecting, inactive, degraded, unknown, missing-socket and missing-membership-API states. No blind retry or queue mutation occurs when transport is unavailable.
+- Extend the existing Owner-private `.rentals status` response. No new command, alias, provider, serializer contract or database schema.
+- Focused tests: 10/10 passed; combined rental/WhatsApp regression: 40/40 passed. Full direct Node suite: 602 total / 594 passed / 1 pre-existing private-source layout failure / 7 skipped; the sole failure is `src/plugins/owner/message-lab.js` present in the public tree despite its private-only policy/test. NADI/component tests pass 3/3 with the required temporary sibling-path link. Syntax: 384 JavaScript files; documentation: 212 Markdown files; publication audit: 699 inventoried / 636 public candidates / 63 private exclusions; private-runtime integrity: 4/4. AC Python compile, self-test 8/8, privacy/scope 5/5, extended lifecycle/stability 10/10 passed. Live VPS/WhatsApp verification remains unavailable. Candidate is not released or deployed; package version remains 1.10.77.
+- See `RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md`.
+
+## 2026-12-07 — v1.10.80 candidate: runtime supervisor and safe update transaction
+
+- Added finite PM2 supervisor inspection/start policy, Linux process identity cross-checks, and a Git fast-forward update transaction with backup bundle, validation and verified rollback gate.
+- Added `npm run runtime:supervisor`, `npm run start:supervised`, `npm run update:check`, and `npm run update`. The terminal updater refuses active Ocha instances and stale/older remotes; online `.gitpull` remains separate.
+- Package version remains 1.10.77 pending canonical Git source reconciliation and release approval. Full host deployment is not claimed.
+
+## Ocha v1.10.80 candidate — runtime supervisor and transactional terminal update — 2026-12-07
+
+- Add `src/runtime/process-inspection.js` to inspect Linux `/proc` identity, the existing runtime lock and PM2 process inventory without mutating runtime state.
+- Add a finite guarded PM2 supervisor CLI. It detects duplicate/unmanaged Ocha processes, refuses unverifiable locks and leaves a healthy verified process running. PM2 remains the only resident supervisor.
+- Add `npm run update:check` and `npm run update` with canonical repository/branch, clean tree, stopped runtime/PM2, strictly newer version, fast-forward ancestry and dependency-contract gates.
+- Create a mode-0600 pre-update Git bundle; after merge run syntax, Node tests, documentation, publication and private-runtime integrity validation. Roll back only to the exact previous HEAD when the failed post-update state is verified.
+- Do not install dependencies automatically, restart Ocha, reset credentials/sessions/data, or bypass online `.gitpull` auto-push/source-watcher locks.
+- No WhatsApp command/alias, serializer, AI provider, database schema, NADI API or AC Python source change. AC v2.1.2 is paired by metadata only.
+- Local candidate only. Package version remains 1.10.77; remote GitHub main is older and terminal update is expected to reject downgrade attempts.
+- See `RUNTIME_SUPERVISOR_AND_UPDATE_1.10.80.md`, `RELEASE_REPORT_1.10.80_CANDIDATE.md`, and `SOURCE_COMPONENT_INDEX_1.10.80.md`.
+
+## v1.10.79 candidate — WhatsApp incident journal and authentication path validation — 2026-12-07
+
+- Add a bounded JSONL incident journal for WhatsApp disconnect and authentication-quarantine lifecycle events, with allow-listed fields, private file permissions, serialized appends, fsync, 512 KiB rotation and three retained archives.
+- Add the read-only operator script `npm run wa:incidents`; no WhatsApp command or alias is registered.
+- Reject a symlink/non-regular recovery-ledger file before reading it and reject overlap between the ledger path and auth directory.
+- Preserve the existing explicit 401-only auth quarantine, cooldown, timestamped full-directory backup, and auth preservation for other disconnect codes.
+- No AC algorithm, NADI HTTP API, database schema, serializer, provider order, or WhatsApp message behavior changed. AC v2.1.2 remains independent; only compatibility metadata is paired to the candidate Ocha version.
+- Local candidate only. Package manifest remains 1.10.77; GitHub publication, full test suite, live VPS and WhatsApp behavior are not verified.
+- See `WHATSAPP_INCIDENT_JOURNAL_1.10.79.md`, `UPGRADE_TO_1.10.79_CANDIDATE.md`, and `RELEASE_REPORT_1.10.79_CANDIDATE.md`.
+
+## v1.10.78 candidate — WhatsApp watchdog close-state precedence and disconnect diagnostics
+
+- Fix watchdog policy ordering so explicit native WebSocket `closing/closed` state is evaluated before a stale application-level `connecting` state. A socket already closing now enters the five-second grace instead of waiting for the 75-second connecting timeout.
+- Add a regression test for `connectionState=connecting` while native WebSocket `readyState=2`; recovery becomes eligible at the bounded closed-socket grace, not the longer connecting timeout.
+- Preserve allow-listed Baileys disconnect diagnostics (`disconnectReason`, `location`, `errorName`, `payloadMessage`) in the redacted live runtime status alongside the status code and bounded message.
+- Keep null disconnect codes as null; do not serialize missing values as numeric zero.
+- No command, alias, provider, serializer, database or AC/NADI source changes. NADI heartbeat remains an independent process-health signal.
+- Candidate only: GitHub `main` and the live VPS were not reconciled with this source-only ZIP; do not deploy this overlay until the repository/working-tree diff is reviewed.
+
 ## v1.10.77 — WhatsApp runtime reliability and self-recovery — 2026-12-06
 
 - Add a 15-second Baileys WebSocket watchdog with bounded recovery for stuck CONNECTING, OPEN/transport mismatch and a closed socket still attached. Idle message streams are not treated as failures.

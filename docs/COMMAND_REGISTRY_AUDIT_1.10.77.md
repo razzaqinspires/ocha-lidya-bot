@@ -34,3 +34,7 @@ Usage: `.gitpull`, `.gitpull status`. Alias `.gitupdate` maps to the same descri
 - `.guard` and `.gitpull` metadata remain unchanged.
 - New npm scripts: `runtime:status` and `start:supervised`; neither is a chat command.
 - Existing normalized command/alias collision audit is retained from v1.10.76; no command registry mutations were made in this release.
+
+## v1.10.81 candidate — existing rental status output extension
+
+The existing Owner-only, private-only `.rentals` descriptor and its aliases remain unchanged. Its existing `status` branch now reports the scheduler's latest verified WhatsApp status, socket/reconnect/intervention projection, cycle timing and membership queue summary. This is an output extension of an existing command, not a new command or alias. No collision scan inputs or plugin descriptors were changed. Candidate details: [`RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md`](RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md).

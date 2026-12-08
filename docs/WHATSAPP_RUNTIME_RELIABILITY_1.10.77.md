@@ -54,3 +54,15 @@ Source status: `IMPLEMENTED` / `TESTED` in the release workspace. VPS installati
 ## Watchdog close confirmation regression fix
 
 Baileys `sock.end()` is event-driven and its return value is not treated as a Promise for socket closure. Before asking Baileys to end an unhealthy socket, the watchdog registers a temporary `connection.update` listener and waits up to five seconds for the actual `close` event. If the event is observed, the existing close handler owns detachment and reconnect policy. If it is not observed, the runtime enters Owner intervention and does not create a second socket. Regression tests cover both an `undefined` return from `sock.end()` followed by `close`, and a missing close event.
+
+## Watchdog closed-state precedence correction — candidate v1.10.78
+
+A regression review found that the policy previously evaluated a stale application-level `connecting` state before explicit native WebSocket `closing/closed` flags. In that mismatch, the transport could wait for the 75-second CONNECTING timeout instead of the intended five-second closed-transport grace. The policy now prioritizes native `isClosing`/`isClosed` evidence, then evaluates CONNECTING and OPEN-state mismatch. It still requires the close-event confirmation before a replacement socket is created.
+
+The disconnect-status projection now retains the existing sanitized Baileys diagnostic fields (`disconnectReason`, `location`, `errorName`, and `payloadMessage`) in addition to the status code and bounded message. Null status codes remain null rather than being coerced to zero. These fields do not include credentials, JIDs or message bodies.
+
+Focused regression validation on the source snapshot: `node --test test/whatsapp-runtime-policy.test.js test/whatsapp-runtime-status.test.js test/whatsapp-auth-recovery.test.js test/connection-policy.test.js` — 34 tests expected after this candidate patch. Live VPS transport, PM2 and WhatsApp account state remain NOT_VERIFIED.
+
+## Rental scheduler observability correction — candidate v1.10.81
+
+The existing rental maintenance scheduler now projects the same in-process WhatsApp runtime snapshot into its completion log. This distinguishes `process.status=RUNNING` from `whatsapp.botStatus=ACTIVE|CONNECTING|INACTIVE|DEGRADED|UNKNOWN`. `ACTIVE` requires application `open`, a present active socket and native WebSocket `OPEN`. No inbound-message threshold is used. The scheduler still performs local rental reconciliation offline, but sends no rental reminder and performs no membership mutation until the transport is verified active. Membership queue size and explicit skip reason are included in the log. The existing Owner `.rentals status` view exposes the same last-cycle projection. No new command, alias, provider, serializer or database schema is added. Focused candidate tests: 10/10 pass; production behavior remains `NOT_VERIFIED`. See [`RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md`](RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md).

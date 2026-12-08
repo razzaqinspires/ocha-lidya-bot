@@ -116,6 +116,7 @@ import {
   DEFAULT_WHATSAPP_WATCHDOG_INTERVAL_MS,
 } from './core/whatsapp-runtime-policy.js';
 import { writeWhatsAppRuntimeStatus } from './runtime/whatsapp-runtime-status.js';
+import { appendWhatsAppIncident, flushWhatsAppIncidentJournal } from './runtime/whatsapp-incident-journal.js';
 
 setOutgoingMessageObserver(observeOutgoingMessage);
 
@@ -266,7 +267,7 @@ function setWhatsAppInterventionRequired(reason, statusCode = null) {
   whatsappInterventionRequired = {
     active: true,
     reason: String(reason || 'owner_intervention_required').slice(0, 160),
-    statusCode: Number.isFinite(Number(statusCode)) ? Number(statusCode) : null,
+    statusCode: statusCode == null ? null : Number.isFinite(Number(statusCode)) ? Number(statusCode) : null,
     at: new Date().toISOString(),
   };
 }
@@ -321,6 +322,12 @@ function persistWhatsAppRuntimeStatus(reason = 'heartbeat') {
       ),
     );
   return whatsappStatusWriteQueue;
+}
+
+function recordWhatsAppIncident(event, fields = {}) {
+  void appendWhatsAppIncident({ event, ...fields }).catch(error => {
+    logger.warn({ event, code: error?.code || error?.name || 'UNKNOWN' }, 'WhatsApp incident journal append failed');
+  });
 }
 
 async function recoverUnhealthyWhatsAppSocket({ sock, health }) {
@@ -856,6 +863,7 @@ async function persistCleanPairingState(state, saveCreds, statusCode) {
 async function quarantineInvalidSessionAndReconnect({ code = 401, diagnostics = {} } = {}) {
   if (authRecoveryInFlight) return;
   authRecoveryInFlight = true;
+  recordWhatsAppIncident('auth_quarantine_started', { statusCode: code, reason: 'explicit_logged_out_recovery' });
   try {
     await credsSaveQueue;
     if (restarting || shutdownInProgress || activeSocket) return;
@@ -867,6 +875,7 @@ async function quarantineInvalidSessionAndReconnect({ code = 401, diagnostics = 
       allowedRoot: process.cwd(),
     });
     if (!result.quarantined) {
+      recordWhatsAppIncident('auth_quarantine_blocked', { statusCode: code, reason: result.reason });
       setWhatsAppInterventionRequired(`whatsapp_auth_recovery_blocked:${result.reason || 'unknown'}`, code);
       await persistWhatsAppRuntimeStatus('intervention-required-auth');
       logger.error(
@@ -882,6 +891,7 @@ async function quarantineInvalidSessionAndReconnect({ code = 401, diagnostics = 
       return;
     }
     invalidSessionRecoveryUsed = true;
+    recordWhatsAppIncident('auth_quarantine_completed', { statusCode: code, reason: result.reason });
     logger.warn(
       {
         authDir: AUTH_DIR,
@@ -893,6 +903,11 @@ async function quarantineInvalidSessionAndReconnect({ code = 401, diagnostics = 
     );
     scheduleReconnect(0);
   } catch (error) {
+    recordWhatsAppIncident('auth_quarantine_failed', {
+      statusCode: code,
+      reason: error?.code || 'quarantine_error',
+      errorName: error?.name,
+    });
     setWhatsAppInterventionRequired('whatsapp_auth_quarantine_failed_credentials_preserved', code);
     await persistWhatsAppRuntimeStatus('intervention-required-auth-error');
     logger.error(
@@ -1209,12 +1224,18 @@ async function start() {
         const diagnostics = getDisconnectDiagnostics(disconnectError, code);
         whatsappLastDisconnect = {
           at: new Date().toISOString(),
-          statusCode: Number.isFinite(Number(code)) ? Number(code) : null,
-          errorName: String(disconnectError?.name || 'Error').slice(0, 80),
+          ...diagnostics,
+          statusCode: code == null ? null : Number.isFinite(Number(code)) ? Number(code) : null,
           message: String(disconnectError?.message || 'connection_closed')
             .replace(/[\r\n]+/g, ' ')
             .slice(0, 180),
         };
+        recordWhatsAppIncident('connection_closed', {
+          statusCode: code,
+          generation,
+          reason: diagnostics?.disconnectReason || diagnostics?.location || 'connection_closed',
+          errorName: disconnectError?.name,
+        });
         void persistWhatsAppRuntimeStatus('connection-closed');
         logger.warn(
           {
@@ -1457,6 +1478,14 @@ async function shutdownRuntime(signal, exitCode = 0) {
     logger.warn({ message: error.message }, 'WhatsApp traffic audit could not be flushed during shutdown');
   }
   try {
+    await flushWhatsAppIncidentJournal();
+  } catch (error) {
+    logger.warn(
+      { code: error?.code || error?.name || 'UNKNOWN' },
+      'WhatsApp incident journal could not be flushed during shutdown',
+    );
+  }
+  try {
     await runtimeLock.release();
   } catch (error) {
     logger.error({ message: error.message }, 'Runtime instance lock release failed');
@@ -1504,7 +1533,12 @@ start()
         },
         {
           name: 'Rental expiry scheduler',
-          run: () => startRentalScheduler(() => activeSocket, { intervalMs: 60_000, runImmediately: true }),
+          run: () =>
+            startRentalScheduler(() => activeSocket, {
+              intervalMs: 60_000,
+              runImmediately: true,
+              getRuntimeStatus: () => currentWhatsAppRuntimeSnapshot(),
+            }),
         },
         {
           name: 'Rental dashboard API',

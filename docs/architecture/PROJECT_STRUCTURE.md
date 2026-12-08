@@ -253,3 +253,9 @@ flowchart TD
   OCHA --> PARENT[NADI parent guard]
   PARENT --> NADI[Independent AC/NADI process]
 ```
+
+## Rental lifecycle observability
+
+The rental scheduler is owned by `src/rental/runtime.js` and is started as an optional background service from `src/index.js`. It consumes the existing `currentWhatsAppRuntimeSnapshot()` callback; it does not open a separate socket. The scheduler continues local expiry/order/quota reconciliation while disconnected but supplies a socket to reminder and membership side effects only when the application connection and native WebSocket are both confirmed open. `src/rental/dashboard-actions.js` keeps queued membership operations pending and records an explicit skip reason while disconnected. The existing Owner-private `.rentals status` surface reads the latest scheduler projection from `getRentalSchedulerStatus()`.
+
+See [`../RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md`](../RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md) for state definitions, source/test index and limitations. This is a source candidate; package version remains 1.10.77 and live VPS behavior is not verified.
