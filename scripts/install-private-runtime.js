@@ -25,12 +25,9 @@ try {
 const bundledReal = await fs.realpath(bundledRoot).catch(() => null);
 const isBundled = bundledReal && source === bundledReal;
 const relative = path.relative(root, source);
-const isInsideRoot =
-  relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
+const isInsideRoot = relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
 if (isInsideRoot && !isBundled) {
-  throw new Error(
-    'Refusing an arbitrary private runtime path inside the public checkout. Use the exact ignored .private/ocha-private-runtime directory or store external source outside this checkout.',
-  );
+  throw new Error('Refusing an arbitrary private runtime path inside the public checkout. Use the exact ignored .private/ocha-private-runtime directory or store external source outside this checkout.');
 }
 
 const packageJson = JSON.parse(await fs.readFile(path.join(source, 'package.json'), 'utf8'));
@@ -42,13 +39,9 @@ const requiredPaths = [
   'src/lib/helpers.js',
   'src/lib/freply.js',
   'src/lib/serializ_simple.js',
-  'src/plugins/owner/message-lab.js',
+  'src/plugins/owner/message-lab.js'
 ];
-if (
-  integrity.package !== packageJson.name ||
-  integrity.version !== packageJson.version ||
-  !Array.isArray(integrity.files)
-) {
+if (integrity.package !== packageJson.name || integrity.version !== packageJson.version || !Array.isArray(integrity.files)) {
   throw new Error('Private runtime manifest does not match package metadata.');
 }
 const bySourcePath = new Map(integrity.files.map(item => [item.sourcePath, item]));
@@ -59,11 +52,9 @@ for (const relativePath of requiredPaths) {
   const item = bySourcePath.get(relativePath);
   for (const candidate of [item.runtimePath, item.originalPath]) {
     const file = path.resolve(source, candidate);
-    if (!file.startsWith(`${source}${path.sep}`))
-      throw new Error(`Private package manifest path escaped package root: ${candidate}`);
+    if (!file.startsWith(`${source}${path.sep}`)) throw new Error(`Private package manifest path escaped package root: ${candidate}`);
     const realFile = await fs.realpath(file);
-    if (!realFile.startsWith(`${source}${path.sep}`))
-      throw new Error(`Private package symlink escaped package root: ${candidate}`);
+    if (!realFile.startsWith(`${source}${path.sep}`)) throw new Error(`Private package symlink escaped package root: ${candidate}`);
     const data = await fs.readFile(realFile);
     const digest = createHash('sha256').update(data).digest('hex');
     if (digest !== item.sha256 || data.byteLength !== item.sizeBytes) {
@@ -72,9 +63,7 @@ for (const relativePath of requiredPaths) {
   }
 }
 
-console.log(
-  `Private runtime package verified: ${packageJson.name}@${packageJson.version} (${requiredPaths.length} immutable source modules).`,
-);
+console.log(`Private runtime package verified: ${packageJson.name}@${packageJson.version} (${requiredPaths.length} immutable source modules).`);
 if (verifyOnly) process.exit(0);
 if (isBundled) {
   console.log('Private runtime is bundled under ignored .private/; no npm package copy is required.');
@@ -87,7 +76,7 @@ const result = spawnSync(npm, ['install', '--ignore-scripts', '--no-save', '--pa
   cwd: root,
   stdio: 'inherit',
   timeout: 180_000,
-  env: process.env,
+  env: process.env
 });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status || 1);

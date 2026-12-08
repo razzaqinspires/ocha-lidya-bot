@@ -2,11 +2,10 @@ export function classifyRuntimeSupervisor({
   pm2Entries = [],
   hostProcesses = [],
   hostScanComplete = true,
-  runtimeLock = { state: 'absent' },
+  runtimeLock = { state: 'absent' }
 } = {}) {
   if (!hostScanComplete) return { action: 'blocked', reason: 'host_process_scan_incomplete' };
-  if (!Array.isArray(pm2Entries) || !Array.isArray(hostProcesses))
-    return { action: 'blocked', reason: 'supervisor_inventory_invalid' };
+  if (!Array.isArray(pm2Entries) || !Array.isArray(hostProcesses)) return { action: 'blocked', reason: 'supervisor_inventory_invalid' };
   if (pm2Entries.length > 1) return { action: 'blocked', reason: 'multiple_pm2_app_entries' };
   if (hostProcesses.length > 1) return { action: 'blocked', reason: 'multiple_ocha_host_processes' };
   if (!runtimeLock || ['invalid', 'unknown'].includes(runtimeLock.state)) {

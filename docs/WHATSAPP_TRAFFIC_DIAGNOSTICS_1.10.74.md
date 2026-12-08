@@ -25,14 +25,14 @@ The parser also accepts `doctor` as the second token (`.guard traffic doctor`). 
 
 ## Diagnostic interpretation
 
-| State                               | Meaning                                                                      | Recommended response                                                   |
-| ----------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `ACTIVE` + connection `OPEN`        | No current manual pause or circuit is present                                | Test one low-volume command; inspect history if blocked                |
-| `MANUAL PAUSE`                      | Owner or access-denied pause remains active                                  | Review pause kind/reason and recent event before explicit resume       |
-| `CIRCUIT OPEN`                      | Rate-limit cooldown is active                                                | Wait for cooldown and correct the rate-limit cause; do not force sends |
-| Guard `ACTIVE` + connection `CLOSE` | Guard is not pausing traffic; socket lifecycle is the likely area to inspect | Review `connection.update`, socket generation and reconnect logs       |
-| `CONNECTING`                        | Socket is not yet ready for normal outbound delivery                         | Wait for `OPEN`, then test one command                                 |
-| `legacy_unknown`                    | Old state had an active pause but did not persist its source classification  | Use audit history if available; do not guess the original cause        |
+| State | Meaning | Recommended response |
+|---|---|---|
+| `ACTIVE` + connection `OPEN` | No current manual pause or circuit is present | Test one low-volume command; inspect history if blocked |
+| `MANUAL PAUSE` | Owner or access-denied pause remains active | Review pause kind/reason and recent event before explicit resume |
+| `CIRCUIT OPEN` | Rate-limit cooldown is active | Wait for cooldown and correct the rate-limit cause; do not force sends |
+| Guard `ACTIVE` + connection `CLOSE` | Guard is not pausing traffic; socket lifecycle is the likely area to inspect | Review `connection.update`, socket generation and reconnect logs |
+| `CONNECTING` | Socket is not yet ready for normal outbound delivery | Wait for `OPEN`, then test one command |
+| `legacy_unknown` | Old state had an active pause but did not persist its source classification | Use audit history if available; do not guess the original cause |
 
 A `manual_pause` alert is emitted when an outbound attempt is blocked while the manual pause flag is set. It identifies the immediate blocker, not necessarily the original event that created the pause. Newer state records preserve that original cause.
 

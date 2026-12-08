@@ -6,15 +6,15 @@ Static scan of the supplied v1.10.73 source snapshot after the v1.10.74 update. 
 
 ## Static inventory
 
-| Metric                                        | Result |
-| --------------------------------------------- | -----: |
-| JavaScript files under `src/plugins/` scanned |     53 |
-| Public source plugin descriptors              |     52 |
-| Static aliases                                |     94 |
-| Normalized canonical names + aliases          |    146 |
-| Canonical/alias collisions                    |      0 |
-| New canonical commands                        |      0 |
-| New registered aliases                        |      0 |
+| Metric | Result |
+|---|---:|
+| JavaScript files under `src/plugins/` scanned | 53 |
+| Public source plugin descriptors | 52 |
+| Static aliases | 94 |
+| Normalized canonical names + aliases | 146 |
+| Canonical/alias collisions | 0 |
+| New canonical commands | 0 |
+| New registered aliases | 0 |
 
 The existing `guard` descriptor remains in `src/plugins/owner/guard.js`, with aliases `commandguard` and `antispam`, `ownerOnly: true`, and `privateOnly: true`. `diagnose`, `doctor`, and `history` are parsed only as nested arguments after `.guard traffic`; none is a new command or alias. There is no standalone `.doctor` command.
 

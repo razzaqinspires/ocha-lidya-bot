@@ -7,25 +7,17 @@ import {
   appendWhatsAppIncident,
   readRecentWhatsAppIncidents,
   WHATSAPP_INCIDENT_JOURNAL_ARCHIVES,
-  WHATSAPP_INCIDENT_JOURNAL_MAX_BYTES,
+  WHATSAPP_INCIDENT_JOURNAL_MAX_BYTES
 } from '../src/runtime/whatsapp-incident-journal.js';
 
-test('incident journal stores only allow-listed operational fields', async () => {
+ test('incident journal stores only allow-listed operational fields', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-wa-journal-'));
   try {
-    const result = await appendWhatsAppIncident(
-      {
-        event: 'connection_closed',
-        statusCode: '405',
-        generation: 4,
-        reason: 'websocket_failure 628123456789 bearer-secret',
-        errorName: 'Bearer-secret 628123456789',
-        jid: '628123456789@s.whatsapp.net',
-        message: 'private message',
-        token: 'secret',
-      },
-      { root, now: () => 1_800_000_000_000 },
-    );
+    const result = await appendWhatsAppIncident({
+      event: 'connection_closed', statusCode: '405', generation: 4,
+      reason: 'websocket_failure 628123456789 bearer-secret', errorName: 'Bearer-secret 628123456789',
+      jid: '628123456789@s.whatsapp.net', message: 'private message', token: 'secret'
+    }, { root, now: () => 1_800_000_000_000 });
     const line = JSON.parse(await fs.readFile(result.file, 'utf8'));
     assert.equal(line.event, 'connection_closed');
     assert.equal(line.statusCode, 405);
@@ -42,10 +34,7 @@ test('incident journal stores only allow-listed operational fields', async () =>
 });
 
 test('incident journal rejects unknown event types', async () => {
-  await assert.rejects(
-    appendWhatsAppIncident({ event: 'send_message', content: 'must-not-log' }),
-    /Unsupported WhatsApp incident event/,
-  );
+  await assert.rejects(appendWhatsAppIncident({ event: 'send_message', content: 'must-not-log' }), /Unsupported WhatsApp incident event/);
 });
 
 test('incident journal rotates oversized active logs and retains bounded archives', async () => {
@@ -83,13 +72,11 @@ test('incident journal rejects a symlink at the active journal path', async () =
   }
 });
 
+
 test('operator reader returns only the last bounded allow-listed incident fields', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-wa-journal-read-'));
   try {
-    await appendWhatsAppIncident(
-      { event: 'connection_closed', statusCode: 405, generation: 2, reason: 'revision_rejected' },
-      { root },
-    );
+    await appendWhatsAppIncident({ event: 'connection_closed', statusCode: 405, generation: 2, reason: 'revision_rejected' }, { root });
     const result = await readRecentWhatsAppIncidents({ root, limit: 1 });
     assert.equal(result.incidents.length, 1);
     assert.equal(result.incidents[0].event, 'connection_closed');
@@ -100,15 +87,13 @@ test('operator reader returns only the last bounded allow-listed incident fields
   }
 });
 
+
 test('incident journal reader rejects a parent-directory symlink outside the app root', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-wa-journal-parent-'));
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-wa-journal-outside-'));
   try {
     await fs.mkdir(path.join(outside, 'operations'), { recursive: true });
-    await fs.writeFile(
-      path.join(outside, 'operations', 'whatsapp-incidents.jsonl'),
-      '{"schemaVersion":1,"event":"connection_closed"}\n',
-    );
+    await fs.writeFile(path.join(outside, 'operations', 'whatsapp-incidents.jsonl'), '{"schemaVersion":1,"event":"connection_closed"}\n');
     await fs.mkdir(path.join(root, 'data'), { recursive: true });
     await fs.symlink(path.join(outside, 'operations'), path.join(root, 'data', 'operations'), 'dir');
     await assert.rejects(readRecentWhatsAppIncidents({ root }), /escapes the application root/);

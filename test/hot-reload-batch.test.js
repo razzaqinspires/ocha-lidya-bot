@@ -10,7 +10,7 @@ test('plugin-only folder replacement is handled as a live registry update', () =
   const result = classifySourceBatch([
     { file: at('src/plugins/owner/a.js'), event: 'change' },
     { file: at('src/plugins/owner/b.js'), event: 'add' },
-    { file: at('src/plugins/owner/old.js'), event: 'unlink' },
+    { file: at('src/plugins/owner/old.js'), event: 'unlink' }
   ]);
   assert.equal(result.requiresRestart, false);
   assert.equal(result.requiresInstall, false);
@@ -22,7 +22,7 @@ test('a mixed folder update creates one core restart batch and notices dependenc
     { file: at('src/ai/engine.js'), event: 'change' },
     { file: at('src/plugins/owner/a.js'), event: 'add' },
     { file: at('package.json'), event: 'change' },
-    { file: at('package-lock.json'), event: 'change' },
+    { file: at('package-lock.json'), event: 'change' }
   ]);
   assert.equal(result.requiresRestart, true);
   assert.equal(result.requiresInstall, true);
@@ -36,55 +36,17 @@ test('package manifest update is a restart transaction even without JavaScript c
   assert.equal(result.requiresInstall, true);
 });
 
+
 test('source batch waits when a new filesystem event arrives during stabilization', () => {
-  assert.equal(
-    canCommitSourceBatch({
-      capturedRevision: 4,
-      currentRevision: 5,
-      firstSnapshot: 'a',
-      secondSnapshot: 'a',
-      elapsedMs: 1000,
-      maxWindowMs: 300000,
-    }),
-    false,
-  );
+  assert.equal(canCommitSourceBatch({ capturedRevision: 4, currentRevision: 5, firstSnapshot: 'a', secondSnapshot: 'a', elapsedMs: 1000, maxWindowMs: 300000 }), false);
 });
 
 test('source batch commits only after stable snapshots or the bounded maximum window', () => {
-  assert.equal(
-    canCommitSourceBatch({
-      capturedRevision: 4,
-      currentRevision: 4,
-      firstSnapshot: 'a',
-      secondSnapshot: 'a',
-      elapsedMs: 5000,
-      maxWindowMs: 300000,
-    }),
-    true,
-  );
-  assert.equal(
-    canCommitSourceBatch({
-      capturedRevision: 4,
-      currentRevision: 4,
-      firstSnapshot: 'a',
-      secondSnapshot: 'b',
-      elapsedMs: 1200,
-      maxWindowMs: 300000,
-    }),
-    false,
-  );
-  assert.equal(
-    canCommitSourceBatch({
-      capturedRevision: 4,
-      currentRevision: 4,
-      firstSnapshot: 'a',
-      secondSnapshot: 'b',
-      elapsedMs: 300001,
-      maxWindowMs: 300000,
-    }),
-    true,
-  );
+  assert.equal(canCommitSourceBatch({ capturedRevision: 4, currentRevision: 4, firstSnapshot: 'a', secondSnapshot: 'a', elapsedMs: 5000, maxWindowMs: 300000 }), true);
+  assert.equal(canCommitSourceBatch({ capturedRevision: 4, currentRevision: 4, firstSnapshot: 'a', secondSnapshot: 'b', elapsedMs: 1200, maxWindowMs: 300000 }), false);
+  assert.equal(canCommitSourceBatch({ capturedRevision: 4, currentRevision: 4, firstSnapshot: 'a', secondSnapshot: 'b', elapsedMs: 300001, maxWindowMs: 300000 }), true);
 });
+
 
 test('core configuration and plugin assets require restart; script-only changes wait for next invocation', () => {
   const sourceConfig = classifySourceBatch([{ file: at('src/config.json'), event: 'change' }]);
@@ -94,6 +56,7 @@ test('core configuration and plugin assets require restart; script-only changes 
   assert.equal(pluginAsset.requiresRestart, true);
   assert.equal(bootstrapScript.requiresRestart, false);
 });
+
 
 test('JSON files in a bulk source update are parsed before a restart can commit', async () => {
   const fs = await import('node:fs/promises');

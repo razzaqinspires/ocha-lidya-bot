@@ -2,11 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 let baileysInstalled = true;
-try {
-  await import.meta.resolve('@whiskeysockets/baileys');
-} catch {
-  baileysInstalled = false;
-}
+try { await import.meta.resolve('@whiskeysockets/baileys'); } catch { baileysInstalled = false; }
 
 test('public adapters expose stable APIs without requiring private source files', async () => {
   const { default: freply } = await import('../src/lib/freply.js');
@@ -26,11 +22,7 @@ test('private source filenames resolve to public adapter modules', async () => {
   }
 });
 
-test(
-  'media download dependency is lazy and public adapter import is safe before Baileys install',
-  { skip: baileysInstalled },
-  async () => {
-    const module = await import('../src/lib/serializ_simple.js');
-    assert.equal(typeof module.default.downloadMedia, 'function');
-  },
-);
+test('media download dependency is lazy and public adapter import is safe before Baileys install', { skip: baileysInstalled }, async () => {
+  const module = await import('../src/lib/serializ_simple.js');
+  assert.equal(typeof module.default.downloadMedia, 'function');
+});

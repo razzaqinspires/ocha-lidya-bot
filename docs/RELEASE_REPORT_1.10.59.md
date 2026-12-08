@@ -66,3 +66,4 @@ AC maintenance review covered NADI lifecycle/heartbeat, INTEROCEPTION, RASA/affe
 - No authenticated WhatsApp session, live provider API, VPS ACIE registry, sandbox runtime, or remote Git checkout was available.
 - After deploying to the operator host, run `npm run private-runtime:verify`, `npm run ops:audit-runtime`, `npm run test:nadi-integration`, `.commandaudit scan`, and approved provider protocol checks before enabling anything new.
 - Artifact manifest and content verification are at `TWO_BASE_RELEASE_MANIFEST.json`, `PACKAGE_CONTENTS_VERIFICATION.json`, and `SHA256SUMS.txt` in the release output directory. Use those SHA-256 values for transfer verification. The Ocha operator ZIP contains ignored private source and is confidential operator material, not a public GitHub asset.
+

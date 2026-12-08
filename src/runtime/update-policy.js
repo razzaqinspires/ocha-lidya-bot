@@ -6,19 +6,8 @@ export function normalizeCanonicalRemote(value) {
   if (!raw || /[\s\0]/.test(raw)) return null;
   try {
     const url = new URL(raw);
-    if (
-      url.protocol !== 'https:' ||
-      url.hostname.toLowerCase() !== 'github.com' ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash
-    )
-      return null;
-    const pathname = url.pathname
-      .replace(/\/$/, '')
-      .replace(/\.git$/i, '')
-      .toLowerCase();
+    if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'github.com' || url.username || url.password || url.search || url.hash) return null;
+    const pathname = url.pathname.replace(/\/$/, '').replace(/\.git$/i, '').toLowerCase();
     return pathname === '/razzaqinspires/ocha-lidya-whatsapp-bot' ? OCHA_CANONICAL_REMOTE : null;
   } catch {
     return null;
@@ -60,7 +49,7 @@ export function evaluateUpdateGate({
   remoteVersion,
   fastForward,
   dependencyContractChanged: dependencyChange = false,
-  updateLockAvailable = true,
+  updateLockAvailable = true
 } = {}) {
   if (!updateLockAvailable) return { ok: false, reason: 'update_already_running' };
   if (branch !== OCHA_CANONICAL_BRANCH) return { ok: false, reason: 'branch_not_canonical' };

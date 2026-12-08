@@ -6,15 +6,15 @@ Static source inventory carried forward from v1.10.74, then re-checked against t
 
 ## Static inventory
 
-| Metric                                        | Result |
-| --------------------------------------------- | -----: |
-| JavaScript files under `src/plugins/` scanned |     53 |
-| Public source plugin descriptors              |     52 |
-| Static aliases                                |     94 |
-| Normalized canonical names + aliases          |    146 |
-| Canonical/alias collisions                    |      0 |
-| New canonical commands in v1.10.75            |      0 |
-| New registered aliases in v1.10.75            |      0 |
+| Metric | Result |
+|---|---:|
+| JavaScript files under `src/plugins/` scanned | 53 |
+| Public source plugin descriptors | 52 |
+| Static aliases | 94 |
+| Normalized canonical names + aliases | 146 |
+| Canonical/alias collisions | 0 |
+| New canonical commands in v1.10.75 | 0 |
+| New registered aliases in v1.10.75 | 0 |
 
 Existing `guard` descriptor remains `src/plugins/owner/guard.js`, with aliases `commandguard` and `antispam`, `ownerOnly: true`, and `privateOnly: true`. The `traffic` actions remain nested arguments on `.guard`; no new standalone command or alias was registered.
 

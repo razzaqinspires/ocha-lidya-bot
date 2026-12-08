@@ -20,8 +20,7 @@ function notifyRentalBlockOnce(key, now = Date.now()) {
   const until = rentalNoticeAt.get(key) || 0;
   if (until > now) return false;
   rentalNoticeAt.set(key, now + 60_000);
-  if (rentalNoticeAt.size > 10_000)
-    for (const [entry, expiry] of rentalNoticeAt) if (expiry <= now) rentalNoticeAt.delete(entry);
+  if (rentalNoticeAt.size > 10_000) for (const [entry, expiry] of rentalNoticeAt) if (expiry <= now) rentalNoticeAt.delete(entry);
   return true;
 }
 function shortCountdown(ms) {
@@ -41,11 +40,8 @@ export async function dispatch(sock, message) {
   const guardConfig = config.commandGuard || {};
   if (!ownerVerified && body) {
     let registered = false;
-    try {
-      registered = await isUserRegistered(message.senderPn || message.sender);
-    } catch {
-      return message.reply('Data akun belum dapat diverifikasi dengan aman. Coba kembali beberapa saat lagi.');
-    }
+    try { registered = await isUserRegistered(message.senderPn || message.sender); }
+    catch { return message.reply('Data akun belum dapat diverifikasi dengan aman. Coba kembali beberapa saat lagi.'); }
     if (!registered && !isRegistrationCommandAllowed(parsed)) {
       return message.reply(registrationRequiredMessage());
     }
@@ -54,9 +50,7 @@ export async function dispatch(sock, message) {
     const sanction = await isUserTemporarilyBanned(message.sender);
     if (sanction.banned) return;
   }
-  const rentalPublicControl = Boolean(
-    parsed && ['sewa', 'rent', 'paketsewa'].includes(String(parsed.command).toLowerCase()),
-  );
+  const rentalPublicControl = Boolean(parsed && ['sewa', 'rent', 'paketsewa'].includes(String(parsed.command).toLowerCase()));
   const isOwnerMuteControl = isOwnerMuteControlMessage(message, ownerVerified);
 
   // Rental entitlement is enforced independently from mute overrides, so a
@@ -66,12 +60,11 @@ export async function dispatch(sock, message) {
     if (rentalStatus.tenant && rentalStatus.status !== 'active') {
       const noticeKey = `${message.chat}:subscription:${rentalStatus.status}`;
       if (notifyRentalBlockOnce(noticeKey)) {
-        const notice =
-          rentalStatus.status === 'grace'
-            ? `Masa aktif sewa grup berakhir. Masa tenggang ${shortCountdown(rentalStatus.graceRemainingMs)} masih tersedia untuk perpanjangan. Ketik .sewa.`
-            : rentalStatus.status === 'over-limit'
-              ? `Jumlah anggota grup (${rentalStatus.memberCount}) melebihi batas paket (${rentalStatus.memberLimit}). Kurangi anggota atau hubungi admin untuk meningkatkan paket. Ketik .sewa.`
-              : 'Sewa grup sudah tidak aktif. Gunakan .sewa untuk membuat invoice perpanjangan.';
+        const notice = rentalStatus.status === 'grace'
+          ? `Masa aktif sewa grup berakhir. Masa tenggang ${shortCountdown(rentalStatus.graceRemainingMs)} masih tersedia untuk perpanjangan. Ketik .sewa.`
+          : rentalStatus.status === 'over-limit'
+            ? `Jumlah anggota grup (${rentalStatus.memberCount}) melebihi batas paket (${rentalStatus.memberLimit}). Kurangi anggota atau hubungi admin untuk meningkatkan paket. Ketik .sewa.`
+            : 'Sewa grup sudah tidak aktif. Gunakan .sewa untuk membuat invoice perpanjangan.';
         await message.reply(notice);
       }
       return;
@@ -90,8 +83,7 @@ export async function dispatch(sock, message) {
   if (!body) return;
   if (isMasterSyntax(body)) {
     if (!ownerVerified) return;
-    if (message.isGroup && !config.security.allowMasterInGroups)
-      return message.reply('Master console dinonaktifkan di grup.');
+    if (message.isGroup && !config.security.allowMasterInGroups) return message.reply('Master console dinonaktifkan di grup.');
     return runMasterCommand(sock, message, body);
   }
   const prefixes = getPrefixes();
@@ -100,12 +92,9 @@ export async function dispatch(sock, message) {
 
   if (plugin) {
     return executeRegisteredPlugin({
-      sock,
-      message,
-      plugin,
+      sock, message, plugin,
       parsed: { ...parsed, command: plugin.name, matchedCommand: parsed.command, args: parsed.args, text: parsed.text },
-      config,
-      source: 'dispatcher',
+      config, source: 'dispatcher'
     });
   }
 
@@ -113,36 +102,23 @@ export async function dispatch(sock, message) {
   // numeric moves are resolved only against the caller's private persisted session.
   if (!message.isGroup && !hasPrefix) {
     const gameText = body.toLowerCase();
-    const startsTicTacToe =
-      /(?:main|bermain|ayo|yuk|aj[a]?k).{0,35}(?:tic[\s-]?tac[\s-]?toe|tictactoe|permainan\s+xo)|(?:tic[\s-]?tac[\s-]?toe|tictactoe).{0,35}(?:main|bermain|yuk|mulai)/i.test(
-        gameText,
-      );
+    const startsTicTacToe = /(?:main|bermain|ayo|yuk|aj[a]?k).{0,35}(?:tic[\s-]?tac[\s-]?toe|tictactoe|permainan\s+xo)|(?:tic[\s-]?tac[\s-]?toe|tictactoe).{0,35}(?:main|bermain|yuk|mulai)/i.test(gameText);
     const playerId = String(message.sender || message.key?.participant || '').replace(/:\d+(?=@)/, '');
     let activeGame = null;
     if (playerId) {
-      try {
-        activeGame = await getTicTacToeSession(playerId);
-      } catch (error) {
+      try { activeGame = await getTicTacToeSession(playerId); } catch (error) {
         // A vault integrity/decryption error must fail closed; do not fall back to LLM simulation.
         if (error.code?.startsWith('OCHA_VAULT_')) return;
         throw error;
       }
     }
     const isMove = activeGame?.status === 'playing' && /^[1-9]$/.test(gameText);
-    const isGameControl =
-      activeGame?.status === 'playing' && /^(?:status|papan|menyerah|stop|berhenti|ulang|reset)$/i.test(gameText);
+    const isGameControl = activeGame?.status === 'playing' && /^(?:status|papan|menyerah|stop|berhenti|ulang|reset)$/i.test(gameText);
     if (startsTicTacToe || isMove || isGameControl) {
       const gamePlugin = getPlugin('tictactoe');
       if (gamePlugin) {
         const args = startsTicTacToe ? ['mulai'] : [gameText];
-        return executeRegisteredPlugin({
-          sock,
-          message,
-          plugin: gamePlugin,
-          parsed: { command: gamePlugin.name, args, text: args.join(' '), prefix: '' },
-          config,
-          source: 'natural-game-intent',
-        });
+        return executeRegisteredPlugin({ sock, message, plugin: gamePlugin, parsed: { command: gamePlugin.name, args, text: args.join(' '), prefix: '' }, config, source: 'natural-game-intent' });
       }
     }
   }
@@ -152,22 +128,12 @@ export async function dispatch(sock, message) {
   // In prefix mode "none", parseCommand treats all text as a command; unknown natural language falls through to AI.
   if (isAITrigger(sock, message, { prefixed: false, hasKnownCommand: false })) {
     if (message.isGroup && !ownerVerified) {
-      const quota = await consumeTenantQuota({
-        groupJid: message.chat,
-        command: 'ai',
-        plugin: { name: 'ai', description: 'AI conversation response' },
-      });
+      const quota = await consumeTenantQuota({ groupJid: message.chat, command: 'ai', plugin: { name: 'ai', description: 'AI conversation response' } });
       if (quota.applies && !quota.allowed) {
         const noticeKey = `${message.chat}:${quota.reason}:${quota.resetAt || quota.tenant?.expiresAt || ''}`;
         if (notifyRentalBlockOnce(noticeKey)) {
-          if (quota.reason === 'quota')
-            await message.reply(
-              `Kuota penggunaan grup habis (${quota.used}/${quota.limit} unit). Reset dalam ${shortCountdown(quota.remainingMs)}. Status: .sewa status`,
-            );
-          else
-            await message.reply(
-              'Langganan grup tidak aktif untuk sementara. Gunakan .sewa untuk memperpanjang layanan.',
-            );
+          if (quota.reason === 'quota') await message.reply(`Kuota penggunaan grup habis (${quota.used}/${quota.limit} unit). Reset dalam ${shortCountdown(quota.remainingMs)}. Status: .sewa status`);
+          else await message.reply('Langganan grup tidak aktif untuk sementara. Gunakan .sewa untuk memperpanjang layanan.');
         }
         return;
       }

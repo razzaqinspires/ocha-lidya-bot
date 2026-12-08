@@ -20,16 +20,8 @@ test('menu workload tracker stores only pseudonymous command metadata and suppor
     await tracker.setMenuAnalyticsPrivacy('6283193905842@s.whatsapp.net', 'on');
     await tracker.recordMenuView('6283193905842@s.whatsapp.net');
     await tracker.recordMenuCategoryOpen('6283193905842@s.whatsapp.net', 'games');
-    await tracker.recordMenuCommandUsage({
-      sender: '6283193905842@s.whatsapp.net',
-      command: 'tictactoe',
-      category: 'games',
-    });
-    await tracker.recordMenuCommandUsage({
-      sender: '6281000000000@s.whatsapp.net',
-      command: 'website',
-      category: 'general',
-    });
+    await tracker.recordMenuCommandUsage({ sender: '6283193905842@s.whatsapp.net', command: 'tictactoe', category: 'games' });
+    await tracker.recordMenuCommandUsage({ sender: '6281000000000@s.whatsapp.net', command: 'website', category: 'general' });
 
     const file = path.join(temp, 'data/private/menu-analytics.json');
     const key = path.join(temp, 'data/private/menu-analytics.key');
@@ -46,12 +38,8 @@ test('menu workload tracker stores only pseudonymous command metadata and suppor
 
     const ranked = await tracker.recommendMenuCommands({
       sender: '6283193905842@s.whatsapp.net',
-      candidates: [
-        { name: 'tictactoe', category: 'games' },
-        { name: 'website', category: 'general' },
-        { name: 'profile', category: 'general' },
-      ],
-      limit: 2,
+      candidates: [{ name: 'tictactoe', category: 'games' }, { name: 'website', category: 'general' }, { name: 'profile', category: 'general' }],
+      limit: 2
     });
     assert.equal(ranked.length, 2);
     assert.ok(ranked.every(item => typeof item.score === 'number'));
@@ -59,25 +47,15 @@ test('menu workload tracker stores only pseudonymous command metadata and suppor
     const optedOut = await tracker.setMenuAnalyticsPrivacy('6283193905842@s.whatsapp.net', 'off');
     assert.equal(optedOut.enabled, false);
     assert.equal(optedOut.retainedEvents, 0);
-    await tracker.recordMenuCommandUsage({
-      sender: '6283193905842@s.whatsapp.net',
-      command: 'menu',
-      category: 'general',
-    });
+    await tracker.recordMenuCommandUsage({ sender: '6283193905842@s.whatsapp.net', command: 'menu', category: 'general' });
     assert.equal((await tracker.getMenuAnalyticsSnapshot('6283193905842@s.whatsapp.net')).userCommandUses, 0);
 
     await tracker.setMenuAnalyticsPrivacy('6283193905842@s.whatsapp.net', 'on');
-    await tracker.recordMenuCommandUsage({
-      sender: '6283193905842@s.whatsapp.net',
-      command: 'profile',
-      category: 'general',
-    });
+    await tracker.recordMenuCommandUsage({ sender: '6283193905842@s.whatsapp.net', command: 'profile', category: 'general' });
     await tracker.setMenuAnalyticsPrivacy('6283193905842@s.whatsapp.net', 'reset');
     assert.equal((await tracker.getMenuAnalyticsSnapshot('6283193905842@s.whatsapp.net')).userCommandUses, 0);
   } finally {
-    try {
-      await tracker?.shutdownMenuRecommendationWorker();
-    } catch {}
+    try { await tracker?.shutdownMenuRecommendationWorker(); } catch {}
     process.chdir(original);
     await fs.rm(temp, { recursive: true, force: true });
   }

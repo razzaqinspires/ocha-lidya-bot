@@ -8,31 +8,31 @@ The uploaded source baseline is Ocha v1.10.68. This is a source-level implementa
 
 ## Implemented components
 
-| Component ID | Source                                                                                                                                                                                                                                                                   | Responsibility                                                                                                                      | Status                  |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| WTG-001      | `src/core/whatsapp-traffic-guard.js`                                                                                                                                                                                                                                     | Socket outbound gate, dedupe, rate counters, pause/circuit persistence, redacted audit, fetch observer, task monitor                | TESTED                  |
-| WTG-002      | `src/config.js`                                                                                                                                                                                                                                                          | Schema v40 policy defaults, migration and range validation                                                                          | TESTED                  |
-| WTG-003      | `src/index.js`                                                                                                                                                                                                                                                           | Install guard/fetch observer at boot; wrap Baileys socket; persist pause on terminal/auth-like disconnects; flush audit on shutdown | TESTED (static/focused) |
-| WTG-004      | `src/core/plugin-execution.js`                                                                                                                                                                                                                                           | Attribute outbound commands to plugin, command, owner and inbound context                                                           | TESTED (focused)        |
-| WTG-005      | `src/plugins/owner/guard.js`                                                                                                                                                                                                                                             | Owner-only `.guard traffic` control and combined WhatsApp/NADI/worker telemetry                                                     | TESTED (import/syntax)  |
-| WTG-006      | `src/plugins/general/broadcast.js`                                                                                                                                                                                                                                       | Fail-closed broadcast until recipient opt-in registry exists                                                                        | TESTED                  |
-| WTG-007      | `src/runtime/background-startup.js`, `src/rental/runtime.js`, `src/runtime/consciousness-runtime.js`, `src/ai/model-catalog.js`, `src/ai/model-catalog-worker-manager.js`, `src/ai/model-catalog-worker.js`, `src/core/auto-git-sync.js`, `src/core/ac-auto-git-sync.js` | Named background-task attribution and detached-worker fetch observation                                                             | TESTED (focused/static) |
+| Component ID | Source | Responsibility | Status |
+|---|---|---|---|
+| WTG-001 | `src/core/whatsapp-traffic-guard.js` | Socket outbound gate, dedupe, rate counters, pause/circuit persistence, redacted audit, fetch observer, task monitor | TESTED |
+| WTG-002 | `src/config.js` | Schema v40 policy defaults, migration and range validation | TESTED |
+| WTG-003 | `src/index.js` | Install guard/fetch observer at boot; wrap Baileys socket; persist pause on terminal/auth-like disconnects; flush audit on shutdown | TESTED (static/focused) |
+| WTG-004 | `src/core/plugin-execution.js` | Attribute outbound commands to plugin, command, owner and inbound context | TESTED (focused) |
+| WTG-005 | `src/plugins/owner/guard.js` | Owner-only `.guard traffic` control and combined WhatsApp/NADI/worker telemetry | TESTED (import/syntax) |
+| WTG-006 | `src/plugins/general/broadcast.js` | Fail-closed broadcast until recipient opt-in registry exists | TESTED |
+| WTG-007 | `src/runtime/background-startup.js`, `src/rental/runtime.js`, `src/runtime/consciousness-runtime.js`, `src/ai/model-catalog.js`, `src/ai/model-catalog-worker-manager.js`, `src/ai/model-catalog-worker.js`, `src/core/auto-git-sync.js`, `src/core/ac-auto-git-sync.js` | Named background-task attribution and detached-worker fetch observation | TESTED (focused/static) |
 
 ## Outbound policy defaults
 
 Defaults in `DEFAULTS.whatsappTrafficGuard` are local safety controls, not WhatsApp-published limits or safe-send quotas:
 
-| Setting                     |   Default | Meaning                                                                   |
-| --------------------------- | --------: | ------------------------------------------------------------------------- |
-| `enabled`                   |    `true` | Enable outbound guard                                                     |
-| `maxGlobalPerMinute`        |        45 | Local cap across all outbound attempts in a rolling minute                |
-| `maxPerChatPerMinute`       |         8 | Local cap for one pseudonymized destination in a rolling minute           |
-| `maxUnattributedPerMinute`  |         4 | Local cap for sends without a known command/task context                  |
-| `duplicateWindowMs`         |    20,000 | Suppress same destination + payload fingerprint within this interval      |
-| `autoPauseOnRateLimit`      |    `true` | Open a circuit on recognized provider rate-limit / access-denied failures |
-| `rateLimitCooldownMs`       | 1,800,000 | Thirty-minute cooldown after a recognized rate-limit response             |
-| `fetchWarnPerHostPerMinute` |        45 | Alert on external fetch volume to one host                                |
-| `fetchWarnGlobalPerMinute`  |       180 | Alert on total observed fetch volume                                      |
+| Setting | Default | Meaning |
+|---|---:|---|
+| `enabled` | `true` | Enable outbound guard |
+| `maxGlobalPerMinute` | 45 | Local cap across all outbound attempts in a rolling minute |
+| `maxPerChatPerMinute` | 8 | Local cap for one pseudonymized destination in a rolling minute |
+| `maxUnattributedPerMinute` | 4 | Local cap for sends without a known command/task context |
+| `duplicateWindowMs` | 20,000 | Suppress same destination + payload fingerprint within this interval |
+| `autoPauseOnRateLimit` | `true` | Open a circuit on recognized provider rate-limit / access-denied failures |
+| `rateLimitCooldownMs` | 1,800,000 | Thirty-minute cooldown after a recognized rate-limit response |
+| `fetchWarnPerHostPerMinute` | 45 | Alert on external fetch volume to one host |
+| `fetchWarnGlobalPerMinute` | 180 | Alert on total observed fetch volume |
 
 These values are conservative local defaults only. They are not guarantees of compliance and must not be increased to work around platform controls. Validated bounds are enforced in `src/config.js`.
 
@@ -129,6 +129,7 @@ If WhatsApp has already restricted or banned the number, stop automated sends an
 ## Test and verification boundary
 
 The completed focused Node regression set passed **69/69**, including per-chat/global limits, duplicate suppression, unattributed send caps, 429 cooldown persistence, 403 fail-closed pause, nested socket delegation, fetch attribution/threshold alerts, background task accounting, broadcast fail-closed behavior, configuration migration, NADI HTTP integration, worker lifecycle, and command inventory. Additional private-runtime/release-policy tests passed **15**, with **1** skipped because the Baileys peer dependency is not installed in this source-only workspace. The unfiltered Node suite did not complete within the execution window. These tests prove the local guard contract only; they do not establish that WhatsApp will classify a given traffic pattern as acceptable or that a real account is unbanned.
+
 
 ## v1.10.74 diagnostic extension
 

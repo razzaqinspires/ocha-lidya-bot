@@ -3,13 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  defaultAutoPushConfig,
-  loadAutoPushConfig,
-  normalizeAutoPushTarget,
-  saveAutoPushConfig,
-  setAutoPushTargetEnabled,
-} from '../src/core/auto-push-config.js';
+import { defaultAutoPushConfig, loadAutoPushConfig, normalizeAutoPushTarget, saveAutoPushConfig, setAutoPushTargetEnabled } from '../src/core/auto-push-config.js';
 
 test('auto-push config has two independent enabled repository targets by default', () => {
   const config = defaultAutoPushConfig();

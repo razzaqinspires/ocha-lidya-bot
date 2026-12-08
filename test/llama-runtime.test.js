@@ -42,11 +42,7 @@ test('final local Llama activation starts only on generation and uses only a pre
   fs.mkdirSync(fakeBin, { recursive: true });
   const executable = path.join(fakeBin, 'ollama');
   const logFile = path.join(temp, 'ollama-args.log');
-  fs.writeFileSync(
-    executable,
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(logFile)}\ncase "$1" in --version) echo 'ollama version test'; exit 0 ;; serve) exit 0 ;; pull) exit 0 ;; *) exit 0 ;; esac\n`,
-    { mode: 0o700 },
-  );
+  fs.writeFileSync(executable, `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(logFile)}\ncase "$1" in --version) echo 'ollama version test'; exit 0 ;; serve) exit 0 ;; pull) exit 0 ;; *) exit 0 ;; esac\n`, { mode: 0o700 });
   fs.chmodSync(executable, 0o700);
   const previousPath = process.env.PATH;
   const previousFetch = globalThis.fetch;
@@ -62,17 +58,13 @@ test('final local Llama activation starts only on generation and uses only a pre
       return new Response(JSON.stringify({ models }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     if (String(url).endsWith('/api/chat')) {
-      return new Response(
-        JSON.stringify({ message: { content: 'Jawaban dari Llama lokal.' }, prompt_eval_count: 12, eval_count: 8 }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
+      return new Response(JSON.stringify({ message: { content: 'Jawaban dari Llama lokal.' }, prompt_eval_count: 12, eval_count: 8 }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`Unexpected Ollama URL: ${url}`);
   };
   t.after(() => {
     globalThis.fetch = previousFetch;
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
+    if (previousPath === undefined) delete process.env.PATH; else process.env.PATH = previousPath;
     setLlamaOwnerNotifier(null);
     fs.rmSync(temp, { recursive: true, force: true });
   });
@@ -88,6 +80,8 @@ test('final local Llama activation starts only on generation and uses only a pre
   assert.doesNotMatch(args, /pull/);
 });
 
+
+
 test('final Llama fallback fails closed when the configured model is missing and never auto-pulls it', async t => {
   const { generateWithLlama } = await import('../src/ai/llama-runtime.js');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ocha-llama-missing-model-'));
@@ -95,34 +89,26 @@ test('final Llama fallback fails closed when the configured model is missing and
   fs.mkdirSync(fakeBin, { recursive: true });
   const executable = path.join(fakeBin, 'ollama');
   const logFile = path.join(temp, 'ollama-args.log');
-  fs.writeFileSync(
-    executable,
-    `#!/bin/sh\nprintf '%s\n' "$*" >> ${JSON.stringify(logFile)}\ncase "$1" in --version) echo 'ollama version test'; exit 0 ;; *) exit 0 ;; esac\n`,
-    { mode: 0o700 },
-  );
+  fs.writeFileSync(executable, `#!/bin/sh\nprintf '%s\n' "$*" >> ${JSON.stringify(logFile)}\ncase "$1" in --version) echo 'ollama version test'; exit 0 ;; *) exit 0 ;; esac\n`, { mode: 0o700 });
   fs.chmodSync(executable, 0o700);
   const previousPath = process.env.PATH;
   const previousFetch = globalThis.fetch;
   process.env.PATH = `${fakeBin}${path.delimiter}${previousPath || ''}`;
   globalThis.fetch = async url => {
     if (String(url).endsWith('/api/tags')) {
-      return new Response(JSON.stringify({ models: [] }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
+      return new Response(JSON.stringify({ models: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
     }
     throw new Error(`Unexpected Ollama URL: ${url}`);
   };
   t.after(() => {
     globalThis.fetch = previousFetch;
-    if (previousPath === undefined) delete process.env.PATH;
-    else process.env.PATH = previousPath;
+    if (previousPath === undefined) delete process.env.PATH; else process.env.PATH = previousPath;
     fs.rmSync(temp, { recursive: true, force: true });
   });
 
   await assert.rejects(
     generateWithLlama([{ role: 'user', content: 'Halo' }], { timeoutMs: 5000 }),
-    error => error.code === 'LLAMA_MODEL_MISSING' && /ollama pull/.test(error.message),
+    error => error.code === 'LLAMA_MODEL_MISSING' && /ollama pull/.test(error.message)
   );
   const args = fs.readFileSync(logFile, 'utf8');
   assert.match(args, /--version/);

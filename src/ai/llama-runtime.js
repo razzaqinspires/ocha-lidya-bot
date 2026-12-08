@@ -11,19 +11,11 @@ let startupPromise = null;
 let notifier = null;
 let ownerNotified = false;
 let status = {
-  enabled: true,
-  installed: false,
-  serverRunning: false,
-  modelAvailable: false,
-  model: null,
-  baseUrl: null,
-  lastError: null,
-  startedAt: null,
+  enabled: true, installed: false, serverRunning: false, modelAvailable: false,
+  model: null, baseUrl: null, lastError: null, startedAt: null
 };
 
-function config() {
-  return getRuntimeSettings().llama;
-}
+function config() { return getRuntimeSettings().llama; }
 function binary() {
   const local = resolveDataPath('llama', 'runtime', 'bin', process.platform === 'win32' ? 'ollama.exe' : 'ollama');
   return fs.existsSync(local) ? local : String(config().binary || 'ollama');
@@ -31,31 +23,18 @@ function binary() {
 function baseUrl() {
   const value = String(config().baseUrl || 'http://127.0.0.1:11434').replace(/\/+$/, '');
   const parsed = new URL(value);
-  if (
-    parsed.protocol !== 'http:' ||
-    !['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname.toLowerCase()) ||
-    parsed.username ||
-    parsed.password ||
-    parsed.search ||
-    parsed.hash
-  ) {
+  if (parsed.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]', '::1'].includes(parsed.hostname.toLowerCase()) || parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('Ocha Llama API wajib menggunakan HTTP loopback tanpa kredensial/query.');
   }
   return value;
 }
-function modelName() {
-  return String(config().model || 'llama3.2:3b');
-}
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
+function modelName() { return String(config().model || 'llama3.2:3b'); }
+function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
 async function run(command, args, timeoutMs = 120_000) {
   const result = await execFileAsync(command, args, {
-    timeout: timeoutMs,
-    windowsHide: true,
-    maxBuffer: 2 * 1024 * 1024,
-    env: { ...process.env, OLLAMA_HOST: baseUrl(), OLLAMA_MODELS: resolveDataPath('llama', 'models') },
+    timeout: timeoutMs, windowsHide: true, maxBuffer: 2 * 1024 * 1024,
+    env: { ...process.env, OLLAMA_HOST: baseUrl(), OLLAMA_MODELS: resolveDataPath('llama', 'models') }
   });
   return { stdout: result.stdout || '', stderr: result.stderr || '' };
 }
@@ -64,12 +43,7 @@ export async function checkLlamaInstallation() {
   if (config().enabled === false) return { ...status, enabled: false };
   try {
     const result = await run(binary(), ['--version'], 15_000);
-    status = {
-      ...status,
-      installed: true,
-      lastError: null,
-      version: `${result.stdout} ${result.stderr}`.trim().slice(0, 100),
-    };
+    status = { ...status, installed: true, lastError: null, version: `${result.stdout} ${result.stderr}`.trim().slice(0, 100) };
   } catch (error) {
     status = { ...status, installed: false, lastError: String(error.message || error).slice(0, 240) };
   }
@@ -83,9 +57,8 @@ export function setLlamaOwnerNotifier(callback) {
 async function notifyOwner(message) {
   if (ownerNotified || !config().notifyOwner || !notifier) return;
   ownerNotified = true;
-  try {
-    await notifier(message);
-  } catch (error) {
+  try { await notifier(message); }
+  catch (error) {
     ownerNotified = false;
     logger.warn({ message: String(error?.message || error).slice(0, 180) }, 'Llama owner notification failed');
   }
@@ -99,9 +72,7 @@ async function waitForServer(timeoutMs) {
       const response = await fetch(`${baseUrl()}/api/tags`, { signal: AbortSignal.timeout(2500) });
       if (response.ok) return await response.json();
       lastError = new Error(`Ollama HTTP ${response.status}`);
-    } catch (error) {
-      lastError = error;
-    }
+    } catch (error) { lastError = error; }
     await sleep(500);
   }
   throw new Error(`Ollama server tidak siap: ${lastError?.message || 'timeout'}`);
@@ -110,10 +81,8 @@ async function waitForServer(timeoutMs) {
 function startDetachedServer() {
   if (serverProcess && serverProcess.exitCode === null) return;
   const child = spawn(binary(), ['serve'], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-    env: { ...process.env, OLLAMA_HOST: baseUrl(), OLLAMA_MODELS: resolveDataPath('llama', 'models') },
+    detached: true, stdio: 'ignore', windowsHide: true,
+    env: { ...process.env, OLLAMA_HOST: baseUrl(), OLLAMA_MODELS: resolveDataPath('llama', 'models') }
   });
   child.once('error', error => {
     status = { ...status, serverRunning: false, lastError: String(error.message || error).slice(0, 240) };
@@ -128,22 +97,12 @@ function startDetachedServer() {
 }
 
 async function ensureRuntime() {
-  if (config().enabled === false)
-    throw Object.assign(new Error('Ocha Llama fallback dinonaktifkan melalui config/runtime.json'), {
-      code: 'LLAMA_DISABLED',
-    });
+  if (config().enabled === false) throw Object.assign(new Error('Ocha Llama fallback dinonaktifkan melalui config/runtime.json'), { code: 'LLAMA_DISABLED' });
   const installed = await checkLlamaInstallation();
-  if (!installed.installed)
-    throw Object.assign(
-      new Error(
-        'Ollama belum terpasang. Ocha tidak memasang atau menjalankan Llama saat startup; pasang runtime secara manual hanya jika fallback lokal memang dibutuhkan.',
-      ),
-      { code: 'LLAMA_RUNTIME_MISSING' },
-    );
+  if (!installed.installed) throw Object.assign(new Error('Ollama belum terpasang. Ocha tidak memasang atau menjalankan Llama saat startup; pasang runtime secara manual hanya jika fallback lokal memang dibutuhkan.'), { code: 'LLAMA_RUNTIME_MISSING' });
   let tags;
-  try {
-    tags = await waitForServer(1500);
-  } catch {
+  try { tags = await waitForServer(1500); }
+  catch {
     startDetachedServer();
     tags = await waitForServer(Number(config().startupTimeoutMs) || 90_000);
   }
@@ -155,87 +114,63 @@ async function ensureRuntime() {
     if (serverProcess) {
       const child = serverProcess;
       serverProcess = null;
-      try {
-        child.kill('SIGTERM');
-      } catch {}
+      try { child.kill('SIGTERM'); } catch {}
       status = { ...status, serverRunning: false };
     }
     status = { ...status, modelAvailable: false, lastError: message };
     throw Object.assign(new Error(message), { code: 'LLAMA_MODEL_MISSING' });
   }
   status = { ...status, modelAvailable: true, model: modelName(), lastError: null };
-  await notifyOwner(
-    [
-      '*OCHA LLAMA AI DIAKTIFKAN*',
-      'Seluruh provider utama dan ChatNivo telah gagal atau tidak tersedia.',
-      `Runtime lokal: Ollama ${installed.version || 'installed'}`,
-      `Model: ${modelName()}`,
-      `API: ${baseUrl()}`,
-      'Model server berjalan sebagai proses background terpisah. Ocha menggunakan model ini sebagai fallback terakhir.',
-    ].join('\n'),
-  );
+  await notifyOwner([
+    '*OCHA LLAMA AI DIAKTIFKAN*',
+    'Seluruh provider utama dan ChatNivo telah gagal atau tidak tersedia.',
+    `Runtime lokal: Ollama ${installed.version || 'installed'}`,
+    `Model: ${modelName()}`,
+    `API: ${baseUrl()}`,
+    'Model server berjalan sebagai proses background terpisah. Ocha menggunakan model ini sebagai fallback terakhir.'
+  ].join('\n'));
 }
 
 export async function generateWithLlama(messages, options = {}) {
   if (!startupPromise) {
-    startupPromise = ensureRuntime().finally(() => {
-      startupPromise = null;
-    });
+    startupPromise = ensureRuntime().finally(() => { startupPromise = null; });
   }
   await startupPromise;
   const timeoutMs = Math.max(5_000, Number(options.timeoutMs) || Number(config().timeoutMs) || 120_000);
   const response = await fetch(`${baseUrl()}/api/chat`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      model: modelName(),
-      stream: false,
+      model: modelName(), stream: false,
       messages: (Array.isArray(messages) ? messages : []).map(item => ({
         role: ['system', 'assistant'].includes(item.role) ? item.role : 'user',
-        content: String(item.content ?? ''),
+        content: String(item.content ?? '')
       })),
       options: {
         temperature: Number.isFinite(Number(options.temperature)) ? Number(options.temperature) : 0.7,
         num_predict: Math.max(64, Math.min(4096, Number(options.maxOutputTokens) || 1024)),
-        num_ctx: Math.max(2048, Math.min(32768, Number(config().contextTokens) || 8192)),
+        num_ctx: Math.max(2048, Math.min(32768, Number(config().contextTokens) || 8192))
       },
-      keep_alive: String(config().keepAlive || '5m'),
+      keep_alive: String(config().keepAlive || '5m')
     }),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: AbortSignal.timeout(timeoutMs)
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw Object.assign(new Error(String(payload.error || `Ollama HTTP ${response.status}`).slice(0, 300)), {
-      code: 'LLAMA_COMPLETION_FAILED',
-      status: response.status,
-      retryable: response.status >= 500,
-    });
+  if (!response.ok) throw Object.assign(new Error(String(payload.error || `Ollama HTTP ${response.status}`).slice(0, 300)), {
+    code: 'LLAMA_COMPLETION_FAILED', status: response.status, retryable: response.status >= 500
+  });
   const content = String(payload.message?.content || '').trim();
-  if (!content)
-    throw Object.assign(new Error('Llama mengembalikan completion kosong.'), {
-      code: 'LLAMA_EMPTY_COMPLETION',
-      retryable: true,
-    });
+  if (!content) throw Object.assign(new Error('Llama mengembalikan completion kosong.'), { code: 'LLAMA_EMPTY_COMPLETION', retryable: true });
   status = { ...status, modelAvailable: true, lastError: null };
   return {
-    content,
-    provider: 'llama-local',
-    model: modelName(),
+    content, provider: 'llama-local', model: modelName(),
     usage: {
       prompt_tokens: Number(payload.prompt_eval_count) || 0,
       completion_tokens: Number(payload.eval_count) || 0,
-      total_tokens: (Number(payload.prompt_eval_count) || 0) + (Number(payload.eval_count) || 0),
-    },
-    latencyMs: Number(payload.total_duration) ? Math.round(payload.total_duration / 1e6) : null,
+      total_tokens: (Number(payload.prompt_eval_count) || 0) + (Number(payload.eval_count) || 0)
+    }, latencyMs: Number(payload.total_duration) ? Math.round(payload.total_duration / 1e6) : null
   };
 }
 
 export function getLlamaRuntimeStatus() {
-  return {
-    ...status,
-    enabled: config().enabled !== false,
-    model: modelName(),
-    baseUrl: baseUrl(),
-    serverManagedByOcha: Boolean(serverProcess),
-  };
+  return { ...status, enabled: config().enabled !== false, model: modelName(), baseUrl: baseUrl(), serverManagedByOcha: Boolean(serverProcess) };
 }

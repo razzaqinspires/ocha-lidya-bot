@@ -5,7 +5,7 @@ import {
   compareStableVersions,
   dependencyContractChanged,
   evaluateUpdateGate,
-  normalizeCanonicalRemote,
+  normalizeCanonicalRemote
 } from '../src/runtime/update-policy.js';
 
 const eligible = {
@@ -18,23 +18,14 @@ const eligible = {
   remoteVersion: '1.10.80',
   fastForward: true,
   dependencyContractChanged: false,
-  updateLockAvailable: true,
+  updateLockAvailable: true
 };
 
 test('canonical repository accepts only the exact HTTPS origin', () => {
-  assert.equal(
-    normalizeCanonicalRemote('https://github.com/razzaqinspires/ocha-lidya-whatsapp-bot.git'),
-    OCHA_CANONICAL_REMOTE,
-  );
-  assert.equal(
-    normalizeCanonicalRemote('https://github.com/razzaqinspires/ocha-lidya-whatsapp-bot'),
-    OCHA_CANONICAL_REMOTE,
-  );
+  assert.equal(normalizeCanonicalRemote('https://github.com/razzaqinspires/ocha-lidya-whatsapp-bot.git'), OCHA_CANONICAL_REMOTE);
+  assert.equal(normalizeCanonicalRemote('https://github.com/razzaqinspires/ocha-lidya-whatsapp-bot'), OCHA_CANONICAL_REMOTE);
   assert.equal(normalizeCanonicalRemote('git@github.com:razzaqinspires/ocha-lidya-whatsapp-bot.git'), null);
-  assert.equal(
-    normalizeCanonicalRemote('https://user:token@github.com/razzaqinspires/ocha-lidya-whatsapp-bot.git'),
-    null,
-  );
+  assert.equal(normalizeCanonicalRemote('https://user:token@github.com/razzaqinspires/ocha-lidya-whatsapp-bot.git'), null);
   assert.equal(normalizeCanonicalRemote('https://github.com/other/repo.git'), null);
 });
 
@@ -67,10 +58,7 @@ test('dirty, divergent, alternate-branch and dependency updates are rejected', (
   assert.equal(evaluateUpdateGate({ ...eligible, worktreeClean: false }).reason, 'worktree_not_clean');
   assert.equal(evaluateUpdateGate({ ...eligible, fastForward: false }).reason, 'update_not_fast_forward');
   assert.equal(evaluateUpdateGate({ ...eligible, branch: 'dev' }).reason, 'branch_not_canonical');
-  assert.equal(
-    evaluateUpdateGate({ ...eligible, dependencyContractChanged: true }).reason,
-    'dependency_contract_change_requires_manual_review',
-  );
+  assert.equal(evaluateUpdateGate({ ...eligible, dependencyContractChanged: true }).reason, 'dependency_contract_change_requires_manual_review');
 });
 
 test('concurrent update lease is rejected', () => {

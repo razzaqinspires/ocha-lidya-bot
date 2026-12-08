@@ -21,22 +21,22 @@ Date: 2026-11-26
 
 ## Verification
 
-| Check                             | Result                                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Ocha `npm run check`              | PASS; 294 JavaScript files syntax-checked and env inventory current                                          |
-| Ocha environment inventory        | PASS; 313 JS + 3 shell files, 58 unique names, 13 unresolved computed reads confined to tests                |
-| Ocha `npm run docs:check`         | PASS; 80 Markdown files and local links                                                                      |
-| Ocha private runtime verification | PASS; 4 immutable source modules verified                                                                    |
-| Ocha publication security audit   | PASS; 421 files inspected, 395 public and 26 private excluded; no private fingerprints/credential findings   |
-| Ocha NADI HTTP v1 integration     | PASS; 1/1 against sibling AC v2.1.1 source                                                                   |
-| Ocha direct `node --test`         | PASS with environment limitation; 406 total, 405 passed, 0 failed, 1 skipped                                 |
-| Ocha `npm test` lifecycle         | NOT COMPLETED; `pretest` attempted to bootstrap seven missing dependencies and timed out in this environment |
-| AC Python compile                 | PASS                                                                                                         |
-| AC `selftest.py`                  | PASS; 6/6                                                                                                    |
-| AC `test_prime.py`                | PASS; 10/10                                                                                                  |
-| Prettier format check             | NOT AVAILABLE; CLI not installed, so formatting check was not executed                                       |
-| Live VPS / WhatsApp transport     | NOT TESTED; no authorized running host/session supplied                                                      |
-| Live Lunara API contract          | NOT TESTED; no payload sent to the external service                                                          |
+| Check | Result |
+|---|---|
+| Ocha `npm run check` | PASS; 294 JavaScript files syntax-checked and env inventory current |
+| Ocha environment inventory | PASS; 313 JS + 3 shell files, 58 unique names, 13 unresolved computed reads confined to tests |
+| Ocha `npm run docs:check` | PASS; 80 Markdown files and local links |
+| Ocha private runtime verification | PASS; 4 immutable source modules verified |
+| Ocha publication security audit | PASS; 421 files inspected, 395 public and 26 private excluded; no private fingerprints/credential findings |
+| Ocha NADI HTTP v1 integration | PASS; 1/1 against sibling AC v2.1.1 source |
+| Ocha direct `node --test` | PASS with environment limitation; 406 total, 405 passed, 0 failed, 1 skipped |
+| Ocha `npm test` lifecycle | NOT COMPLETED; `pretest` attempted to bootstrap seven missing dependencies and timed out in this environment |
+| AC Python compile | PASS |
+| AC `selftest.py` | PASS; 6/6 |
+| AC `test_prime.py` | PASS; 10/10 |
+| Prettier format check | NOT AVAILABLE; CLI not installed, so formatting check was not executed |
+| Live VPS / WhatsApp transport | NOT TESTED; no authorized running host/session supplied |
+| Live Lunara API contract | NOT TESTED; no payload sent to the external service |
 
 The one skipped Ocha test is the private-runtime live import test requiring the missing Baileys peer dependency. Direct `node --test` runs the assertions without the `pretest` dependency-bootstrap hook; it does not establish that `npm test` lifecycle or WhatsApp transport works on the target VPS.
 
@@ -46,13 +46,13 @@ Subsystems reviewed: NADI heartbeat, INTEROCEPTION, RASA, NEURO, KEHENDAK, MIMPI
 
 Measured baseline and updated behavior:
 
-| Measurement                            |                   v2.1.0 baseline |                             v2.1.1 paired snapshot |
-| -------------------------------------- | --------------------------------: | -------------------------------------------------: |
-| Repeat identical MIMPI window          | second sleep added 1 ledger block | second sleep added 0 blocks and returned `skipped` |
-| `dt=300` thermal load                  |                               1.0 |                                             0.2987 |
-| `dt=300` allostatic load               |                               1.0 |                                             0.0186 |
-| `dt=300` cool drive                    |                               1.0 |                                             0.0682 |
-| 300s integration vs 300 x 1s reference |    no bounded-substep equivalence |      all five state variables match within `1e-10` |
+| Measurement | v2.1.0 baseline | v2.1.1 paired snapshot |
+|---|---:|---:|
+| Repeat identical MIMPI window | second sleep added 1 ledger block | second sleep added 0 blocks and returned `skipped` |
+| `dt=300` thermal load | 1.0 | 0.2987 |
+| `dt=300` allostatic load | 1.0 | 0.0186 |
+| `dt=300` cool drive | 1.0 | 0.0682 |
+| 300s integration vs 300 x 1s reference | no bounded-substep equivalence | all five state variables match within `1e-10` |
 
 Details, assumptions, formula governance, limitations and research roadmap are in the independent base's `ARTIFICIAL_CONSCIOUSNESS_MAINTENANCE_REPORT.md`.
 

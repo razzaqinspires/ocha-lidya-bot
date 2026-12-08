@@ -20,10 +20,10 @@ The parent Ocha Git index must never track `.private/`. The Ocha lane watches th
 
 ## Targets and credentials
 
-| Lane | Repository                                          | Branch | Environment token |
-| ---- | --------------------------------------------------- | ------ | ----------------- |
-| Ocha | `razzaqinspires/ocha-lidya-whatsapp-bot`            | `main` | `GITHUB_PAT`      |
-| AC   | `razzaqinspires/artificial-consciousness-component` | `main` | `AC_GITHUB_PAT`   |
+| Lane | Repository | Branch | Environment token |
+|---|---|---|---|
+| Ocha | `razzaqinspires/ocha-lidya-whatsapp-bot` | `main` | `GITHUB_PAT` |
+| AC | `razzaqinspires/artificial-consciousness-component` | `main` | `AC_GITHUB_PAT` |
 
 Both target flags default to enabled when the local config is first created. The flags persist under `.private/automation/auto-push.json` with restrictive file/directory permissions. Token values are not written into that JSON, remote URLs, commit messages or logs. A malformed config is moved to a timestamped quarantine file and both lanes are disabled rather than failing Ocha startup or silently re-enabling a publisher.
 
@@ -73,6 +73,7 @@ Full `npm test` lifecycle/bootstrap, full dependency installation, live Git clon
 ## Artifact verification
 
 The final operator package contains 479 entries and includes the selected AC source beneath `.private/artificial-consciousness-component`; it excludes nested `.git` metadata, `.private/automation`, and any real `.env` file. The separate AC package contains 35 entries and excludes `.git`, `__pycache__`, and live `.env` material. Both archives pass `unzip -t`. SHA-256 values are recorded in the release `SHA256SUMS.txt` file.
+
 
 ## Source provenance and remote status
 

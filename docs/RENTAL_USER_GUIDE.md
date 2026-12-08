@@ -6,11 +6,11 @@ Panduan ini menjelaskan paket, hak akses, pembayaran, batas anggota, fitur admin
 
 Satu paket berlaku untuk **satu grup WhatsApp** selama **30 hari**. Semua anggota dalam grup tersebut dapat memakai fitur bot yang memang tersedia untuk pengguna grup. Pemakaian seluruh anggota mengambil kuota bersama milik grup; kuota tidak dibagikan sebagai jatah terpisah per anggota.
 
-| Paket    | Harga awal | Masa aktif | Maksimum anggota | Kuota bersama / 24 jam |
-| -------- | ---------: | ---------: | ---------------: | ---------------------: |
-| Mini     |    Rp5.000 |    30 hari |         50 orang |               120 unit |
-| Standard |   Rp10.000 |    30 hari |        200 orang |               350 unit |
-| Pro      |   Rp20.000 |    30 hari |      1.000 orang |             1.000 unit |
+| Paket | Harga awal | Masa aktif | Maksimum anggota | Kuota bersama / 24 jam |
+|---|---:|---:|---:|---:|
+| Mini | Rp5.000 | 30 hari | 50 orang | 120 unit |
+| Standard | Rp10.000 | 30 hari | 200 orang | 350 unit |
+| Pro | Rp20.000 | 30 hari | 1.000 orang | 1.000 unit |
 
 **Perbedaan paket hanya pada kapasitas anggota dan kuota pemakaian.** Ketiganya memberikan akses ke fitur bot yang tersedia dan perangkat admin grup yang tercantum di panduan ini. Paket tidak mengubah role WhatsApp seseorang menjadi admin. Hak admin WhatsApp tetap ditentukan oleh pengaturan grup.
 
@@ -18,12 +18,12 @@ Satu paket berlaku untuk **satu grup WhatsApp** selama **30 hari**. Semua anggot
 
 Kuota memakai unit berbobot berdasarkan beban command, bukan jumlah pesan semata. Bobot bawaan:
 
-| Jenis penggunaan                              | Bobot umum |
-| --------------------------------------------- | ---------: |
-| Command ringan dan command biasa              |     1 unit |
-| AI dan media                                  |     3 unit |
-| Pencarian, unduhan, web, dan pekerjaan proyek |     5 unit |
-| Eksekusi kode, build, atau deploy             |    12 unit |
+| Jenis penggunaan | Bobot umum |
+|---|---:|
+| Command ringan dan command biasa | 1 unit |
+| AI dan media | 3 unit |
+| Pencarian, unduhan, web, dan pekerjaan proyek | 5 unit |
+| Eksekusi kode, build, atau deploy | 12 unit |
 
 Contoh: jika anggota A memakai command ringan sebanyak 10 kali, lalu anggota B menggunakan fitur AI sebanyak 5 kali, pemakaian bersama menjadi sekitar 25 unit (10 × 1 + 5 × 3). Penghitungan mengikuti kategori dan deskripsi plugin; command tertentu dapat memiliki bobot berbeda sesuai konfigurasi. Menu, ping, status dan command billing tertentu dikecualikan dari kuota.
 
@@ -133,28 +133,30 @@ Jangan melakukan pembayaran ulang hanya karena status masih menunggu. Hubungi ow
 
 Jalankan semua perintah berikut di chat pribadi bot setelah memilih grup dari dalam grup:
 
-| Perintah                                        | Kegunaan                                                                          |
-| ----------------------------------------------- | --------------------------------------------------------------------------------- |
-| `.sewa`                                         | Menampilkan paket dan harga                                                       |
-| `.sewa help`                                    | Membuka panduan checkout                                                          |
-| `.sewa context`                                 | Memeriksa grup yang sedang dipilih dan waktu berakhir sesi                        |
-| `.sewa plan mini`                               | Membuat invoice paket Mini                                                        |
-| `.sewa plan standard`                           | Membuat invoice paket Standard                                                    |
-| `.sewa plan pro`                                | Membuat invoice paket Pro                                                         |
-| `.sewa pay <invoice> <metode>`                  | Memilih metode pembayaran                                                         |
-| `.sewa paid <invoice>`                          | Melaporkan bahwa pembayaran sudah dilakukan                                       |
-| `.sewa bukti <invoice>` + gambar                | Mengirim bukti pembayaran secara pribadi                                          |
-| `.sewa invoice [id]`                            | Melihat invoice terbaru atau invoice tertentu yang dibuat oleh akun WhatsApp Anda |
-| `.sewa pesanan`                                 | Melihat hingga 10 invoice terbaru milik Anda untuk grup yang sedang dipilih       |
-| `.sewa status`                                  | Memeriksa status sewa, jumlah anggota, batas anggota, masa aktif dan kuota        |
-| `.sewa rating` / `.sewa testimoni`              | Membaca ulasan pelanggan terverifikasi                                            |
-| `.sewa ulasan <1-5> [komentar]`                 | Mengirim satu ulasan untuk invoice yang disetujui                                 |
-| `.sewa masukan <pesan>` / `.sewa saran <pesan>` | Mengirim masukan ke tim layanan                                                   |
-| `.sewa keluhan <pesan>`                         | Melaporkan kendala layanan                                                        |
-| `.sewa konsultasi <pesan>`                      | Meminta konsultasi paket/teknis                                                   |
-| `.sewa cancel <invoice>`                        | Membatalkan invoice yang belum disetujui                                          |
+| Perintah | Kegunaan |
+|---|---|
+| `.sewa` | Menampilkan paket dan harga |
+| `.sewa help` | Membuka panduan checkout |
+| `.sewa context` | Memeriksa grup yang sedang dipilih dan waktu berakhir sesi |
+| `.sewa plan mini` | Membuat invoice paket Mini |
+| `.sewa plan standard` | Membuat invoice paket Standard |
+| `.sewa plan pro` | Membuat invoice paket Pro |
+| `.sewa pay <invoice> <metode>` | Memilih metode pembayaran |
+| `.sewa paid <invoice>` | Melaporkan bahwa pembayaran sudah dilakukan |
+| `.sewa bukti <invoice>` + gambar | Mengirim bukti pembayaran secara pribadi |
+| `.sewa invoice [id]` | Melihat invoice terbaru atau invoice tertentu yang dibuat oleh akun WhatsApp Anda |
+| `.sewa pesanan` | Melihat hingga 10 invoice terbaru milik Anda untuk grup yang sedang dipilih |
+| `.sewa status` | Memeriksa status sewa, jumlah anggota, batas anggota, masa aktif dan kuota |
+| `.sewa rating` / `.sewa testimoni` | Membaca ulasan pelanggan terverifikasi |
+| `.sewa ulasan <1-5> [komentar]` | Mengirim satu ulasan untuk invoice yang disetujui |
+| `.sewa masukan <pesan>` / `.sewa saran <pesan>` | Mengirim masukan ke tim layanan |
+| `.sewa keluhan <pesan>` | Melaporkan kendala layanan |
+| `.sewa konsultasi <pesan>` | Meminta konsultasi paket/teknis |
+| `.sewa cancel <invoice>` | Membatalkan invoice yang belum disetujui |
 
 Perintah pembayaran hanya dapat diproses terhadap invoice grup yang sedang dipilih. Jika invoice berasal dari grup lain, buka grup itu dan ketik `.sewa` untuk mengganti konteks. Riwayat dan detail invoice pelanggan hanya menampilkan invoice yang dibuat oleh nomor WhatsApp peminta untuk grup terpilih; invoice milik pengguna lain tidak akan ditampilkan. Lookup baca-saja ini dapat digunakan tanpa status admin saat ini, tetapi tetap wajib melalui chat pribadi dan sesi konteks grup yang masih berlaku.
+
+
 
 ## 5A. Ulasan dan dukungan pelanggan
 
@@ -181,17 +183,17 @@ Sistem membuat ID tiket dan meneruskan tiket ke antrean owner. Jangan sertakan p
 
 Perangkat berikut tersedia selama sewa grup aktif dan hanya dapat dikelola oleh admin WhatsApp yang terverifikasi. Semua anggota dapat membaca aturan grup yang sudah disimpan.
 
-| Perintah di grup                              | Fungsi                                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `.gadmin help`                                | Melihat daftar perangkat admin                                                 |
-| `.gadmin info`                                | Melihat paket, anggota, limit, kuota, dan status perangkat admin               |
-| `.gadmin aturan`                              | Membaca aturan grup (dapat dipakai seluruh anggota)                            |
-| `.gadmin aturan <teks>`                       | Menyimpan aturan grup, maksimal 1.500 karakter                                 |
-| `.gadmin aturan hapus`                        | Menghapus aturan yang tersimpan                                                |
-| `.gadmin welcome on [pesan]`                  | Mengaktifkan sambutan untuk anggota baru; pesan opsional maksimal 500 karakter |
-| `.gadmin welcome off`                         | Mematikan sambutan anggota baru                                                |
-| `.gadmin poll Pertanyaan \| Opsi 1 \| Opsi 2` | Membuat polling dengan 2 sampai 12 pilihan                                     |
-| `.gadmin announce <pesan>`                    | Mengirim pengumuman admin tanpa mention massal                                 |
+| Perintah di grup | Fungsi |
+|---|---|
+| `.gadmin help` | Melihat daftar perangkat admin |
+| `.gadmin info` | Melihat paket, anggota, limit, kuota, dan status perangkat admin |
+| `.gadmin aturan` | Membaca aturan grup (dapat dipakai seluruh anggota) |
+| `.gadmin aturan <teks>` | Menyimpan aturan grup, maksimal 1.500 karakter |
+| `.gadmin aturan hapus` | Menghapus aturan yang tersimpan |
+| `.gadmin welcome on [pesan]` | Mengaktifkan sambutan untuk anggota baru; pesan opsional maksimal 500 karakter |
+| `.gadmin welcome off` | Mematikan sambutan anggota baru |
+| `.gadmin poll Pertanyaan \| Opsi 1 \| Opsi 2` | Membuat polling dengan 2 sampai 12 pilihan |
+| `.gadmin announce <pesan>` | Mengirim pengumuman admin tanpa mention massal |
 
 Contoh membuat aturan:
 
@@ -241,23 +243,23 @@ Untuk memperpanjang, ulangi `.sewa` di grup lalu lanjutkan pilihan paket di DM. 
 
 Perintah berikut khusus owner bot dan tidak untuk pelanggan:
 
-| Perintah                                  | Kegunaan                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `.rentals status`                         | Ringkasan tenant, invoice, pendapatan, scheduler, status koneksi WhatsApp, dan antrean membership |
-| `.rentals plans`                          | Melihat seluruh paket serta pengaturan saat ini                                                   |
-| `.rentals list`                           | Daftar tenant dan kondisi keanggotaannya                                                          |
-| `.rentals pending`                        | Daftar invoice menunggu dan jumlah bukti yang dilampirkan                                         |
-| `.rentals show <invoice>`                 | Detail invoice dan metadata bukti pembayaran                                                      |
-| `.rentals approve <invoice>`              | Menyetujui setelah dana benar-benar diverifikasi                                                  |
-| `.rentals reject <invoice> [alasan]`      | Menolak laporan yang tidak cocok/belum dapat diverifikasi                                         |
-| `.rentals usage <group-jid>`              | Melihat pemakaian kuota tenant                                                                    |
-| `.rentals audit [group-jid atau invoice]` | Melihat jejak audit transaksi dan perubahan                                                       |
-| `.rentals setprice <paket> <nominal>`     | Mengubah harga paket                                                                              |
-| `.rentals setquota <paket> <unit>`        | Mengubah kuota bersama per 24 jam                                                                 |
-| `.rentals setmembers <paket> <jumlah>`    | Mengubah batas anggota paket                                                                      |
-| `.rentals suspend <group-jid> [alasan]`   | Menangguhkan tenant                                                                               |
-| `.rentals activate <group-jid> [hari]`    | Mengaktifkan tenant secara manual                                                                 |
-| `.rentals extend <group-jid> [hari]`      | Memperpanjang tenant secara manual                                                                |
+| Perintah | Kegunaan |
+|---|---|
+| `.rentals status` | Ringkasan tenant, invoice, pendapatan, scheduler, status koneksi WhatsApp, dan antrean membership |
+| `.rentals plans` | Melihat seluruh paket serta pengaturan saat ini |
+| `.rentals list` | Daftar tenant dan kondisi keanggotaannya |
+| `.rentals pending` | Daftar invoice menunggu dan jumlah bukti yang dilampirkan |
+| `.rentals show <invoice>` | Detail invoice dan metadata bukti pembayaran |
+| `.rentals approve <invoice>` | Menyetujui setelah dana benar-benar diverifikasi |
+| `.rentals reject <invoice> [alasan]` | Menolak laporan yang tidak cocok/belum dapat diverifikasi |
+| `.rentals usage <group-jid>` | Melihat pemakaian kuota tenant |
+| `.rentals audit [group-jid atau invoice]` | Melihat jejak audit transaksi dan perubahan |
+| `.rentals setprice <paket> <nominal>` | Mengubah harga paket |
+| `.rentals setquota <paket> <unit>` | Mengubah kuota bersama per 24 jam |
+| `.rentals setmembers <paket> <jumlah>` | Mengubah batas anggota paket |
+| `.rentals suspend <group-jid> [alasan]` | Menangguhkan tenant |
+| `.rentals activate <group-jid> [hari]` | Mengaktifkan tenant secara manual |
+| `.rentals extend <group-jid> [hari]` | Memperpanjang tenant secara manual |
 
 Perubahan harga, kuota dan batas anggota berlaku untuk invoice baru. Invoice yang sudah diterbitkan tetap menyimpan snapshot harga, kuota, durasi, dan batas anggota saat invoice dibuat.
 

@@ -4,12 +4,12 @@
 
 ## Nexora chat-generation providers
 
-| Provider ID | Default model identifier in source | Protocol               | Environment key name | Priority in default config |
-| ----------- | ---------------------------------- | ---------------------- | -------------------- | -------------------------: |
-| `groq`      | `openai/gpt-oss-120b`              | OpenAI-compatible      | `GROQ_API_KEY`       |                          1 |
-| `gemini`    | `gemini-3.8-flash`                 | Gemini generateContent | `GEMINI_API_KEY`     |                          2 |
-| `deepseek`  | `deepseek-flash`                   | OpenAI-compatible      | `DEEPSEEK_API_KEY`   |                          3 |
-| `openai`    | `gpt-6.2-sol`                      | OpenAI-compatible      | `OPENAI_API_KEY`     |                          4 |
+| Provider ID | Default model identifier in source | Protocol | Environment key name | Priority in default config |
+|---|---|---|---|---:|
+| `groq` | `openai/gpt-oss-120b` | OpenAI-compatible | `GROQ_API_KEY` | 1 |
+| `gemini` | `gemini-3.8-flash` | Gemini generateContent | `GEMINI_API_KEY` | 2 |
+| `deepseek` | `deepseek-flash` | OpenAI-compatible | `DEEPSEEK_API_KEY` | 3 |
+| `openai` | `gpt-6.2-sol` | OpenAI-compatible | `OPENAI_API_KEY` | 4 |
 
 Defaults are configurable under `ai.providerOrder` and `ai.models`; values above identify what this snapshot configures, not an assertion that a provider currently serves or permits that model. Key values are read from environment or the private key vault `data/secrets/provider-keys.json`; reports must expose only masked values/fingerprints.
 
@@ -43,15 +43,15 @@ The runtime `contributions/registry/` and generated command state are deliberate
 
 ## Function map
 
-| Function                                      | File                                     | Responsibility                                         |
-| --------------------------------------------- | ---------------------------------------- | ------------------------------------------------------ |
-| `initializeProviderKeys`                      | `src/ai/providers.js`                    | Load vault and reconstruct key telemetry               |
-| `reloadProviderKeyVault`                      | `src/ai/providers.js`                    | Reload key references without exposing values          |
-| `classifyProviderFailure`                     | `src/ai/providers.js`                    | Classify permanent/transient provider errors           |
-| `listProviderModels`                          | `src/ai/providers.js`                    | Fetch provider model metadata                          |
-| `getProviderInventory`                        | `src/ai/providers.js`                    | Return masked status and metrics                       |
-| `generateWithProvider`                        | `src/ai/providers.js`                    | Execute one provider with key rotation                 |
-| `generateWithFallback`                        | `src/ai/providers.js`                    | Execute ordered multi-provider fallback                |
-| `executeWithFallback`                         | `src/ai/engine.js`                       | Enforce AI-job provider order/deadline and telemetry   |
+| Function | File | Responsibility |
+|---|---|---|
+| `initializeProviderKeys` | `src/ai/providers.js` | Load vault and reconstruct key telemetry |
+| `reloadProviderKeyVault` | `src/ai/providers.js` | Reload key references without exposing values |
+| `classifyProviderFailure` | `src/ai/providers.js` | Classify permanent/transient provider errors |
+| `listProviderModels` | `src/ai/providers.js` | Fetch provider model metadata |
+| `getProviderInventory` | `src/ai/providers.js` | Return masked status and metrics |
+| `generateWithProvider` | `src/ai/providers.js` | Execute one provider with key rotation |
+| `generateWithFallback` | `src/ai/providers.js` | Execute ordered multi-provider fallback |
+| `executeWithFallback` | `src/ai/engine.js` | Enforce AI-job provider order/deadline and telemetry |
 | `registerContribution` / `setProviderEnabled` | `src/acie/registry/provider-registry.js` | Persist quarantined contribution and govern activation |
-| `routeProvider`                               | `src/acie/routing/provider-router.js`    | Route compatible ACIE provider and bounded fallback    |
+| `routeProvider` | `src/acie/routing/provider-router.js` | Route compatible ACIE provider and bounded fallback |

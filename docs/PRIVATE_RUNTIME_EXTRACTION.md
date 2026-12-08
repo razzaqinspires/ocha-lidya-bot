@@ -6,12 +6,12 @@ The four owner-designated implementation modules are co-located with the complet
 
 This is intentionally one Ocha operator base with local private core files held by `.gitignore`, publication policy, Auto Git Sync, source fingerprint checks, the source watcher and Prettier ignore/target rules. The complete operator ZIP contains the private source for installation on the owner's VPS and must never be published to GitHub.
 
-| Original source path               | Public facade                               | Local private original/runtime source                                                                                   | SHA-256                                                            |
-| ---------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `src/lib/helpers.js`               | same public path, bounded compatibility API | `.private/ocha-private-runtime/original-source/src/lib/helpers.js` and `src/lib/helpers.js`                             | `f653ff54a4936fb3615b0df29a6001ed651270d737c15300aebb860888224c40` |
-| `src/lib/freply.js`                | same public path, bounded compatibility API | `.private/ocha-private-runtime/original-source/src/lib/freply.js` and `src/lib/freply.js`                               | `6874b5655c3f194dc7ceea1d6512ae2b5a32bf14af5481ce63647f8ffbe733a2` |
-| `src/lib/serializ_simple.js`       | same public path, serializer facade         | `.private/ocha-private-runtime/original-source/src/lib/serializ_simple.js` and `src/lib/serializ_simple.js`             | `dea18b22b6cfe635e222750b4742f4c43f1e483e36a018045d4142f1ede98ef8` |
-| `src/plugins/owner/message-lab.js` | no public plugin file                       | `.private/ocha-private-runtime/original-source/src/plugins/owner/message-lab.js` and `src/plugins/owner/message-lab.js` | `c47883b8cf6d6c3de18085d4e43a82c543768edd0df6782f52a97770fdd068c6` |
+| Original source path | Public facade | Local private original/runtime source | SHA-256 |
+|---|---|---|---|
+| `src/lib/helpers.js` | same public path, bounded compatibility API | `.private/ocha-private-runtime/original-source/src/lib/helpers.js` and `src/lib/helpers.js` | `f653ff54a4936fb3615b0df29a6001ed651270d737c15300aebb860888224c40` |
+| `src/lib/freply.js` | same public path, bounded compatibility API | `.private/ocha-private-runtime/original-source/src/lib/freply.js` and `src/lib/freply.js` | `6874b5655c3f194dc7ceea1d6512ae2b5a32bf14af5481ce63647f8ffbe733a2` |
+| `src/lib/serializ_simple.js` | same public path, serializer facade | `.private/ocha-private-runtime/original-source/src/lib/serializ_simple.js` and `src/lib/serializ_simple.js` | `dea18b22b6cfe635e222750b4742f4c43f1e483e36a018045d4142f1ede98ef8` |
+| `src/plugins/owner/message-lab.js` | no public plugin file | `.private/ocha-private-runtime/original-source/src/plugins/owner/message-lab.js` and `src/plugins/owner/message-lab.js` | `c47883b8cf6d6c3de18085d4e43a82c543768edd0df6782f52a97770fdd068c6` |
 
 The package manifest also records the source ZIP SHA-256, version, provenance and byte sizes. `scripts/install-private-runtime.js` verifies package identity, exact file set, path boundaries, byte sizes and hashes.
 

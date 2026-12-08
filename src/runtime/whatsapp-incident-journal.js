@@ -12,7 +12,7 @@ const ALLOWED_EVENTS = new Set([
   'auth_quarantine_started',
   'auth_quarantine_blocked',
   'auth_quarantine_completed',
-  'auth_quarantine_failed',
+  'auth_quarantine_failed'
 ]);
 let writeQueue = Promise.resolve();
 
@@ -38,56 +38,33 @@ function safeReason(value) {
 }
 
 function safeErrorClass(value) {
-  const allowed = new Set([
-    'Error',
-    'TypeError',
-    'RangeError',
-    'ReferenceError',
-    'SyntaxError',
-    'AbortError',
-    'TimeoutError',
-    'AggregateError',
-    'AssertionError',
-    'SystemError',
-  ]);
-  return allowed.has(value) ? value : value ? 'OtherError' : null;
+  const allowed = new Set(['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'AbortError', 'TimeoutError', 'AggregateError', 'AssertionError', 'SystemError']);
+  return allowed.has(value) ? value : (value ? 'OtherError' : null);
 }
 
 async function rotateIfNeeded(file) {
   let stat;
-  try {
-    stat = await fs.lstat(file);
-  } catch (error) {
-    if (error?.code === 'ENOENT') return;
-    throw error;
-  }
-  if (stat.isSymbolicLink() || !stat.isFile())
-    throw new Error('WhatsApp incident journal must be a regular file; symlinks are rejected.');
+  try { stat = await fs.lstat(file); }
+  catch (error) { if (error?.code === 'ENOENT') return; throw error; }
+  if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('WhatsApp incident journal must be a regular file; symlinks are rejected.');
   if (stat.size < WHATSAPP_INCIDENT_JOURNAL_MAX_BYTES) return;
   for (let index = WHATSAPP_INCIDENT_JOURNAL_ARCHIVES; index >= 1; index -= 1) {
     const source = index === 1 ? file : `${file}.${index - 1}`;
     const destination = `${file}.${index}`;
     if (index === WHATSAPP_INCIDENT_JOURNAL_ARCHIVES) await fs.rm(destination, { force: true });
-    try {
-      await fs.rename(source, destination);
-    } catch (error) {
-      if (error?.code !== 'ENOENT') throw error;
-    }
+    try { await fs.rename(source, destination); }
+    catch (error) { if (error?.code !== 'ENOENT') throw error; }
   }
 }
 
-async function appendRecord(
-  { event, statusCode, generation, reason, errorName } = {},
-  { root = process.cwd(), now = Date.now } = {},
-) {
+async function appendRecord({ event, statusCode, generation, reason, errorName } = {}, { root = process.cwd(), now = Date.now } = {}) {
   if (!ALLOWED_EVENTS.has(event)) throw new Error('Unsupported WhatsApp incident event.');
   const directory = path.resolve(root, 'data', 'operations');
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
   const realRoot = await fs.realpath(path.resolve(root));
   const realDirectory = await fs.realpath(directory);
   const relative = path.relative(realRoot, realDirectory);
-  if (relative.startsWith('..') || path.isAbsolute(relative))
-    throw new Error('WhatsApp incident journal directory escapes the application root.');
+  if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('WhatsApp incident journal directory escapes the application root.');
   const file = path.join(realDirectory, 'whatsapp-incidents.jsonl');
   await rotateIfNeeded(file);
   const record = {
@@ -98,7 +75,7 @@ async function appendRecord(
     statusCode: safeCode(statusCode),
     generation: Number.isSafeInteger(Number(generation)) && Number(generation) >= 0 ? Number(generation) : null,
     reason: safeReason(reason),
-    errorName: safeErrorClass(errorName),
+    errorName: safeErrorClass(errorName)
   };
   const appendFlags = fsConstants.O_APPEND | fsConstants.O_CREAT | fsConstants.O_WRONLY | (fsConstants.O_NOFOLLOW || 0);
   const handle = await fs.open(file, appendFlags, 0o600);
@@ -134,23 +111,18 @@ export async function readRecentWhatsAppIncidents({ root = process.cwd(), limit 
     }
   }
   let stat;
-  try {
-    stat = await fs.lstat(file);
-  } catch (error) {
+  try { stat = await fs.lstat(file); }
+  catch (error) {
     if (error?.code === 'ENOENT') return { file, incidents: [] };
     throw error;
   }
-  if (stat.isSymbolicLink() || !stat.isFile())
-    throw new Error('WhatsApp incident journal must be a regular file; symlinks are rejected.');
+  if (stat.isSymbolicLink() || !stat.isFile()) throw new Error('WhatsApp incident journal must be a regular file; symlinks are rejected.');
   const max = Math.min(200, Math.max(1, Math.trunc(Number(limit) || 50)));
   const readFlags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0);
   const handle = await fs.open(file, readFlags);
   let source;
-  try {
-    source = await handle.readFile('utf8');
-  } finally {
-    await handle.close();
-  }
+  try { source = await handle.readFile('utf8'); }
+  finally { await handle.close(); }
   const lines = source.split(/\r?\n/).filter(Boolean).slice(-max);
   const incidents = [];
   for (const line of lines) {
@@ -163,7 +135,7 @@ export async function readRecentWhatsAppIncidents({ root = process.cwd(), limit 
         statusCode: safeCode(item.statusCode),
         generation: Number.isSafeInteger(item.generation) ? item.generation : null,
         reason: safeReason(item.reason),
-        errorName: safeErrorClass(item.errorName),
+        errorName: safeErrorClass(item.errorName)
       });
     } catch {}
   }

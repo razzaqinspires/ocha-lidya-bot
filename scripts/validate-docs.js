@@ -30,17 +30,12 @@ for (const file of markdownFiles) {
       failures.push(`${path.relative(root, file)}: link escapes repository root -> ${raw}`);
       continue;
     }
-    try {
-      await fs.access(resolved);
-    } catch {
-      failures.push(`${path.relative(root, file)}: missing link target -> ${raw}`);
-    }
+    try { await fs.access(resolved); }
+    catch { failures.push(`${path.relative(root, file)}: missing link target -> ${raw}`); }
   }
 }
 if (failures.length) {
-  console.error(
-    `Documentation validation failed (${failures.length} issue(s), ${markdownFiles.length} Markdown files scanned):`,
-  );
+  console.error(`Documentation validation failed (${failures.length} issue(s), ${markdownFiles.length} Markdown files scanned):`);
   for (const issue of failures) console.error(`- ${issue}`);
   process.exitCode = 1;
 } else {

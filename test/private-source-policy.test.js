@@ -25,7 +25,7 @@ test('the private message-test source cannot enter an Ocha operator bundle', () 
 test('plugin loader and ACIE command discovery enforce the shared private-source policy', async () => {
   const [loader, generation] = await Promise.all([
     fs.readFile(path.join(root, 'src/core/plugin-loader.js'), 'utf8'),
-    fs.readFile(path.join(root, 'src/acie/command-engine/command-generation.js'), 'utf8'),
+    fs.readFile(path.join(root, 'src/acie/command-engine/command-generation.js'), 'utf8')
   ]);
   assert.match(loader, /isPrivatePluginSourcePath\(path\.relative\(PROJECT_ROOT, full\)\)/);
   assert.match(generation, /isPrivatePluginSourcePath\(path\.relative\(root, full\)\)/);

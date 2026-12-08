@@ -40,24 +40,15 @@ const digest = value => crypto.createHash('sha256').update(canonical(value)).dig
 const hashable = ({ hash, ...record }) => record;
 
 async function ensureLayout() {
-  for (const dir of [ROOT, PRIMARY_DIR, MIRROR_DIR, ARCHIVE_DIR, CONTROL_DIR, path.join(ROOT, 'quarantine')])
-    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  for (const dir of [ROOT, PRIMARY_DIR, MIRROR_DIR, ARCHIVE_DIR, CONTROL_DIR, path.join(ROOT, 'quarantine')]) await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   for (const file of [PRIMARY, MIRROR, ARCHIVE_INDEX, CONFIG_SNAPSHOT]) {
-    try {
-      await fs.access(file);
-    } catch {
-      await fs.writeFile(file, '', { mode: 0o600 });
-    }
+    try { await fs.access(file); } catch { await fs.writeFile(file, '', { mode: 0o600 }); }
   }
 }
 
 async function readValidJournal(file) {
   let raw;
-  try {
-    raw = await fs.readFile(file, 'utf8');
-  } catch {
-    return { records: [], validBytes: 0, error: 'missing' };
-  }
+  try { raw = await fs.readFile(file, 'utf8'); } catch { return { records: [], validBytes: 0, error: 'missing' }; }
   const records = [];
   let previous = 'GENESIS';
   let validBytes = 0;
@@ -69,17 +60,8 @@ async function readValidJournal(file) {
       return { records, validBytes, error: `empty line at ${i + 1}` };
     }
     let parsed;
-    try {
-      parsed = JSON.parse(line);
-    } catch {
-      return { records, validBytes, error: `invalid JSON at ${i + 1}` };
-    }
-    if (
-      !Number.isInteger(parsed.seq) ||
-      parsed.seq !== records.length + 1 ||
-      parsed.prevHash !== previous ||
-      parsed.hash !== digest(hashable(parsed))
-    ) {
+    try { parsed = JSON.parse(line); } catch { return { records, validBytes, error: `invalid JSON at ${i + 1}` }; }
+    if (!Number.isInteger(parsed.seq) || parsed.seq !== records.length + 1 || parsed.prevHash !== previous || parsed.hash !== digest(hashable(parsed))) {
       return { records, validBytes, error: `integrity mismatch at ${i + 1}` };
     }
     records.push(parsed);
@@ -94,36 +76,24 @@ async function quarantine(file, reason) {
     const target = path.join(ROOT, 'quarantine', `${path.basename(file)}.${Date.now()}.corrupt`);
     await fs.copyFile(file, target);
     logger.warn({ file, target, reason }, 'Invalid journal copied to quarantine');
-  } catch (error) {
-    logger.error({ err: error, file }, 'Unable to quarantine journal');
-  }
+  } catch (error) { logger.error({ err: error, file }, 'Unable to quarantine journal'); }
 }
 
 async function writeAtomic(file, data) {
   const temp = `${file}.${process.pid}.tmp`;
   const handle = await fs.open(temp, 'w', 0o600);
-  try {
-    await handle.writeFile(data);
-    if (settings.fsync) await handle.sync();
-  } finally {
-    await handle.close();
-  }
+  try { await handle.writeFile(data); if (settings.fsync) await handle.sync(); }
+  finally { await handle.close(); }
   await fs.rename(temp, file);
   if (settings.fsync) {
     try {
       const directory = await fs.open(path.dirname(file), 'r');
-      try {
-        await directory.sync();
-      } finally {
-        await directory.close();
-      }
+      try { await directory.sync(); } finally { await directory.close(); }
     } catch {}
   }
 }
 
-export function configureDatabase(nextSettings = {}) {
-  settings = { ...settings, ...nextSettings };
-}
+export function configureDatabase(nextSettings = {}) { settings = { ...settings, ...nextSettings }; }
 
 export async function initializeDatabase(options = {}) {
   if (initialized) return;
@@ -139,31 +109,18 @@ export async function initializeDatabase(options = {}) {
   // A journal with a corrupt trailing line may still contain a longer valid prefix.
   // Prefer the copy with the most verified records, even if its tail is damaged.
   if (mirror.records.length > primary.records.length) {
-    chosen = mirror;
-    chosenFile = MIRROR;
-    logger.warn(
-      { primaryValid: primary.records.length, replicaValid: mirror.records.length },
-      'Restoring longest verified journal prefix from replica',
-    );
+    chosen = mirror; chosenFile = MIRROR;
+    logger.warn({ primaryValid: primary.records.length, replicaValid: mirror.records.length }, 'Restoring longest verified journal prefix from replica');
   } else if (primary.records.length > mirror.records.length) {
-    chosen = primary;
-    chosenFile = PRIMARY;
-    if (mirror.error)
-      logger.warn(
-        { primaryValid: primary.records.length, replicaValid: mirror.records.length },
-        'Restoring primary journal over damaged/behind replica',
-      );
+    chosen = primary; chosenFile = PRIMARY;
+    if (mirror.error) logger.warn({ primaryValid: primary.records.length, replicaValid: mirror.records.length }, 'Restoring primary journal over damaged/behind replica');
   } else if (primary.error && mirror.error && primary.records.length === 0) {
-    throw new Error(
-      'Both JSONL journals failed integrity validation. Quarantined copies retained; manual archive recovery required.',
-    );
+    throw new Error('Both JSONL journals failed integrity validation. Quarantined copies retained; manual archive recovery required.');
   } else if (primary.error && !mirror.error) {
-    chosen = mirror;
-    chosenFile = MIRROR;
+    chosen = mirror; chosenFile = MIRROR;
     logger.warn('Primary journal invalid; recovering from replica');
   } else if (mirror.error && !primary.error) {
-    chosen = primary;
-    chosenFile = PRIMARY;
+    chosen = primary; chosenFile = PRIMARY;
     logger.warn('Replica journal invalid; recovering from primary');
   }
 
@@ -194,27 +151,19 @@ export async function appendRecord(type, payload = {}, metadata = {}) {
       type: String(type),
       payload,
       metadata,
-      prevHash: lastHash,
+      prevHash: lastHash
     };
     const record = { ...base, hash: digest(base) };
     const line = `${canonical(record)}\n`;
     const primaryHandle = await fs.open(PRIMARY, 'a', 0o600);
-    try {
-      await primaryHandle.writeFile(line);
-      if (settings.fsync) await primaryHandle.sync();
-    } finally {
-      await primaryHandle.close();
-    }
+    try { await primaryHandle.writeFile(line); if (settings.fsync) await primaryHandle.sync(); }
+    finally { await primaryHandle.close(); }
 
     if (settings.mirrorEnabled) {
       try {
         const mirrorHandle = await fs.open(MIRROR, 'a', 0o600);
-        try {
-          await mirrorHandle.writeFile(line);
-          if (settings.fsync) await mirrorHandle.sync();
-        } finally {
-          await mirrorHandle.close();
-        }
+        try { await mirrorHandle.writeFile(line); if (settings.fsync) await mirrorHandle.sync(); }
+        finally { await mirrorHandle.close(); }
       } catch (error) {
         logger.error({ err: error, seq: record.seq }, 'Replica append failed; primary remains authoritative');
       }
@@ -227,14 +176,8 @@ export async function appendRecord(type, payload = {}, metadata = {}) {
       // available even when old archive segments are pruned by retention.
       await writeAtomic(CONFIG_SNAPSHOT, `${canonical(record)}\n`);
     }
-    try {
-      await maybeArchive();
-    } catch (error) {
-      logger.error(
-        { err: error, seq: record.seq },
-        'Archive rotation failed; durable journal append retained for retry',
-      );
-    }
+    try { await maybeArchive(); }
+    catch (error) { logger.error({ err: error, seq: record.seq }, 'Archive rotation failed; durable journal append retained for retry'); }
     return record;
   });
 }
@@ -249,15 +192,12 @@ export async function getRecords(filter = {}) {
     const key = `${record.segmentId || record._archiveId || 'active'}:${record.seq}`;
     unique.set(key, record);
   }
-  return [...unique.values()]
-    .filter(
-      record =>
-        (!filter.type || record.type === filter.type) &&
-        (!filter.since || record.ts >= filter.since) &&
-        (!filter.until || record.ts <= filter.until) &&
-        (!filter.predicate || filter.predicate(record)),
-    )
-    .sort((a, b) => a.ts.localeCompare(b.ts));
+  return [...unique.values()].filter(record =>
+    (!filter.type || record.type === filter.type) &&
+    (!filter.since || record.ts >= filter.since) &&
+    (!filter.until || record.ts <= filter.until) &&
+    (!filter.predicate || filter.predicate(record))
+  ).sort((a,b) => a.ts.localeCompare(b.ts));
 }
 
 export async function getLatestConfigRecord() {
@@ -268,9 +208,7 @@ export async function getLatestConfigRecord() {
     const record = JSON.parse(raw);
     if (record.type !== 'config.replace' || record.hash !== digest(hashable(record))) return null;
     return record;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 async function zipFile(source, destination) {
@@ -295,13 +233,7 @@ async function verifyZip(zipPath, expectedZipSha, expectedSourceSha) {
     yauzl.open(zipPath, { lazyEntries: true }, (error, zip) => {
       if (error || !zip) return resolve(false);
       let settled = false;
-      const finish = value => {
-        if (!settled) {
-          settled = true;
-          zip.close();
-          resolve(value);
-        }
-      };
+      const finish = value => { if (!settled) { settled = true; zip.close(); resolve(value); } };
       zip.readEntry();
       zip.on('entry', entry => {
         if (!entry.fileName.endsWith('.jsonl')) return zip.readEntry();
@@ -321,12 +253,8 @@ async function verifyZip(zipPath, expectedZipSha, expectedSourceSha) {
 
 async function appendArchiveIndex(entry) {
   const handle = await fs.open(ARCHIVE_INDEX, 'a', 0o600);
-  try {
-    await handle.writeFile(`${JSON.stringify(entry)}\n`);
-    if (settings.fsync) await handle.sync();
-  } finally {
-    await handle.close();
-  }
+  try { await handle.writeFile(`${JSON.stringify(entry)}\n`); if (settings.fsync) await handle.sync(); }
+  finally { await handle.close(); }
 }
 
 async function maybeArchive() {
@@ -338,45 +266,20 @@ async function maybeArchive() {
   await fs.copyFile(PRIMARY, source);
   const sourceBytes = await fs.readFile(source);
   const sourceSha256 = crypto.createHash('sha256').update(sourceBytes).digest('hex');
-  try {
-    await fs.access(zipPath);
-  } catch {
-    await zipFile(source, zipPath);
-  }
-  const zipSha256 = crypto
-    .createHash('sha256')
-    .update(await fs.readFile(zipPath))
-    .digest('hex');
-  if (!(await verifyZip(zipPath, zipSha256, sourceSha256))) {
+  try { await fs.access(zipPath); } catch { await zipFile(source, zipPath); }
+  const zipSha256 = crypto.createHash('sha256').update(await fs.readFile(zipPath)).digest('hex');
+  if (!await verifyZip(zipPath, zipSha256, sourceSha256)) {
     await fs.rm(zipPath, { force: true });
     throw new Error(`Archive verification failed: ${zipPath}`);
   }
   const validation = await readValidJournal(source);
   if (validation.error) throw new Error(`Refusing to rotate invalid journal segment: ${validation.error}`);
-  const indexed = (await fs.readFile(ARCHIVE_INDEX, 'utf8'))
-    .split('\n')
-    .filter(Boolean)
-    .map(line => {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return null;
-      }
-    })
-    .some(row => row?.id === segmentId);
-  if (!indexed)
-    await appendArchiveIndex({
-      id: segmentId,
-      segmentId,
-      file: path.basename(zipPath),
-      firstSeq: validation.records[0]?.seq,
-      lastSeq: validation.records.at(-1)?.seq,
-      records: validation.records.length,
-      bytes: sourceBytes.length,
-      sha256: sourceSha256,
-      zipSha256,
-      createdAt: new Date().toISOString(),
-    });
+  const indexed = (await fs.readFile(ARCHIVE_INDEX, 'utf8')).split('\n').filter(Boolean).map(line => { try { return JSON.parse(line); } catch { return null; } }).some(row => row?.id === segmentId);
+  if (!indexed) await appendArchiveIndex({
+    id: segmentId, segmentId, file: path.basename(zipPath), firstSeq: validation.records[0]?.seq,
+    lastSeq: validation.records.at(-1)?.seq, records: validation.records.length,
+    bytes: sourceBytes.length, sha256: sourceSha256, zipSha256, createdAt: new Date().toISOString()
+  });
   await writeAtomic(PRIMARY, '');
   if (settings.mirrorEnabled) await writeAtomic(MIRROR, '');
   sequence = 0;
@@ -392,10 +295,7 @@ async function pruneArchives() {
   if (rows.length <= settings.archiveMaxCount) return;
   const removed = rows.slice(0, rows.length - settings.archiveMaxCount);
   for (const line of removed) {
-    try {
-      const entry = JSON.parse(line);
-      await fs.rm(path.join(ARCHIVE_DIR, entry.file), { force: true });
-    } catch {}
+    try { const entry = JSON.parse(line); await fs.rm(path.join(ARCHIVE_DIR, entry.file), { force: true }); } catch {}
   }
   const kept = rows.slice(-settings.archiveMaxCount).join('\n') + '\n';
   await writeAtomic(ARCHIVE_INDEX, kept);
@@ -403,17 +303,7 @@ async function pruneArchives() {
 
 /** Stream-search ZIP archives without extracting them to the filesystem. */
 export async function searchArchives({ type, text, fromSeq, toSeq, limit = 100 } = {}) {
-  const rows = (await fs.readFile(ARCHIVE_INDEX, 'utf8'))
-    .split('\n')
-    .filter(Boolean)
-    .map(line => {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
+  const rows = (await fs.readFile(ARCHIVE_INDEX, 'utf8')).split('\n').filter(Boolean).map(line => { try { return JSON.parse(line); } catch { return null; } }).filter(Boolean);
   if (!rows.length) return [];
   const { default: yauzl } = await import('yauzl');
   const results = [];
@@ -428,36 +318,24 @@ export async function searchArchives({ type, text, fromSeq, toSeq, limit = 100 }
         zip.on('entry', entry => {
           if (!entry.fileName.endsWith('.jsonl')) return zip.readEntry();
           zip.openReadStream(entry, (streamError, stream) => {
-            if (streamError) {
-              zip.close();
-              return reject(streamError);
-            }
+            if (streamError) { zip.close(); return reject(streamError); }
             let pending = '';
             stream.on('data', chunk => {
               pending += chunk.toString('utf8');
               let index;
               while ((index = pending.indexOf('\n')) >= 0) {
-                const line = pending.slice(0, index);
-                pending = pending.slice(index + 1);
+                const line = pending.slice(0,index); pending = pending.slice(index+1);
                 if (!line) continue;
                 try {
                   const record = JSON.parse(line);
                   record.segmentId ||= row.segmentId || row.id;
-                  if (
-                    (!type || record.type === type) &&
-                    (!fromSeq || record.seq >= fromSeq) &&
-                    (!toSeq || record.seq <= toSeq) &&
-                    (!text || JSON.stringify(record).includes(text))
-                  ) {
+                  if ((!type || record.type === type) && (!fromSeq || record.seq >= fromSeq) && (!toSeq || record.seq <= toSeq) && (!text || JSON.stringify(record).includes(text))) {
                     results.push(record);
                   }
                 } catch {}
               }
             });
-            stream.on('end', () => {
-              zip.close();
-              resolve();
-            });
+            stream.on('end', () => { zip.close(); resolve(); });
             stream.on('error', reject);
           });
         });
@@ -473,16 +351,12 @@ export async function searchArchives({ type, text, fromSeq, toSeq, limit = 100 }
 export async function databaseHealth() {
   if (!initialized) await initializeDatabase();
   const [primary, mirror, archives] = await Promise.all([
-    readValidJournal(PRIMARY),
-    readValidJournal(MIRROR),
-    fs.readFile(ARCHIVE_INDEX, 'utf8').then(s => s.split('\n').filter(Boolean).length),
+    readValidJournal(PRIMARY), readValidJournal(MIRROR),
+    fs.readFile(ARCHIVE_INDEX, 'utf8').then(s => s.split('\n').filter(Boolean).length)
   ]);
   return {
-    sequence,
-    lastHash,
-    primary: { records: primary.records.length, error: primary.error },
+    sequence, lastHash, primary: { records: primary.records.length, error: primary.error },
     mirror: { records: mirror.records.length, error: mirror.error },
-    archives,
-    mirrorEnabled: settings.mirrorEnabled,
+    archives, mirrorEnabled: settings.mirrorEnabled
   };
 }

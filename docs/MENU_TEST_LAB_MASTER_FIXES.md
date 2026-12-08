@@ -5,8 +5,7 @@
 Selectable menus must be built through the existing socket helper installed by `src/lib/serializ_simple.js`:
 
 ```js
-sock
-  .buttonBuilder()
+sock.buttonBuilder()
   .setTitle(title)
   .setBody(body)
   .addSelection(selectionTitle)

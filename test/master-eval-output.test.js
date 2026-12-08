@@ -1,11 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  EVAL_TEXT_FILE_THRESHOLD,
-  shouldSendEvalAsTextFile,
-  renderEvalConsoleOutput,
-  deliverEvalOutput,
-} from '../src/master/eval-output.js';
+import { EVAL_TEXT_FILE_THRESHOLD, shouldSendEvalAsTextFile, renderEvalConsoleOutput, deliverEvalOutput } from '../src/master/eval-output.js';
 
 test('eval console template is visible by default', () => {
   const result = renderEvalConsoleOutput('menu');
@@ -27,22 +22,14 @@ test('eval output above 30,000 characters is routed to TXT', () => {
   assert.equal(shouldSendEvalAsTextFile('x'.repeat(EVAL_TEXT_FILE_THRESHOLD + 1)), true);
 });
 
+
 test('eval output below threshold is replied inline', async () => {
   const replies = [];
   let sent = false;
   const result = await deliverEvalOutput({
-    sock: {
-      async sendMessage() {
-        sent = true;
-      },
-    },
-    message: {
-      chat: 'owner@s.whatsapp.net',
-      async reply(value) {
-        replies.push(value);
-      },
-    },
-    text: 'menu',
+    sock: { async sendMessage() { sent = true; } },
+    message: { chat: 'owner@s.whatsapp.net', async reply(value) { replies.push(value); } },
+    text: 'menu'
   });
   assert.equal(result.mode, 'inline');
   assert.deepEqual(replies, ['menu']);
@@ -56,20 +43,9 @@ test('eval output above threshold is sent as a complete quoted TXT document', as
   let options;
   const replies = [];
   const result = await deliverEvalOutput({
-    sock: {
-      async sendMessage(chat, content, sendOptions) {
-        payload = { chat, content };
-        options = sendOptions;
-      },
-    },
-    message: {
-      chat: 'owner@s.whatsapp.net',
-      raw: quoted,
-      async reply(value) {
-        replies.push(value);
-      },
-    },
-    text: output,
+    sock: { async sendMessage(chat, content, sendOptions) { payload = { chat, content }; options = sendOptions; } },
+    message: { chat: 'owner@s.whatsapp.net', raw: quoted, async reply(value) { replies.push(value); } },
+    text: output
   });
   assert.equal(result.mode, 'text-file');
   assert.equal(payload.chat, 'owner@s.whatsapp.net');

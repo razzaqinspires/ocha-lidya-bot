@@ -57,6 +57,6 @@ export function createDeferredRuntime(startRuntime) {
     },
     get status() {
       return Object.freeze({ started: Boolean(startPromise), ready: Boolean(runtime), paused, closed });
-    },
+    }
   });
 }

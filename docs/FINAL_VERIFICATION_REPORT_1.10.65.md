@@ -14,21 +14,21 @@ Release type: local operator source release. The supplied Ocha v1.10.64 operator
 
 ## Automated checks
 
-| Check                                     |                                                                                                                     Result |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------: |
-| Direct Node.js test suite                 |                                                                                 462 total: 461 passed, 0 failed, 1 skipped |
-| Targeted changed-policy / fixture tests   |                                                                                                        16 passed, 0 failed |
-| JavaScript syntax check                   |                                                                                                           338 files passed |
-| Markdown link/documentation validation    |                                                                                                           123 files passed |
-| Strict environment inventory              |                                                                           passed; 359 JavaScript and 3 shell files scanned |
-| Environment inventory                     |                       65 static names; 11 computed accesses remain, all test-only; 37 whole-environment pass-through sites |
-| Immutable private Ocha runtime            |                                                                                  4 of 4 modules SHA-256 verified unchanged |
-| AC Python compilation                     |                                                                                                                     passed |
-| AC self-test                              |                                                                                                              8 of 8 passed |
-| AC isolation/privacy checks               |                                                                                                              5 of 5 passed |
-| AC extended stability/process/auth checks |                                                                                                            10 of 10 passed |
-| Publication policy audit                  | 547 source files inventoried; 486 eligible; 61 private/excluded; no credential-value or private-source publication finding |
-| Release archives                          |                                                       ZIP CRC/integrity checks passed; extracted archive validation passed |
+| Check | Result |
+|---|---:|
+| Direct Node.js test suite | 462 total: 461 passed, 0 failed, 1 skipped |
+| Targeted changed-policy / fixture tests | 16 passed, 0 failed |
+| JavaScript syntax check | 338 files passed |
+| Markdown link/documentation validation | 123 files passed |
+| Strict environment inventory | passed; 359 JavaScript and 3 shell files scanned |
+| Environment inventory | 65 static names; 11 computed accesses remain, all test-only; 37 whole-environment pass-through sites |
+| Immutable private Ocha runtime | 4 of 4 modules SHA-256 verified unchanged |
+| AC Python compilation | passed |
+| AC self-test | 8 of 8 passed |
+| AC isolation/privacy checks | 5 of 5 passed |
+| AC extended stability/process/auth checks | 10 of 10 passed |
+| Publication policy audit | 547 source files inventoried; 486 eligible; 61 private/excluded; no credential-value or private-source publication finding |
+| Release archives | ZIP CRC/integrity checks passed; extracted archive validation passed |
 
 The single skipped Node test requires the Baileys peer dependency, which is not installed in the isolated build workspace. The full suite was executed with `node --test` directly and passed. The `npm test` lifecycle preflight was not run to completion in this workspace because missing runtime dependencies could not be fetched from the unavailable npm registry. The operator's live log previously confirmed that its eight primary runtime dependencies were already installed.
 

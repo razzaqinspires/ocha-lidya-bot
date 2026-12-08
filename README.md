@@ -64,6 +64,7 @@ A generic `Connection Failure` message is not treated as proof that `creds.json`
 
 See [`docs/WHATSAPP_PAIRING_RECOVERY_1.10.71.md`](docs/WHATSAPP_PAIRING_RECOVERY_1.10.71.md), [`docs/WHATSAPP_CONNECTION.md`](docs/WHATSAPP_CONNECTION.md), [`docs/UPGRADE_TO_1.10.71.md`](docs/UPGRADE_TO_1.10.71.md), [`docs/RELEASE_REPORT_1.10.71.md`](docs/RELEASE_REPORT_1.10.71.md), [`docs/SOURCE_COMPONENT_INDEX_1.10.71.md`](docs/SOURCE_COMPONENT_INDEX_1.10.71.md), [`docs/ARTIFICIAL_CONSCIOUSNESS_MAINTENANCE_1.10.71.md`](docs/ARTIFICIAL_CONSCIOUSNESS_MAINTENANCE_1.10.71.md), and [`docs/releases/patches/1.10.71/PATCH_NOTES.md`](docs/releases/patches/1.10.71/PATCH_NOTES.md). AC v2.1.2 remains an independent sibling source base with NADI HTTP API v1; Python implementation and formulas are unchanged. Live VPS pairing and account status remain NOT_VERIFIED.
 
+
 Ocha v1.10.69 added the centralized outbound guard, duplicate suppression, persistent pause/circuit handling, redacted traffic audit, fetch attribution, background-task monitoring and owner-only WhatsApp ↔ AC/NADI operations view. `.broadcast` remains fail-closed until recipient opt-in can be verified. See [`docs/WHATSAPP_TRAFFIC_GOVERNANCE_1.10.69.md`](docs/WHATSAPP_TRAFFIC_GOVERNANCE_1.10.69.md).
 
 Install/update on the operator host with `npm install --no-audit --no-fund`, run `npm run wa:diagnose`, then start one process with `npm start`. Preserve `.env`, `data/`, `sessions/`, and the paired AC sibling directory. Prefer the single-instance PM2 profile in `ecosystem.config.cjs`; run `sh scripts/pm2-start.sh` after stopping any manual `npm start` process. On hosts without systemd, configure the provider-supported startup hook to call this script after a reboot. Do not use periodic restarts. See `docs/PROCESS_SUPERVISION_PM2.md`.
@@ -80,6 +81,7 @@ See [`docs/PREMIUM_REGISTRATION_AND_BILLING.md`](docs/PREMIUM_REGISTRATION_AND_B
 
 The current static source scan inspects **53 JavaScript files**, of which **52 are plugin descriptors** (one is a host bridge helper), with 94 aliases, 146 normalized identifiers and zero collisions (two plugin descriptors have `menu:false`). `.test` remains a separate owner-private command from the immutable private runtime; the visible test catalog still contains exactly 16 supported cases. See [`docs/COMMAND_REGISTRY_AUDIT_1.10.69.md`](docs/COMMAND_REGISTRY_AUDIT_1.10.69.md) and [`docs/SOURCE_COMPONENT_INDEX_1.10.69.md`](docs/SOURCE_COMPONENT_INDEX_1.10.69.md).
 
+
 ## Previous release — Ocha v1.10.63 Native Flow command hub and adaptive recommendations
 
 The menu now follows the working private `ButtonBuilder` contract used by the Ocha serializer: it can attach the repository's local `assets/menu-banner.jpg`, show quick replies and catalog/official CTA buttons, and open a nested `single_select` directory. Category selection opens another card with executable command rows, navigation, and useful actions. The supplied product/catalog path remains `LUMÓRA Lavender 85g` at the catalog price `Rp39.900`; `.order_lumora` directs users to the existing WhatsApp catalog. Website Builder is marked `EXCLUSIVE`; Games is marked `TRENDING` and is reachable as `.menu game` or `.menu games`. The official website CTA is `https://razzaq-ventures-platform.vercel.app/`.
@@ -89,10 +91,10 @@ The menu and Message Test Lab use `src/core/native-flow-ui.js` as a single Butto
 A local worker-thread recommendation engine scores active commands using successful command usage and category affinity. It stores only HMAC-pseudonymized command metadata, never raw message text, arguments, or raw JIDs. Individual tracking is OFF by default and starts only after `.menu privacy on`; users can turn it off or reset their history. Owner-level collection can be paused with `.setmenu analytics off`. The tracker is bounded and retains records for 30 days. See [`docs/architecture/MENU_RECOMMENDATION_AGENT.md`](docs/architecture/MENU_RECOMMENDATION_AGENT.md).
 
 ## Repository map and verified snapshot status
-
 ## Ocha v1.10.62 — group mute persistence and `.setmenu` recovery
 
 Configuration snapshot mutations are now serialized to prevent concurrent menu and group-mute changes from overwriting each other. Runtime paths are anchored to the application root so restarting from another terminal directory reopens the same journal/cache. `.groupinfo` displays full Group JIDs and indicates whether each mute result comes from a per-group override or the global default. `.setmenu` now requires an integrity-verified private runtime with the Native Flow capability; it reports a text fallback when that capability is unavailable. See [`docs/RELEASE_REPORT_1.10.62.md`](docs/RELEASE_REPORT_1.10.62.md), [`docs/GROUP_MUTE_AND_MESSAGE_FLOW.md`](docs/GROUP_MUTE_AND_MESSAGE_FLOW.md), and [`docs/NADI_MAINTENANCE_REPORT_2.1.2.md`](docs/NADI_MAINTENANCE_REPORT_2.1.2.md).
+
 
 Historical snapshot note: v1.10.64 was based on the supplied v1.10.63 operator package. The current audited source package is **v1.10.77** as described at the top of this README. The independent Artificial Consciousness Component remains **v2.1.2** with NADI HTTP API v1; its Python source is unchanged by the v1.10.63 menu/serializer/workload release and v1.10.64 registration/Premium release. The uploaded workspace contains no `.git` metadata, so no new commit SHA or remote push is claimed. The previously observed public Ocha `main` version is historical context only; the local package is not a Git checkout and must be reconciled through a reviewed Git diff and authenticated clone before any upstream push.
 
@@ -133,6 +135,7 @@ Paired releases produce two independent source bases: `ocha-lidya-bot` (Node.js)
 
 From the Ocha root, run `npm run maintain:two-bases -- --ac-root ../artificial-consciousness-component --out ../two-base-release` to verify both bases and create separate archives. Automatic Git publication also has two isolated lanes: Ocha → `razzaqinspires/ocha-lidya-whatsapp-bot` using `GITHUB_PAT`; AC → `razzaqinspires/artificial-consciousness-component` using the same `GITHUB_PAT`. Both watchers start with `npm start` when their local Git checkout is valid. `.private/` is excluded from Ocha Git staging. Owner-only private controls are documented in [`docs/AUTO_PUSH_TWO_REPOSITORIES.md`](docs/AUTO_PUSH_TWO_REPOSITORIES.md). The Ocha operator ZIP is confidential and must not be published; the AC package remains separate.
 
+
 ## Two-repository automatic Git publication (v1.10.57)
 
 Ocha retains its existing `npm run git:setup` and `npm run git:watch` scripts. The new dual-lane runtime watches the Ocha root and the independent sibling AC checkout separately. Both Ocha and AC use the shared `GITHUB_PAT`, which must have least-privilege Contents access to both repositories. Configure the sibling AC repository once with `npm run ac:git:setup`, then restart Ocha. The owner-only command `.autopush status|on|off|push|setup` is hidden from `.menu` and is accepted only in the owner's private chat. Detailed security boundaries, setup and troubleshooting are in [`docs/AUTO_PUSH_TWO_REPOSITORIES.md`](docs/AUTO_PUSH_TWO_REPOSITORIES.md).
@@ -140,6 +143,8 @@ Ocha retains its existing `npm run git:setup` and `npm run git:watch` scripts. T
 ## Menu design and owner settings (v1.10.58)
 
 The live `.menu` directory now supports 16 visual themes, 12 typography presets, category/A–Z/Z–A ordering, optional command descriptions, adjustable spacing, and independent top/bottom borders. `.setmenu` opens an interactive owner-only settings directory and also accepts direct commands such as `.setmenu template sakura`, `.setmenu font mono`, `.setmenu order az`, `.setmenu descriptions on`, `.setmenu spacing 1`, and `.setmenu border top off`. Settings are persisted in Ocha's existing config event store; the command list itself continues to come from the live plugin registry. See [`docs/MENU_AND_COMMAND_REGISTRY.md`](docs/MENU_AND_COMMAND_REGISTRY.md), [`docs/SOURCE_COMPONENT_INDEX_1.10.58.md`](docs/SOURCE_COMPONENT_INDEX_1.10.58.md), and [`docs/RELEASE_REPORT_1.10.58.md`](docs/RELEASE_REPORT_1.10.58.md).
+
+
 
 ## ChatNivo owner integration — v1.10.60
 
@@ -252,17 +257,17 @@ Schema v34 ships with a 100 ms coalescing window, 96 recent history turns, a 96,
 
 ## 1. Project identity
 
-| Property            | Value                                       |
-| ------------------- | ------------------------------------------- |
-| Bot name            | Ocha Lidya                                  |
-| Aliases             | Ocha, Lidya                                 |
-| Owner               | `6283193905842`                             |
-| Expected bot number | `6282177461231`                             |
-| Runtime             | Node.js 20.18+ (Node.js 22 LTS recommended) |
-| Module system       | ESM                                         |
-| WhatsApp transport  | `@whiskeysockets/baileys`                   |
-| Persistence         | Append-only JSONL event database            |
-| Plugin system       | Dynamic ESM modules with hot reload         |
+| Property | Value |
+|---|---|
+| Bot name | Ocha Lidya |
+| Aliases | Ocha, Lidya |
+| Owner | `6283193905842` |
+| Expected bot number | `6282177461231` |
+| Runtime | Node.js 20.18+ (Node.js 22 LTS recommended) |
+| Module system | ESM |
+| WhatsApp transport | `@whiskeysockets/baileys` |
+| Persistence | Append-only JSONL event database |
+| Plugin system | Dynamic ESM modules with hot reload |
 
 The expected bot number is a validation setting. The connection supports both QR login and phone-number pairing code login. The actual connected account is checked after authentication.
 
@@ -353,15 +358,12 @@ import { loadConfig, getConfig, updateConfig } from './src/config.js';
 
 await loadConfig();
 
-await updateConfig(
-  config => {
-    config.mode = 'self';
-  },
-  {
-    actor: 'owner',
-    reason: 'maintenance window',
-  },
-);
+await updateConfig(config => {
+  config.mode = 'self';
+}, {
+  actor: 'owner',
+  reason: 'maintenance window'
+});
 
 console.log(getConfig().mode);
 ```
@@ -445,9 +447,9 @@ Retention is bounded. When the configured maximum is exceeded, the oldest archiv
 
 ### Database health and archive commands
 
-| Command               | Description                                          |
-| --------------------- | ---------------------------------------------------- |
-| `.dbstatus`           | Primary/replica integrity and archive count          |
+| Command | Description |
+|---|---|
+| `.dbstatus` | Primary/replica integrity and archive count |
 | `.dbsearch <keyword>` | Search retained ZIP archives without full extraction |
 
 ## AI API key management (v1.6.0)
@@ -468,44 +470,44 @@ Managed keys are stored in `data/secrets/provider-keys.json` with restrictive lo
 
 Default settings are declared in `src/config.js`; runtime changes are persisted in the JSONL database.
 
-| Setting                          | Default         | Description                                                                                               |
-| -------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------- |
-| `bot.name`                       | `Ocha Lidya`    | Display name used by bot messages                                                                         |
-| `bot.aliases`                    | `Ocha`, `Lidya` | Alternate names                                                                                           |
-| `bot.owner`                      | `6283193905842` | Owner number                                                                                              |
-| `bot.expectedNumber`             | `6282177461231` | Expected paired WhatsApp account                                                                          |
-| `whatsapp.recoverInvalidSession` | `true`          | Preserve rejected registered sessions as timestamped backups and make one fresh pairing attempt after 401 |
-| `logging.level`                  | `info`          | Application log threshold                                                                                 |
-| `logging.color`                  | `auto`          | Enable terminal colors when attached to a TTY                                                             |
-| `logging.timeZone`               | `Asia/Jakarta`  | Timestamp timezone for application logs                                                                   |
-| `mode`                           | `public`        | `public` or `self`                                                                                        |
-| `ui.buttonsEnabled`              | `true`          | Legacy state mirrored by `.buttons on/off`; the adaptive adapter reads `ui.fullButton.enabled`            |
-| `ui.fullButton.enabled`          | `false`         | Opt-in adaptive command UI; owner enables it with `.buttons full all`                                     |
-| `groupMetadata.initialSync`      | `true`          | Perform a single initial batch load of participating group metadata                                       |
-| `groupMetadata.fetchCooldownMs`  | 600,000 ms      | Cooldown for a one-time lazy fetch of a group missing from cache                                          |
-| `ai.timeoutMs`                   | 60,000 ms       | Per-provider request timeout in the standard profile; speed profiles may override it                      |
-| `ai.totalBudgetMs`               | 180,000 ms      | Shared absolute budget for one AI job, including output continuation                                      |
-| `ai.maxOutputTokens`             | 32,768          | Requested output budget; upstream model ceilings still apply                                              |
-| `ai.historyMessages`             | 96              | Recent turns supplied to the model; long-term archive remains searchable                                  |
-| `ai.maxInputChars`               | 96,000          | Application input envelope; provider context limits still apply                                           |
-| `ai.coalesceMs`                  | 100 ms          | Merge rapid adjacent messages from one sender into a single AI turn                                       |
-| `prefix.mode`                    | `multi`         | `single`, `multi`, or `none`                                                                              |
-| `prefix.single`                  | `.`             | Single prefix                                                                                             |
-| `prefix.list`                    | `. ! / #`       | Multi-prefix list                                                                                         |
-| `security.masterEvalEnabled`     | `false`         | JavaScript evaluator switch                                                                               |
-| `security.masterCliEnabled`      | `false`         | CLI shell (`$`) switch; independent of other runners                                                      |
-| `security.masterPythonEnabled`   | `false`         | Python runner (`>>`) switch                                                                               |
-| `security.masterGolangEnabled`   | `false`         | Go runner (`>>>`) switch                                                                                  |
-| `features.groupsMuted`           | `true`          | Global default for group command/AI mute; metadata/contact ingestion stays active                         |
-| `features.groupMuteOverrides`    | `{}`            | Per-group interaction state keyed by WhatsApp Group JID                                                   |
-| `features.lastJoinedGroupId`     | `''`            | Retained compatibility field; no longer used to guess a target for `.mute`                                |
-| `database.segmentMaxBytes`       | 8 MiB           | Journal archive threshold                                                                                 |
-| `database.archiveMaxCount`       | 120             | Maximum retained ZIP archives                                                                             |
-| `database.mirrorEnabled`         | `true`          | Maintain local replica                                                                                    |
-| `database.fsync`                 | `true`          | Flush writes before acknowledging                                                                         |
-| `limits.pluginTimeoutMs`         | 15,000          | Plugin timeout policy                                                                                     |
-| `limits.masterTimeoutMs`         | 8,000           | Developer runner timeout                                                                                  |
-| `limits.masterMaxOutput`         | 12,000          | Developer runner output cap                                                                               |
+| Setting | Default | Description |
+|---|---|---|
+| `bot.name` | `Ocha Lidya` | Display name used by bot messages |
+| `bot.aliases` | `Ocha`, `Lidya` | Alternate names |
+| `bot.owner` | `6283193905842` | Owner number |
+| `bot.expectedNumber` | `6282177461231` | Expected paired WhatsApp account |
+| `whatsapp.recoverInvalidSession` | `true` | Preserve rejected registered sessions as timestamped backups and make one fresh pairing attempt after 401 |
+| `logging.level` | `info` | Application log threshold |
+| `logging.color` | `auto` | Enable terminal colors when attached to a TTY |
+| `logging.timeZone` | `Asia/Jakarta` | Timestamp timezone for application logs |
+| `mode` | `public` | `public` or `self` |
+| `ui.buttonsEnabled` | `true` | Legacy state mirrored by `.buttons on/off`; the adaptive adapter reads `ui.fullButton.enabled` |
+| `ui.fullButton.enabled` | `false` | Opt-in adaptive command UI; owner enables it with `.buttons full all` |
+| `groupMetadata.initialSync` | `true` | Perform a single initial batch load of participating group metadata |
+| `groupMetadata.fetchCooldownMs` | 600,000 ms | Cooldown for a one-time lazy fetch of a group missing from cache |
+| `ai.timeoutMs` | 60,000 ms | Per-provider request timeout in the standard profile; speed profiles may override it |
+| `ai.totalBudgetMs` | 180,000 ms | Shared absolute budget for one AI job, including output continuation |
+| `ai.maxOutputTokens` | 32,768 | Requested output budget; upstream model ceilings still apply |
+| `ai.historyMessages` | 96 | Recent turns supplied to the model; long-term archive remains searchable |
+| `ai.maxInputChars` | 96,000 | Application input envelope; provider context limits still apply |
+| `ai.coalesceMs` | 100 ms | Merge rapid adjacent messages from one sender into a single AI turn |
+| `prefix.mode` | `multi` | `single`, `multi`, or `none` |
+| `prefix.single` | `.` | Single prefix |
+| `prefix.list` | `. ! / #` | Multi-prefix list |
+| `security.masterEvalEnabled` | `false` | JavaScript evaluator switch |
+| `security.masterCliEnabled` | `false` | CLI shell (`$`) switch; independent of other runners |
+| `security.masterPythonEnabled` | `false` | Python runner (`>>`) switch |
+| `security.masterGolangEnabled` | `false` | Go runner (`>>>`) switch |
+| `features.groupsMuted` | `true` | Global default for group command/AI mute; metadata/contact ingestion stays active |
+| `features.groupMuteOverrides` | `{}` | Per-group interaction state keyed by WhatsApp Group JID |
+| `features.lastJoinedGroupId` | `''` | Retained compatibility field; no longer used to guess a target for `.mute` |
+| `database.segmentMaxBytes` | 8 MiB | Journal archive threshold |
+| `database.archiveMaxCount` | 120 | Maximum retained ZIP archives |
+| `database.mirrorEnabled` | `true` | Maintain local replica |
+| `database.fsync` | `true` | Flush writes before acknowledging |
+| `limits.pluginTimeoutMs` | 15,000 | Plugin timeout policy |
+| `limits.masterTimeoutMs` | 8,000 | Developer runner timeout |
+| `limits.masterMaxOutput` | 12,000 | Developer runner output cap |
 
 Use owner commands or the `src/config.js` API for changes. Do not manually edit active JSONL journal files.
 
@@ -515,67 +517,67 @@ Default multi-prefix values are `.`, `!`, `/`, and `#`.
 
 ### General
 
-| Command                          | Alias                            | Description                                                                                                                                              |
-| -------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.menu`                          | `.help`, `.commands`             | Display command menu; unregistered users see only registration CTA                                                                                       |
-| `.register`                      | `.reg`, `.daftar`, `.registrasi` | Create a regular Ocha user account                                                                                                                       |
-| `.premium`                       | `.upgrade`                       | Premium catalog, checkout, status, and account entitlements                                                                                              |
-| `.broadcast`                     | `.bc`                            | Confirmed admin-group broadcast using Premium broadcast tokens                                                                                           |
-| `.ping`                          | `.speed`, `.latency`             | Basic response latency                                                                                                                                   |
-| `.owner`                         | `.creator`                       | Send the owner WhatsApp contact card                                                                                                                     |
-| `.about`                         | `.botinfo`                       | Bot identity, creator, and organization information                                                                                                      |
-| `.profile`                       | `.me`, `.level`, `.xp`           | Personal XP, level, rank, relationship role, and progress card                                                                                           |
-| `.runtime`                       | `.system`, `.sysinfo`            | Node runtime, memory, host and process details                                                                                                           |
-| `.kernel`                        | `.kernelstatus`, `.nadiweb`      | Public read-only WebView for live AC-Kernel NADI circuits, WhatsApp activity, total bot outputs, AI response totals, latency, and mathematical telemetry |
-| `.groupinfo`                     | `.gcinfo`, `.grouplist`          | Owner-only private group list with active/mute statuses; in groups, show that group's cached metadata                                                    |
-| `.run python <code>`             | `.execute`, `.previewcode`       | Execute Python/Node.js or display HTML in an isolated temporary web preview                                                                              |
-| Natural-language `coba jalankan` | —                                | Run the most recent assistant code block and return a session URL                                                                                        |
-| `.nexora status`                 | `.capability`, `.aitools`        | Owner-only AI capability and Code Lab worker controls                                                                                                    |
+| Command | Alias | Description |
+|---|---|---|
+| `.menu` | `.help`, `.commands` | Display command menu; unregistered users see only registration CTA |
+| `.register` | `.reg`, `.daftar`, `.registrasi` | Create a regular Ocha user account |
+| `.premium` | `.upgrade` | Premium catalog, checkout, status, and account entitlements |
+| `.broadcast` | `.bc` | Confirmed admin-group broadcast using Premium broadcast tokens |
+| `.ping` | `.speed`, `.latency` | Basic response latency |
+| `.owner` | `.creator` | Send the owner WhatsApp contact card |
+| `.about` | `.botinfo` | Bot identity, creator, and organization information |
+| `.profile` | `.me`, `.level`, `.xp` | Personal XP, level, rank, relationship role, and progress card |
+| `.runtime` | `.system`, `.sysinfo` | Node runtime, memory, host and process details |
+| `.kernel` | `.kernelstatus`, `.nadiweb` | Public read-only WebView for live AC-Kernel NADI circuits, WhatsApp activity, total bot outputs, AI response totals, latency, and mathematical telemetry |
+| `.groupinfo` | `.gcinfo`, `.grouplist` | Owner-only private group list with active/mute statuses; in groups, show that group's cached metadata |
+| `.run python <code>` | `.execute`, `.previewcode` | Execute Python/Node.js or display HTML in an isolated temporary web preview |
+| Natural-language `coba jalankan` | — | Run the most recent assistant code block and return a session URL |
+| `.nexora status` | `.capability`, `.aitools` | Owner-only AI capability and Code Lab worker controls |
 
 ### Owner and developer
 
-| Command                                 | Alias                                      | Description                                                                                                                    |
-| --------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
-| `.setmode public`                       | `.mode public`                             | Allow public command usage                                                                                                     |
-| `.setmode self`                         | `.mode self`                               | Restrict command usage to owner                                                                                                |
-| `.setprefix single !`                   | `.prefix`                                  | Set single-prefix mode                                                                                                         |
-| `.setprefix multi`                      | `.prefix`                                  | Enable multi-prefix mode                                                                                                       |
-| `.setprefix multi add #`                | `.prefix`                                  | Add a multi-prefix                                                                                                             |
-| `.setprefix multi del #`                | `.prefix`                                  | Remove a multi-prefix                                                                                                          |
-| `.setprefix none`                       | `.prefix`                                  | Disable prefix requirement                                                                                                     |
-| `.setprefix show`                       | `.prefix`                                  | Display prefix configuration                                                                                                   |
-| `.setbotname Ocha Lidya`                | `.botname`                                 | Change internal display name                                                                                                   |
-| `.plugins`                              | `.pluginlist`                              | List loaded plugins                                                                                                            |
-| `.reload`                               | `.reloadplugins`                           | Reload plugin registry                                                                                                         |
-| `.jid`                                  | `.jidinfo`, `.liddebug`                    | Inspect current PN/LID fields                                                                                                  |
-| `.dbstatus`                             | `.database`, `.dbhealth`                   | Database health                                                                                                                |
-| `.dbsearch keyword`                     | `.archivefind`                             | Search ZIP archives                                                                                                            |
-| `.aistatus`                             | `.aihealth`                                | Show AI provider readiness, creator identity policy, relationship profiles, key rotation, counters, timeout, and speed profile |
-| `.nexora status`                        | `.capability`, `.aitools`                  | Show Nexora capability switches, Code Lab status, queue, workers, and tunnel                                                   |
-| `.nexora code on/off`                   | —                                          | Enable or disable the isolated Code Lab service                                                                                |
-| `.nexora auto-run on/off`               | —                                          | Enable or disable natural-language code execution                                                                              |
-| `.nexora tunnel on/off`                 | —                                          | Enable or disable temporary public TryCloudflare links                                                                         |
-| `.nexora all on/off`                    | —                                          | Turn all Nexora AI and Code Lab capabilities on/off globally                                                                   |
-| `.nexora workers 1-4`                   | —                                          | Set simultaneous worker count (not session count)                                                                              |
-| `.nexora runtime docker/podman`         | —                                          | Select the container runtime                                                                                                   |
-| `.aiset on/off`                         | `.aiconfig`                                | Enable or disable AI                                                                                                           |
-| `.aiset speed boost/fast/balanced/deep` | —                                          | Switch between low-latency, balanced, and extended reasoning profiles                                                          |
-| `.aiset order <providers>`              | —                                          | Set provider fallback order                                                                                                    |
-| `.aiset model <provider> <model>`       | —                                          | Override one provider's model ID                                                                                               |
-| `.aiset identity on/off`                | —                                          | Control public disclosure of creator and organization identity                                                                 |
-| `.buttons full all/off/status/audit`    | `.button`, `.fullbutton`, `.commandbutton` | Owner control for the adaptive UI engine and per-command audit                                                                 |
-| `.master status`                        | `.masterconfig`                            | Show master runner switches                                                                                                    |
-| `.master eval on/off`                   | —                                          | Enable/disable JavaScript evaluation                                                                                           |
-| `.master cli on/off`                    | —                                          | Enable/disable shell CLI directly; no global `exec` prerequisite                                                               |
-| `.master python on/off`                 | —                                          | Enable/disable Python runner                                                                                                   |
-| `.master golang on/off`                 | —                                          | Enable/disable Go runner                                                                                                       |
-| `.joingc <url>`                         | `.joingroup`                               | Owner-only private command; joins a group using an official WhatsApp invite link and starts it muted                           |
-| `.mute on/off/status`                   | `.groupmute`                               | Owner-only in-group control for the current group; private `.mute on all` is an emergency global mute                          |
-| `.test <type> <options>`                | `.testmsg`, `.messagetest`                 | Optional private-runtime-only owner/private Baileys message lab; absent in public-compatible mode                              |
-| `.yts <query>`                          | `.ytsearch`                                | YouTube text-only carousel (five results per page), MP3/MP4 choices, and a next-page quick reply                               |
-| `.ytmp3 <url>`                          | —                                          | Download audio as MP3                                                                                                          |
-| `.ytmp4 <url> [resolution]`             | —                                          | Show available MP4 resolutions, or download a selected quality                                                                 |
-| `.ytm <song title>`                     | `.ytmusic`, `.ytplay`                      | Search and send audio only using an isolated temporary job directory                                                           |
+| Command | Alias | Description |
+|---|---|---|
+| `.setmode public` | `.mode public` | Allow public command usage |
+| `.setmode self` | `.mode self` | Restrict command usage to owner |
+| `.setprefix single !` | `.prefix` | Set single-prefix mode |
+| `.setprefix multi` | `.prefix` | Enable multi-prefix mode |
+| `.setprefix multi add #` | `.prefix` | Add a multi-prefix |
+| `.setprefix multi del #` | `.prefix` | Remove a multi-prefix |
+| `.setprefix none` | `.prefix` | Disable prefix requirement |
+| `.setprefix show` | `.prefix` | Display prefix configuration |
+| `.setbotname Ocha Lidya` | `.botname` | Change internal display name |
+| `.plugins` | `.pluginlist` | List loaded plugins |
+| `.reload` | `.reloadplugins` | Reload plugin registry |
+| `.jid` | `.jidinfo`, `.liddebug` | Inspect current PN/LID fields |
+| `.dbstatus` | `.database`, `.dbhealth` | Database health |
+| `.dbsearch keyword` | `.archivefind` | Search ZIP archives |
+| `.aistatus` | `.aihealth` | Show AI provider readiness, creator identity policy, relationship profiles, key rotation, counters, timeout, and speed profile |
+| `.nexora status` | `.capability`, `.aitools` | Show Nexora capability switches, Code Lab status, queue, workers, and tunnel |
+| `.nexora code on/off` | — | Enable or disable the isolated Code Lab service |
+| `.nexora auto-run on/off` | — | Enable or disable natural-language code execution |
+| `.nexora tunnel on/off` | — | Enable or disable temporary public TryCloudflare links |
+| `.nexora all on/off` | — | Turn all Nexora AI and Code Lab capabilities on/off globally |
+| `.nexora workers 1-4` | — | Set simultaneous worker count (not session count) |
+| `.nexora runtime docker/podman` | — | Select the container runtime |
+| `.aiset on/off` | `.aiconfig` | Enable or disable AI |
+| `.aiset speed boost/fast/balanced/deep` | — | Switch between low-latency, balanced, and extended reasoning profiles |
+| `.aiset order <providers>` | — | Set provider fallback order |
+| `.aiset model <provider> <model>` | — | Override one provider's model ID |
+| `.aiset identity on/off` | — | Control public disclosure of creator and organization identity |
+| `.buttons full all/off/status/audit` | `.button`, `.fullbutton`, `.commandbutton` | Owner control for the adaptive UI engine and per-command audit |
+| `.master status` | `.masterconfig` | Show master runner switches |
+| `.master eval on/off` | — | Enable/disable JavaScript evaluation |
+| `.master cli on/off` | — | Enable/disable shell CLI directly; no global `exec` prerequisite |
+| `.master python on/off` | — | Enable/disable Python runner |
+| `.master golang on/off` | — | Enable/disable Go runner |
+| `.joingc <url>` | `.joingroup` | Owner-only private command; joins a group using an official WhatsApp invite link and starts it muted |
+| `.mute on/off/status` | `.groupmute` | Owner-only in-group control for the current group; private `.mute on all` is an emergency global mute |
+| `.test <type> <options>` | `.testmsg`, `.messagetest` | Optional private-runtime-only owner/private Baileys message lab; absent in public-compatible mode |
+| `.yts <query>` | `.ytsearch` | YouTube text-only carousel (five results per page), MP3/MP4 choices, and a next-page quick reply |
+| `.ytmp3 <url>` | — | Download audio as MP3 |
+| `.ytmp4 <url> [resolution]` | — | Show available MP4 resolutions, or download a selected quality |
+| `.ytm <song title>` | `.ytmusic`, `.ytplay` | Search and send audio only using an isolated temporary job directory |
 
 All owner plugins use `ownerOnly: true`. The private group inventory from `.groupinfo` is limited to the verified owner; users in a group can still inspect that current group's cached metadata. `.joingc` is private-chat-only and accepts only a direct HTTPS invitation link hosted at `chat.whatsapp.com`; it verifies invite metadata when the Baileys socket supports it before joining. Newly joined groups start muted. To activate a group, the verified owner must send `.mute off` inside that group; `.mute on` mutes it again. Non-owner mute messages are silently ignored. Private owner chat supports `.mute on all` as an emergency mute; `.mute off all` and bulk activation are disabled. `.groupinfo` lists the local participating-group inventory, refreshed on connection startup and throttled to one full sync per five minutes.
 
@@ -605,13 +607,13 @@ In `none` mode, the first word is parsed as the command name. This can cause ord
 
 Master syntax is reserved outside the normal prefix parser and is owner-only:
 
-| Syntax            | Runtime                       |
-| ----------------- | ----------------------------- |
-| `> <JavaScript>`  | Async JavaScript              |
+| Syntax | Runtime |
+|---|---|
+| `> <JavaScript>` | Async JavaScript |
 | `=> <JavaScript>` | Async return-style JavaScript |
-| `$ <command>`     | Shell CLI                     |
-| `>> <Python>`     | Python                        |
-| `>>> <Go>`        | Go                            |
+| `$ <command>` | Shell CLI |
+| `>> <Python>` | Python |
+| `>>> <Go>` | Go |
 
 All developer runners are disabled by default. Each runner is independent: `.master eval on` enables `>`/`=>`, `.master cli on` immediately enables `$`, `.master python on` enables `>>`, and `.master golang on` enables `>>>`. `.master exec on/off` remains only as a temporary legacy alias for `.master cli on/off`; it is not a separate global gate. Group interaction is muted by default. After `.joingc <url>`, the owner must send `.mute off` inside the target group; `.mute on` there mutes it again. Non-owner mute commands are ignored. `.mute on all` in private owner chat is an emergency mute; bulk activation is disabled. Group settings are persistent database settings, not environment variables.
 
@@ -630,12 +632,11 @@ export default {
 
   async execute({ sock, m, args, text, command, config, isOwner }) {
     await m.reply(`Hello ${m.pushName || 'there'}`);
-  },
+  }
 };
 ```
 
 Place plugins in:
-
 - `src/plugins/general/` for public/general features.
 - `src/plugins/owner/` for owner-only features.
 
@@ -643,22 +644,21 @@ The loader watches plugin files and hot-reloads changes. If a replacement fails 
 
 ### Plugin context
 
-| Property  | Meaning                                  |
-| --------- | ---------------------------------------- |
-| `sock`    | Active Baileys socket                    |
-| `m`       | Serialized incoming message              |
-| `args`    | Parsed command arguments                 |
-| `text`    | Joined argument text                     |
-| `command` | Normalized command name                  |
-| `config`  | Configuration snapshot for this dispatch |
-| `isOwner` | Owner authorization result               |
+| Property | Meaning |
+|---|---|
+| `sock` | Active Baileys socket |
+| `m` | Serialized incoming message |
+| `args` | Parsed command arguments |
+| `text` | Joined argument text |
+| `command` | Normalized command name |
+| `config` | Configuration snapshot for this dispatch |
+| `isOwner` | Owner authorization result |
 
 A plugin must declare a unique `name`, an `execute` function, and optional aliases/permission metadata.
 
 ## 11. JID and LID handling
 
 WhatsApp may provide:
-
 - PN JID: `628...@s.whatsapp.net`
 - LID: opaque identifier ending in `@lid`
 
@@ -671,6 +671,8 @@ For ordinary replies, use the actual incoming chat JID. PN-only workflows must r
 The public entry point imports `src/lib/serializ_simple.js` through a stable facade that selects either the full external private serializer or the bounded public compatibility serializer. The same pattern is used by `src/lib/helpers.js` and `src/lib/freply.js`. Do not replace these facades with private source files in a public checkout.
 
 The private package retains the original `helpers.js`, `freply.js`, and `serializ_simple.js` byte-for-byte and keeps `message-lab.js` outside the public plugin directory. Private runtime installation, contract validation, host bridge and rollback are documented in [`docs/PRIVATE_RUNTIME_EXTRACTION.md`](docs/PRIVATE_RUNTIME_EXTRACTION.md). The old `docs/SOURCE_CONVERSION.md` records the historical conversion context; it does not authorize copying private originals back into public paths.
+
+
 
 ACIE release status, preservation policy, runtime boundaries, and command activation workflow are documented in [`docs/ACIE_README.md`](docs/ACIE_README.md) and [`docs/ACIE_PART3_COMMAND_INTEGRATION.md`](docs/ACIE_PART3_COMMAND_INTEGRATION.md).
 
@@ -783,6 +785,7 @@ Current package version: **1.10.21** (configuration schema v28).
 
 See [`docs/CHANGE_LOG.md`](docs/CHANGE_LOG.md) for release history and [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) for persistence internals.
 
+
 ## 19. Multi-provider AI assistant
 
 AI only responds to non-command messages. In private chats, normal text can invoke AI. In groups, the bot responds **only** when the message explicitly mentions the bot's actual WhatsApp JID or replies to a message authored by the bot. Other group messages are ignored. Unknown prefixed commands never fall through to AI.
@@ -802,6 +805,7 @@ Owner commands: `.aistatus`, `.aiset on`, `.aiset off`, `.aiset speed boost`, `.
 
 See [docs/AI_ENGINE.md](docs/AI_ENGINE.md) for provider model defaults, API details, recovery semantics, and operational guidance. Free tiers are not unlimited and depend on provider account, region, and quota; OpenAI and DeepSeek API usage should be treated as paid unless the account explicitly shows credits.
 
+
 ## 20. Permanent contacts, group metadata cache, and interactive commands
 
 At startup Ocha Lidya creates `data/contact.jsonl` and `data/group-metadata.jsonl` if they do not exist. `contact.jsonl` stores one JSON object per line (JSONL), with the exact fields `{"number":"628...","name":"","gender":""}`. The file is a JSONL stream, not one bracketed JSON array. Only an explicit PN JID or a PN returned by Baileys' verified LID mapping is accepted. A number is stored without `@s.whatsapp.net`; duplicates are skipped both on startup and during append. Existing duplicate/invalid rows are compacted once, with the original file copied into `data/quarantine/` first.
@@ -812,6 +816,7 @@ The first connection performs one `groupFetchAllParticipating()` batch and persi
 
 Command responses remain text-first by default. The owner can opt into the adaptive full-button engine with `.buttons full all`, inspect its per-command decisions using `.buttons full audit`, and manage exceptions using `.buttons full exclude add/remove <command|alias>`. The engine inherits a plugin's policy for every alias, chooses Quick Reply for 1–3 safe actions and Single Select for 4–8, and keeps long/code/progress/diagnostic replies in text. Commands that already own a carousel, Native Flow, image/contact card, checkout, menu pagination, or reply-session are excluded. The adapter is scoped to one plugin execution and restores the serializer reply function after completion. Taps re-enter the normal dispatcher and do not bypass authorization. See [`docs/COMMAND_BUTTON_ENGINE.md`](docs/COMMAND_BUTTON_ENGINE.md). A successful relay/ACK still does not guarantee identical Native Flow rendering on every WhatsApp client.
 
+
 ## 21. Ocha Master Console, group mute, and message-flow telemetry
 
 Master runners are independent in schema v11. `$` is controlled directly by `.master cli on/off`; JavaScript eval (`>` and `=>`), Python (`>>`), and Go (`>>>`) each have their own independent switches. `.master warning off` skips the confirmation prompt for suspicious workloads that are not statically hard-blocked; this executes without an interactive checkpoint and is audit-logged. Hard-block patterns remain enforced. `.master group on/off/status` controls whether the verified owner may use Master runners and console inside groups; the default is OFF and must be changed from the owner's private chat. There is no longer a global `exec` gate. `.master exec on/off` is only a temporary compatibility alias for `.master cli on/off`; use `cli` in new commands and documentation. `.master status` displays the owner-only console control panel. See [`docs/MASTER_CONSOLE.md`](docs/MASTER_CONSOLE.md).
@@ -820,6 +825,7 @@ Group interaction defaults to mute through `features.groupsMuted: true`, with pe
 
 The message-flow monitor labels private/group destinations and consumes Baileys `messages.update` and `message-receipt.update` events. Its local terminal legend is `✓ SENT`, `✓✓ DELIVERED`, `✓✓ READ`, `✓✓ PLAYED`, and a separately colored `BOT REPLIED` marker. It does not modify WhatsApp's own tick UI or create a third WhatsApp checkmark. The monitor stores only bounded metadata, not message bodies.
 
+
 ### Master Console: full eval context and workload guard (v1.7.2)
 
 JavaScript eval (`>` and `=>`) now receives live `sock`, serialized `m`/`message`, `config`, `logger`, `db`, `fs`, `path`, `os`, `crypto`, `childProcess`, `process`, `Buffer`, `require`, and `importModule` references. These are real host capabilities, not mocks. This is intentionally owner-only and is not a security sandbox: eval can affect the running bot and host account.
@@ -827,6 +833,8 @@ JavaScript eval (`>` and `=>`) now receives live `sock`, serialized `m`/`message
 All master runtimes (`$`, `>`, `=>`, `>>`, `>>>`) pass through WorkloadTracker. Low-risk commands continue immediately. Suspicious operations are sent to Ocha's small workload-assessment request, then Ocha may auto-approve only an explicit `ALLOW` with low/medium severity. Otherwise the owner receives a quoted warning with impact, safer alternative, and a one-time `CONFIRM CODE` / `CANCEL` reply session (120-second expiry). If AI assessment is unavailable, the command fails closed. Static critical host-wide patterns (for example deleting the filesystem root, disk formatting/wiping, fork bombs, and host shutdown) are blocked without a chat override. Scoped destructive actions such as `rm -rf ./*/` require AI review and explicit owner confirmation.
 
 The AI review is an advisory impact estimate, not a proof of safety. The confirmation mechanism reduces accidental execution but does not make arbitrary code safe. Run master commands only on a controlled host and keep backups.
+
+
 
 ## 22. Nexora Code Lab: isolated execution and temporary preview
 
@@ -839,6 +847,7 @@ The automatic host manager prepares Docker or Podman and the required Python/Nod
 ## Nexora Website Builder
 
 Users can ask Ocha to create and iteratively improve static websites in natural language. Source projects persist in a per-user Project Library across bot restarts; temporary preview sessions remain separate and may expire. Website projects do not start a process, tunnel, or container per user. The Builder uses bounded global/per-user queues, project task memory, local Git commits where available, retained version snapshots, and incremental file updates. `.project export ask` is the default; `.project export always` enables automatic ZIP delivery after every successful update; `.project export off` disables automatic delivery while preserving manual exports. ZIPs contain only the selected repository and are never built from the `/root` or library parent directory. Project commands and private source operations are restricted to direct chats. The builder currently supports static frontend prototypes, not production backend services or permanent hosting. Owner controls: `.nexora builder on/off` and `.nexora builder-workers 1-4`. See `docs/PROJECT_LIBRARY.md` and `docs/NEXORA_WEBSITE_BUILDER.md`.
+
 
 ## AI provider routing and autonomous model discovery (v1.10.11)
 
@@ -889,15 +898,16 @@ See `docs/MENU_AND_COMMAND_REGISTRY.md` and `docs/USER_PROFILES.md` for plugin m
 
 Configuration schema: v27. Existing installations migrate to menu descriptions OFF, pagination OFF, cooldown OFF, and anti-spam OFF. These controls are global, not per-user preferences.
 
+
 ## Rental subscriptions and private checkout (v1.10.19)
 
 Ocha supports optional rental subscriptions for one WhatsApp group per tenant. The initial package settings are:
 
-| Plan     | Price / 30 days | Maximum members | Shared quota / rolling 24h |
-| -------- | --------------: | --------------: | -------------------------: |
-| Mini     |         Rp5.000 |              50 |         120 weighted units |
-| Standard |        Rp10.000 |             200 |         350 weighted units |
-| Pro      |        Rp20.000 |           1,000 |       1,000 weighted units |
+| Plan | Price / 30 days | Maximum members | Shared quota / rolling 24h |
+|---|---:|---:|---:|
+| Mini | Rp5.000 | 50 | 120 weighted units |
+| Standard | Rp10.000 | 200 | 350 weighted units |
+| Pro | Rp20.000 | 1,000 | 1,000 weighted units |
 
 These are configurable starting values. All group members may use the bot features available to group participants while the subscription is active. Members share one tenant quota. The current workload weights are routine 1, AI/media 3, web/search/download/project 5, and code execution/build/deploy 12. Selected billing and status commands are quota-exempt. The 24-hour usage window is anchored to activation and reset by the rental scheduler.
 
@@ -946,6 +956,7 @@ See `docs/RENTAL_100_FEATURE_CATALOG.md` for the distinction between implemented
 
 Private chat: `.ttt mulai [x|o]`, then send a position `1`–`9`, or use `.ttt status`, `.ttt menyerah`, and `.ttt ulang`. Natural invitations such as `main tictactoe yuk` are routed to the same persisted game session. Game state is stored in the player's encrypted User Vault; group play is not enabled.
 
+
 ## v1.10.29 — Master Console controls
 
 Owner-only `.master warning` controls compact/detailed/off warning delivery, `.master review` toggles AI semantic assessment independently, and workload warnings use native-flow CTA Copy plus confirm/cancel actions. A private `sock.relayMessage(m.chat, ...)` or `sock.sendMessage(m.chat, ...)` operation is no longer blanket-flagged; arbitrary targets and group contexts remain reviewed.
@@ -961,11 +972,11 @@ The local dashboard API binds to `127.0.0.1:8788`. Set `rentalApi.tunnel` to `tr
 `.commandaudit` checks duplicate plugin command names and aliases. It records a report and suggested resolution without deleting or silently rewriting source files. See `docs/RENTAL_DASHBOARD_PART1.md`.
 
 ### Message testing and owner reaction controls (v1.10.40)
-
 - With the private runtime installed, `.test` opens the owner-only interactive message-format catalogue. In a public-compatible installation without that package, `.test` is not registered. Fixtures remain in `assets/message-test/`.
 - Successful tests send only their actual payload. Result IDs are logged when available; exceptions are logged with the test ID. No verbose relay summary is sent to chat.
 - `.react` opens owner controls for automatic command and AI reactions (`.react on`, `.react off`, `.react status`). The feature is disabled by default.
 - Quoted-message context parsing was hardened; AI turns that contain a quote are prevented from falling back to generic greeting-only responses.
+
 
 ### v1.10.40 — Quoted AI, Message Test Lab, Auto Reaction
 
@@ -975,12 +986,14 @@ The local dashboard API binds to `127.0.0.1:8788`. Set `rentalApi.tunnel` to `tr
 - Result IDs are logged when available; no “relay success” summary is sent to chat.
 - `.react` is an owner-only private manager for command and AI reactions (`⏳` / `💭` → `✅`, failure `❌`). It is disabled by default.
 
+
 ## v1.10.48 — AI Direct-Answer Guard
 
 - Add a substantive-turn response quality guard to suppress short generic invitations when the user asked a real question or gave a task.
 - Retry one non-answer once with a bounded, same-provider correction prompt; if it remains generic or cannot be repaired, return a truthful topic-preserving fallback.
 - Explicitly instruct the model to answer the user's concrete request before adding follow-up questions and to disclose missing live sources for current-events requests.
 - Restore the two ACIE adapter modules omitted from the v1.10.47 distribution archive so the ACIE intake/runtime imports and associated tests resolve.
+
 
 ## v1.10.50 — Public publication firewall
 
@@ -1013,6 +1026,7 @@ See [`docs/AUTO_GIT_SYNC.md`](docs/AUTO_GIT_SYNC.md) for the publication firewal
 - [Provider routing and fallback](docs/PROVIDER_ROUTING.md)
 - [Contribution vault and provenance](docs/CONTRIBUTION_VAULT.md)
 
+
 ### Publication firewall architecture
 
 ```mermaid
@@ -1025,6 +1039,7 @@ flowchart LR
   RESCAN --> STAGE[Audited Git index]
   STAGE --> PUSH[GitHub public repository]
 ```
+
 
 ## Ocha v1.10.62 — persistence and setmenu maintenance
 
@@ -1039,6 +1054,7 @@ Only after every configured remote provider and ChatNivo has failed does `src/ai
 Operational settings are in `config/runtime.json` under `llama`. The service binds to `127.0.0.1`; do not expose port 11434 publicly. Disable the integration with `llama.enabled=false`, or disable only final routing with `llama.fallbackEnabled=false`.
 
 For each AI turn, Ocha sends the stimulus to NADI `/v1/perceive` with an isolated sender scope; the sidecar does not persist raw message text. AC v2.1.2 serializes a derived `mood_profile`: overall index, valence, arousal, regulation, empathy, stability and OCC emotion intensity percentages, plus a dominant status and response-style guidance. These are bounded computational indicators, not clinical measurements or evidence of subjective feelings. Mood may adjust tone and pacing only; it must never alter facts, permissions, privacy or safety.
+
 
 ### Provider routing diagram
 
@@ -1068,6 +1084,7 @@ flowchart LR
 ```
 
 The model server remains dormant during startup. AC mood values are derived operational indicators; they are not clinical scales or evidence of subjective experience.
+
 
 ### v1.10.80 candidate — complete operator package
 

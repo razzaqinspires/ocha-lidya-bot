@@ -16,11 +16,11 @@ After registration, the profile is regular by default. Premium is optional. Regi
 
 All packages default to 30 days. Longer order durations can be selected in the payment picker. Package values are stored as configurable Premium plan settings in the Ocha JSONL repository.
 
-| Package     | Feature credits | Website slots | Broadcast tokens | Default duration |
-| ----------- | --------------: | ------------: | ---------------: | ---------------: |
-| Pratama     |             100 |             1 |                5 |          30 days |
-| Profesional |             300 |             2 |               15 |          30 days |
-| Ultimate    |             600 |             3 |               30 |          30 days |
+| Package | Feature credits | Website slots | Broadcast tokens | Default duration |
+|---|---:|---:|---:|---:|
+| Pratama | 100 | 1 | 5 | 30 days |
+| Profesional | 300 | 2 | 15 | 30 days |
+| Ultimate | 600 | 3 | 30 | 30 days |
 
 **Price is intentionally unconfigured in the source defaults.** The owner must set a 30-day price for each package before users can create an invoice. No payment amount has been invented. Owner command:
 
@@ -36,12 +36,12 @@ Longer durations are priced linearly: `price30Days × selectedDays / 30`, rounde
 
 For Premium-sourced Website Builder projects:
 
-| Operation                                 |                        Cost |
-| ----------------------------------------- | --------------------------: |
-| Create a website draft                    | 10 credits + 1 website slot |
-| Edit website content / create editor link |                    1 credit |
-| Create a website post / share card        |                   2 credits |
-| Publish a website                         |                   5 credits |
+| Operation | Cost |
+|---|---:|
+| Create a website draft | 10 credits + 1 website slot |
+| Edit website content / create editor link | 1 credit |
+| Create a website post / share card | 2 credits |
+| Publish a website | 5 credits |
 
 Failed primary writes refund the corresponding credits. Audit-event persistence is best-effort after a successful primary write and does not refund a completed operation. Existing rental and verified-website entitlements retain their previous access paths and are not charged Premium credits.
 
@@ -78,13 +78,13 @@ A published website remains publicly readable after Premium expiry, but Premium-
 
 ## Command index
 
-| Command                                                                            | Access                                | Purpose                                    |
-| ---------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------ |
-| `.register` / `.reg` / `.daftar` / `.registrasi`                                   | Unregistered users, private chat      | Create the user's regular Ocha account     |
-| `.premium` / `.upgrade`                                                            | Registered users                      | Browse package carousel and account status |
-| `.premium order` / `pay` / `paid` / `bukti`                                        | Registered users, private chat        | Checkout and payment evidence              |
-| `.premium orders` / `approve` / `reject` / `grant` / `revoke` / `set` / `evidence` | Verified owner                        | Membership and billing administration      |
-| `.broadcast` / `.bc`                                                               | Premium active or owner, private chat | Confirmed admin-group broadcast            |
+| Command | Access | Purpose |
+|---|---|---|
+| `.register` / `.reg` / `.daftar` / `.registrasi` | Unregistered users, private chat | Create the user's regular Ocha account |
+| `.premium` / `.upgrade` | Registered users | Browse package carousel and account status |
+| `.premium order` / `pay` / `paid` / `bukti` | Registered users, private chat | Checkout and payment evidence |
+| `.premium orders` / `approve` / `reject` / `grant` / `revoke` / `set` / `evidence` | Verified owner | Membership and billing administration |
+| `.broadcast` / `.bc` | Premium active or owner, private chat | Confirmed admin-group broadcast |
 
 There is no generic top-level `.bukti` plugin. Premium proof is `.premium bukti`; the existing group rental and Website Builder proof flows remain `.sewa bukti` and `.website bukti`.
 

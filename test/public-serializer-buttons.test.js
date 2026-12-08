@@ -4,12 +4,7 @@ import { publicSerializerTestHooks } from '../src/private-runtime/public-seriali
 
 test('public compatibility ButtonBuilder supports mixed CTA and multi-section selection as text fallback', async () => {
   const sent = [];
-  const sock = {
-    sendMessage: async (jid, content, options) => {
-      sent.push({ jid, content, options });
-      return { key: { id: 'text-fallback' } };
-    },
-  };
+  const sock = { sendMessage: async (jid, content, options) => { sent.push({ jid, content, options }); return { key: { id: 'text-fallback' } }; } };
   const builder = new publicSerializerTestHooks.TextButtonBuilder(sock)
     .setTitle('Ocha menu')
     .setSubtitle('Nexora')

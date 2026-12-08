@@ -16,11 +16,7 @@ test('source watcher lock rejects acquisition while an earlier batch is flushing
 
 test('source watcher lock blocks concurrent maintenance and releases only through its lease', () => {
   let released = 0;
-  const gate = createSourceWatcherMaintenanceGate({
-    onRelease: () => {
-      released += 1;
-    },
-  });
+  const gate = createSourceWatcherMaintenanceGate({ onRelease: () => { released += 1; } });
   const first = gate.acquire('Owner .gitpull');
   assert.equal(first.ok, true);
   assert.equal(gate.isLocked(), true);

@@ -8,16 +8,16 @@
 
 The Ocha update/supervisor implementation does not read, write, schedule or authorize AC cognitive state. The paired source review therefore checks contract boundaries rather than adding unrelated model changes:
 
-| Subsystem          | Review scope                                                                                                                           | Change |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| NADI heartbeat     | Process lifecycle remains under the existing external component lifecycle manager; supervisor observes only Ocha host process and lock | None   |
-| INTEROCEPTION      | No coupling to update transaction or PM2 decisions                                                                                     | None   |
-| RASA               | No affect values used to authorize source updates                                                                                      | None   |
-| NEURO              | No neuromodulator state or parameter changes                                                                                           | None   |
-| KEHENDAK           | No policy-selection or source-update authority integration                                                                             | None   |
-| MIMPI              | No memory replay or consolidation changes                                                                                              | None   |
-| DIRI / PANGGUNG    | No self-model or workspace state used by process supervisor                                                                            | None   |
-| Metrics and memory | No AC ledger, hash chain, metrics or persistence mutation                                                                              | None   |
+| Subsystem | Review scope | Change |
+|---|---|---|
+| NADI heartbeat | Process lifecycle remains under the existing external component lifecycle manager; supervisor observes only Ocha host process and lock | None |
+| INTEROCEPTION | No coupling to update transaction or PM2 decisions | None |
+| RASA | No affect values used to authorize source updates | None |
+| NEURO | No neuromodulator state or parameter changes | None |
+| KEHENDAK | No policy-selection or source-update authority integration | None |
+| MIMPI | No memory replay or consolidation changes | None |
+| DIRI / PANGGUNG | No self-model or workspace state used by process supervisor | None |
+| Metrics and memory | No AC ledger, hash chain, metrics or persistence mutation | None |
 
 ## Improvement decision
 

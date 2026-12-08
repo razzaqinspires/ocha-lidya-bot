@@ -4,16 +4,16 @@ This document describes the source layout of the Ocha base and the boundary betw
 
 ## Root policy
 
-| Root entry         | Purpose                                                                          | Publication status |
-| ------------------ | -------------------------------------------------------------------------------- | ------------------ |
-| `README.md`        | Public project overview and documentation index                                  | Public             |
-| `package.json`     | Node package metadata and scripts                                                | Public             |
-| `.prettierrc.json` | Formatter configuration                                                          | Public             |
-| `.prettierignore`  | Formatter exclusions                                                             | Public             |
-| `.gitignore`       | Git publication exclusions                                                       | Public             |
-| `.env.example`     | Safe configuration template without secrets                                      | Public             |
-| `.private/`        | Private runtime source, contribution originals, and private project intelligence | Git-ignored        |
-| `.release/`        | Generated operator bundle metadata and local release inventory                   | Git-ignored        |
+| Root entry | Purpose | Publication status |
+|---|---|---|
+| `README.md` | Public project overview and documentation index | Public |
+| `package.json` | Node package metadata and scripts | Public |
+| `.prettierrc.json` | Formatter configuration | Public |
+| `.prettierignore` | Formatter exclusions | Public |
+| `.gitignore` | Git publication exclusions | Public |
+| `.env.example` | Safe configuration template without secrets | Public |
+| `.private/` | Private runtime source, contribution originals, and private project intelligence | Git-ignored |
+| `.release/` | Generated operator bundle metadata and local release inventory | Git-ignored |
 
 No `CHANGELOG.md`, `PROJECT_STRUCTURE.md`, or `OPERATOR_BUNDLE.json` file is kept directly in the repository root.
 
@@ -91,9 +91,11 @@ No `CHANGELOG.md`, `PROJECT_STRUCTURE.md`, or `OPERATOR_BUNDLE.json` file is kep
 
 Run `npm run security:publication` before staging. Review `git status`, `git ls-files`, and the staged file list. Do not use `git add .` when private or local runtime assets are present.
 
+
 ## Independent auto-push repositories (Ocha v1.10.57)
 
 The operator workspace contains two sibling Git roots: the Ocha root and `../artificial-consciousness-component/.git`. The AC repository owns its own remote, branch and isolated index; its Python source is excluded from the Ocha operator ZIP. Persistent toggles live in `.private/automation/auto-push.json`, outside both Git publication roots. See [`../AUTO_PUSH_TWO_REPOSITORIES.md`](../AUTO_PUSH_TWO_REPOSITORIES.md).
+
 
 ## Menu design pipeline — v1.10.58
 
@@ -119,6 +121,7 @@ Relevant source: `src/core/menu-renderer.js`, `src/plugins/general/menu.js`, `sr
 
 `src/core/private-source-policy.js` is the single exact-path exclusion used by `src/core/plugin-loader.js`, `src/acie/command-engine/command-generation.js`, and `scripts/release-policy.js`. It prevents a private-runtime plugin source copy from becoming a public plugin descriptor, ACIE collision candidate, or operator-bundle file. The `.test` plugin is registered only by the private runtime after integrity and owner/private/collision checks. The policy is path-specific; it does not mask the public message-test catalog bridge. Regression coverage is in `test/private-source-policy.test.js`.
 
+
 ## Local Llama final fallback (v1.10.66)
 
 - `scripts/bootstrap/llama-runtime.js`: manual-only `llama:check` / `llama:install` utility. It is not called by `prestart`, `predev`, or `src/index.js`.
@@ -127,6 +130,7 @@ Relevant source: `src/core/menu-renderer.js`, `src/plugins/general/menu.js`, `sr
 - `config/runtime.json#/llama`: non-secret runtime settings. Local endpoint defaults to loopback.
 - `src/runtime/consciousness-runtime.js`: reads AC mood profile and builds response-style guidance.
 - `../artificial-consciousness-component/ac/rasa.py`: derived mood percentages and OCC intensity map; serialized in NADI v1 status.
+
 
 ## Runtime fallback and mood flow
 
@@ -141,9 +145,11 @@ flowchart TD
 
 `src/ai/llama-runtime.js` owns only local runtime lifecycle and inference. `scripts/bootstrap/llama-runtime.js` is a manual operator utility and is never part of normal startup. Ocha calls the existing NADI `/v1/perceive` endpoint per AI turn with sender-scoped processing and raw-text persistence disabled. The AC mood profile is derived in `../artificial-consciousness-component/ac/rasa.py`, returned as part of the existing NADI v1 affect object, and translated to response-style guidance by `src/runtime/consciousness-runtime.js`.
 
+
 ## Runtime path identity (v1.10.62)
 
 `src/core/storage-paths.js` is the shared application-root resolver for runtime persistence. New modules must use `resolveDataPath()` or `resolveProjectPath()` rather than resolving a relative `data/` path from `process.cwd()`.
+
 
 ## Menu Native Flow and recommendation runtime — v1.10.63
 
@@ -153,6 +159,7 @@ flowchart TD
 - `src/core/menu-workload-tracker.js` stores user-opted-in HMAC pseudonymous metadata under `data/private/`; `src/core/menu-recommendation-worker.js` ranks candidate commands in a worker thread.
 - `src/core/plugin-execution.js` records completed plugin usage; `src/plugins/owner/message-test-catalog.js` exposes the unchanged 16-test private lab through the shared host adapter.
 - See `docs/architecture/MENU_RECOMMENDATION_AGENT.md` for data boundaries, worker flow, privacy settings and tests.
+
 
 ## User registration and Premium membership — v1.10.64
 
@@ -178,6 +185,7 @@ flowchart TD
 ```
 
 See [`USER_REGISTRATION_PREMIUM.md`](USER_REGISTRATION_PREMIUM.md) and [`../PREMIUM_REGISTRATION_AND_BILLING.md`](../PREMIUM_REGISTRATION_AND_BILLING.md).
+
 
 ## AI Model Catalog worker lifecycle (candidate patch)
 
@@ -223,6 +231,7 @@ sequenceDiagram
 
 The lifecycle source map is `src/ai/process-lock.js`, `src/ai/model-catalog-worker.js`, `src/ai/model-catalog-worker-manager.js`, `src/ai/model-catalog-worker-status.js`, `src/ai/model-catalog.js`, `src/plugins/owner/aimodels.js`, `src/plugins/owner/aistatus.js`, and `src/index.js`. Regression tests are in `test/ai-model-catalog-worker-lifecycle.test.js` and `test/ai-model-catalog.test.js`. This is a candidate patch against v1.10.66 and is not deployed to the VPS.
 
+
 ## WhatsApp pairing and optional watcher isolation (v1.10.70)
 
 - `src/core/connection-policy.js`: pairing readiness policy; accepts Baileys `connecting` or QR events for an unregistered pairing session.
@@ -235,6 +244,7 @@ The lifecycle source map is `src/ai/process-lock.js`, `src/ai/model-catalog-work
 `src/plugins/owner/gitpull.js` is the Owner/private command surface. It calls `src/core/git-pull-update.js`, which validates the fixed Ocha Git root/origin/branch and executes a bounded fast-forward-only pull. `src/core/auto-push-runtime.js` coordinates separate `maintenanceLocked` state across `src/core/auto-git-sync.js` and `src/core/ac-auto-git-sync.js`; both lanes must drain before the operation starts. `src/core/git-sync-policy.js` makes the maintenance lock authoritative over scheduled and forced pushes, independent of source-watcher pause/resume callbacks. A second gate in `src/core/source-update-lock.js`, integrated by `src/core/plugin-loader.js`, refuses a pull while a prior source batch is pending/flushing and delays hot reload/handoff for file events received during checkout until Git has finished and the resulting tree is verified.
 
 The operation updates only the Ocha Git root. The AC lane is locked for cross-lane publication safety but the AC repository and Python source are not pulled. On success the lock is released without scheduling remote-downloaded source for auto-push. It does not restart the Node process or guarantee that already-loaded core modules are replaced in memory. See [`../GIT_PULL_OWNER_UPDATE.md`](../GIT_PULL_OWNER_UPDATE.md).
+
 
 ## WhatsApp runtime reliability and PM2 supervision — v1.10.77
 
@@ -253,6 +263,7 @@ flowchart TD
   OCHA --> PARENT[NADI parent guard]
   PARENT --> NADI[Independent AC/NADI process]
 ```
+
 
 ## Rental lifecycle observability
 

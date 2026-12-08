@@ -1,17 +1,11 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import {
-  inspectOchaHostProcesses,
-  inspectOchaRuntimeLock,
-  readPm2OchaEntries,
-} from '../src/runtime/process-inspection.js';
+import { inspectOchaHostProcesses, inspectOchaRuntimeLock, readPm2OchaEntries } from '../src/runtime/process-inspection.js';
 import { classifyRuntimeSupervisor } from '../src/runtime/supervisor-policy.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const action = String(process.argv[2] || 'check')
-  .trim()
-  .toLowerCase();
+const action = String(process.argv[2] || 'check').trim().toLowerCase();
 
 function run(command, args, { cwd = ROOT, timeoutMs = 120_000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -26,12 +20,8 @@ function run(command, args, { cwd = ROOT, timeoutMs = 120_000 } = {}) {
       clearTimeout(timer);
       resolve(result);
     };
-    child.stdout.setEncoding('utf8').on('data', chunk => {
-      if (stdout.length < 1_000_000) stdout += chunk;
-    });
-    child.stderr.setEncoding('utf8').on('data', chunk => {
-      if (stderr.length < 32_000) stderr += chunk;
-    });
+    child.stdout.setEncoding('utf8').on('data', chunk => { if (stdout.length < 1_000_000) stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', chunk => { if (stderr.length < 32_000) stderr += chunk; });
     child.once('error', error => {
       if (settled) return;
       settled = true;
@@ -40,9 +30,7 @@ function run(command, args, { cwd = ROOT, timeoutMs = 120_000 } = {}) {
     });
     child.once('close', code => finish({ code: code ?? 1, stdout, stderr }));
     timer = setTimeout(() => {
-      try {
-        child.kill('SIGTERM');
-      } catch {}
+      try { child.kill('SIGTERM'); } catch {}
       finish({ code: 124, stdout, stderr: `${stderr}\ncommand_timeout`.trim() });
     }, timeoutMs);
     timer.unref?.();
@@ -53,7 +41,7 @@ async function inspect() {
   const [host, lock, pm2] = await Promise.all([
     inspectOchaHostProcesses({ root: ROOT }),
     inspectOchaRuntimeLock({ root: ROOT }),
-    readPm2OchaEntries(),
+    readPm2OchaEntries()
   ]);
   if (pm2.available && !pm2.ok) {
     return { decision: { action: 'blocked', reason: pm2.reason || 'pm2_inventory_unavailable' }, host, lock, pm2 };
@@ -62,7 +50,7 @@ async function inspect() {
     pm2Entries: pm2.ok ? pm2.entries : [],
     hostProcesses: host.processes,
     hostScanComplete: host.complete,
-    runtimeLock: lock,
+    runtimeLock: lock
   });
   return { decision, host, lock, pm2 };
 }
@@ -77,7 +65,7 @@ function summarize(snapshot) {
     hostProcessCount: snapshot.host.processes.length,
     hostUnreadableCount: snapshot.host.unreadableCount || 0,
     hostScanComplete: snapshot.host.complete,
-    runtimeLock: { state: snapshot.lock.state, reason: snapshot.lock.reason || null },
+    runtimeLock: { state: snapshot.lock.state, reason: snapshot.lock.reason || null }
   };
 }
 
@@ -133,9 +121,7 @@ if (action === 'check') {
       const verified = await waitForStartedProcess();
       process.stdout.write(`${JSON.stringify(summarize(verified), null, 2)}\n`);
       if (verified.decision.action !== 'already_running') {
-        process.stderr.write(
-          'PM2 accepted the start request, but a single verified Ocha process was not observed. Check PM2 logs and runtime status.\n',
-        );
+        process.stderr.write('PM2 accepted the start request, but a single verified Ocha process was not observed. Check PM2 logs and runtime status.\n');
         process.exitCode = 1;
       }
     }

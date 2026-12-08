@@ -28,4 +28,5 @@ Correct the mismatch between the declared two-base architecture and the v1.10.67
 
 The original uploaded Ocha ZIP contained a `.env` with non-placeholder credential values. No `.env` is included in either release archive. Rotate/revoke the exposed credentials before production use.
 
+
 Final archive sizes and SHA-256 checksums are recorded in the adjacent release directory files `TWO_BASE_RELEASE_MANIFEST.json` and `SHA256SUMS.txt`.

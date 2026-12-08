@@ -66,20 +66,20 @@ See `COMMAND_REGISTRY_AUDIT_1.10.60.md`, `PROVIDER_REGISTRY_AUDIT_1.10.60.md`, a
 
 ## Validation results
 
-| Check                                                              |                                                        Result |
-| ------------------------------------------------------------------ | ------------------------------------------------------------: |
-| Focused Ocha integration/regression group                          |                                40 passed, 0 failed, 1 skipped |
-| ChatNivo intake hash, owner/private descriptor and credential gate |                                      included above; 3 passed |
-| AI fallback routing suite                                          |                                      included above; 6 passed |
-| Environment inventory tests                                        |                                            6 passed, 0 failed |
-| JavaScript syntax check                                            |                                              313 files passed |
-| Markdown/link validation                                           |                     96 Markdown files; all local links passed |
-| Publication audit                                                  | passed; 429 public paths inspected, 63 private paths excluded |
-| Private runtime integrity                                          |                         4/4 immutable source modules verified |
-| AC Python selftest                                                 |                                                    6/6 passed |
-| AC isolation/bridge suite                                          |                                                    5/5 passed |
-| AC extended suite                                                  |                                                  10/10 passed |
-| AC Python compilation                                              |                                                        passed |
+| Check | Result |
+|---|---:|
+| Focused Ocha integration/regression group | 40 passed, 0 failed, 1 skipped |
+| ChatNivo intake hash, owner/private descriptor and credential gate | included above; 3 passed |
+| AI fallback routing suite | included above; 6 passed |
+| Environment inventory tests | 6 passed, 0 failed |
+| JavaScript syntax check | 313 files passed |
+| Markdown/link validation | 96 Markdown files; all local links passed |
+| Publication audit | passed; 429 public paths inspected, 63 private paths excluded |
+| Private runtime integrity | 4/4 immutable source modules verified |
+| AC Python selftest | 6/6 passed |
+| AC isolation/bridge suite | 5/5 passed |
+| AC extended suite | 10/10 passed |
+| AC Python compilation | passed |
 
 The one skipped Ocha test requires the Baileys peer dependency, which was not installed in this workspace. Environment inventory tests passed 6/6, including strict `.env.example` synchronization. The static scanner still reports 11 unresolved computed environment accesses for follow-up review; these are not hidden by the generated report. The complete Ocha suite was not claimed as passing. Tests use deterministic mocks for ChatNivo; no real ChatNivo or primary provider endpoint was contacted. No authenticated WhatsApp session or VPS connection was available.
 

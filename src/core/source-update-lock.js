@@ -6,7 +6,7 @@
 export function createSourceWatcherMaintenanceGate({
   hasPending = () => false,
   isFlushing = () => false,
-  onRelease = () => {},
+  onRelease = () => {}
 } = {}) {
   let activeLease = null;
   let activeReason = null;
@@ -29,18 +29,12 @@ export function createSourceWatcherMaintenanceGate({
           released = true;
           activeLease = null;
           activeReason = null;
-          try {
-            onRelease();
-          } catch {}
+          try { onRelease(); } catch {}
           return true;
-        },
+        }
       };
     },
-    isLocked() {
-      return Boolean(activeLease);
-    },
-    getReason() {
-      return activeReason;
-    },
+    isLocked() { return Boolean(activeLease); },
+    getReason() { return activeReason; }
   });
 }

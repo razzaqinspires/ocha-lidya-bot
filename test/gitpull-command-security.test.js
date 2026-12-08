@@ -17,13 +17,6 @@ test('gitpull command is hidden, owner-only and private-chat-only', () => {
 
 test('gitpull command never accepts arbitrary operation names', async () => {
   let reply = '';
-  await plugin.execute({
-    m: {
-      reply: async value => {
-        reply = value;
-      },
-    },
-    args: ['push'],
-  });
+  await plugin.execute({ m: { reply: async value => { reply = value; } }, args: ['push'] });
   assert.match(reply, /Gunakan `\.gitpull`/);
 });

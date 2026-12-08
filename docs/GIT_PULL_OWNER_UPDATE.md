@@ -4,11 +4,11 @@
 
 Ocha v1.10.76 adds a dedicated Owner-private command to pull the canonical Ocha repository while the WhatsApp process is running.
 
-| Form              | Behavior                                             | Permission          |
-| ----------------- | ---------------------------------------------------- | ------------------- |
-| `.gitpull`        | Pull latest `origin/main` using fast-forward only    | Owner, private chat |
+| Form | Behavior | Permission |
+|---|---|---|
+| `.gitpull` | Pull latest `origin/main` using fast-forward only | Owner, private chat |
 | `.gitpull status` | Read-only local repository and auto-push-lock status | Owner, private chat |
-| `.gitupdate`      | Alias for `.gitpull`                                 | Owner, private chat |
+| `.gitupdate` | Alias for `.gitpull` | Owner, private chat |
 
 Descriptor: `src/plugins/owner/gitpull.js`. It declares `ownerOnly: true`, `privateOnly: true`, `menu: false`. It is deliberately absent from public menus and unavailable in groups. `.gitpull status` does not acquire a lock or mutate Git state.
 
@@ -118,15 +118,15 @@ flowchart TD
 
 ## Source and test map
 
-| Component ID        | Source                          | Important functions / behavior                                                                                      | Tests                                                      |
-| ------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| GIT-PULL-CMD-01     | `src/plugins/owner/gitpull.js`  | `execute`, status formatter, bounded user-facing error mapping                                                      | `test/gitpull-command-security.test.js`                    |
-| GIT-PULL-SVC-01     | `src/core/git-pull-update.js`   | `createOchaGitPullService`, repository inspection, clean-tree check, askpass, bounded Git process, `pull`, `status` | `test/git-pull-update.test.js`                             |
-| GIT-PUSH-GATE-01    | `src/core/git-sync-policy.js`   | `canScheduleAutoGitSync`, `canRunAutoGitSync`; maintenance lock has precedence over `force`                         | `test/git-sync-policy.test.js`                             |
-| GIT-PUSH-ORCH-01    | `src/core/auto-push-runtime.js` | `pauseForRemoteUpdate`, `resumeAfterRemoteUpdate`; lock and drain both lanes                                        | pull service tests and auto-push tests                     |
-| GIT-PUSH-OCHA-01    | `src/core/auto-git-sync.js`     | Ocha lane maintenance lock, idle wait, source watcher pause isolation                                               | `test/git-sync-policy.test.js`, auto Git sync tests        |
-| GIT-PUSH-AC-01      | `src/core/ac-auto-git-sync.js`  | AC lane maintenance lock, idle wait, source watcher pause isolation                                                 | `test/git-sync-policy.test.js`, AC auto-sync tests         |
-| GIT-PUSH-CONTROL-01 | `src/plugins/owner/autopush.js` | Existing Owner status now shows maintenance lock                                                                    | `test/menu-real-plugin-inventory.test.js`, auto-push tests |
+| Component ID | Source | Important functions / behavior | Tests |
+|---|---|---|---|
+| GIT-PULL-CMD-01 | `src/plugins/owner/gitpull.js` | `execute`, status formatter, bounded user-facing error mapping | `test/gitpull-command-security.test.js` |
+| GIT-PULL-SVC-01 | `src/core/git-pull-update.js` | `createOchaGitPullService`, repository inspection, clean-tree check, askpass, bounded Git process, `pull`, `status` | `test/git-pull-update.test.js` |
+| GIT-PUSH-GATE-01 | `src/core/git-sync-policy.js` | `canScheduleAutoGitSync`, `canRunAutoGitSync`; maintenance lock has precedence over `force` | `test/git-sync-policy.test.js` |
+| GIT-PUSH-ORCH-01 | `src/core/auto-push-runtime.js` | `pauseForRemoteUpdate`, `resumeAfterRemoteUpdate`; lock and drain both lanes | pull service tests and auto-push tests |
+| GIT-PUSH-OCHA-01 | `src/core/auto-git-sync.js` | Ocha lane maintenance lock, idle wait, source watcher pause isolation | `test/git-sync-policy.test.js`, auto Git sync tests |
+| GIT-PUSH-AC-01 | `src/core/ac-auto-git-sync.js` | AC lane maintenance lock, idle wait, source watcher pause isolation | `test/git-sync-policy.test.js`, AC auto-sync tests |
+| GIT-PUSH-CONTROL-01 | `src/plugins/owner/autopush.js` | Existing Owner status now shows maintenance lock | `test/menu-real-plugin-inventory.test.js`, auto-push tests |
 
 ## Operational checks
 

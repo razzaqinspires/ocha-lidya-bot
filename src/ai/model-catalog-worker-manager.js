@@ -23,52 +23,29 @@ let supervisorRetryAt = 0;
 
 function pidIsAlive(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
+  try { process.kill(pid, 0); return true; }
+  catch (error) { return error.code === 'EPERM'; }
 }
 
 function readWorkerStatus() {
-  try {
-    return JSON.parse(fs.readFileSync(STATUS_FILE, 'utf8'));
-  } catch {
-    return null;
-  }
+  try { return JSON.parse(fs.readFileSync(STATUS_FILE, 'utf8')); }
+  catch { return null; }
 }
 
 export async function evaluateModelCatalogWorkerStatus(status, now = Date.now()) {
-  if (!status)
-    return {
-      status: null,
-      processAlive: false,
-      identityVerified: false,
-      heartbeatFresh: false,
-      healthy: false,
-      effectiveLifecycle: 'NOT_STARTED',
-    };
+  if (!status) return { status: null, processAlive: false, identityVerified: false, heartbeatFresh: false, healthy: false, effectiveLifecycle: 'NOT_STARTED' };
   const pid = Number(status.pid);
   const pidExists = pidIsAlive(pid);
   const hasIdentity = Number.isSafeInteger(status.processIdentity?.startTicks);
-  const identityVerified = Boolean(
-    hasIdentity && (await isProcessIdentityVerifiedAlive({ pid, processIdentity: status.processIdentity })),
-  );
+  const identityVerified = Boolean(hasIdentity &&
+    await isProcessIdentityVerifiedAlive({ pid, processIdentity: status.processIdentity }));
   // If identity metadata exists, a reused PID is not the original worker.
   // Legacy records without identity remain conservatively occupied while the PID exists.
   const processAlive = hasIdentity ? identityVerified : pidExists;
   const heartbeatAt = Date.parse(status.heartbeatAt || '');
   const heartbeatAgeMs = Number.isFinite(heartbeatAt) ? Math.max(0, now - heartbeatAt) : Infinity;
   const heartbeatFresh = heartbeatAgeMs <= HEARTBEAT_MAX_AGE_MS;
-  const healthy = Boolean(
-    status.lifecycle === 'HEALTHY' &&
-    status.healthy === true &&
-    status.schedulerActive === true &&
-    processAlive &&
-    identityVerified &&
-    heartbeatFresh,
-  );
+  const healthy = Boolean(status.lifecycle === 'HEALTHY' && status.healthy === true && status.schedulerActive === true && processAlive && identityVerified && heartbeatFresh);
   const effectiveLifecycle = !status
     ? 'NOT_STARTED'
     : !processAlive
@@ -98,7 +75,7 @@ export async function getModelCatalogWorkerRuntimeStatus() {
     heartbeatAgeMs: Number.isFinite(evaluation.heartbeatAgeMs) ? evaluation.heartbeatAgeMs : null,
     healthy: Boolean(evaluation.healthy),
     checkedAt: status?.checkedAt || null,
-    nextRunAt: status?.nextRunAt || null,
+    nextRunAt: status?.nextRunAt || null
   };
 }
 
@@ -112,7 +89,7 @@ function spawnWorker() {
       env: process.env,
       detached: true,
       stdio: ['ignore', descriptor, descriptor, 'ipc'],
-      windowsHide: true,
+      windowsHide: true
     });
   } finally {
     fs.closeSync(descriptor);
@@ -136,8 +113,7 @@ async function waitForWorkerHandshake(child, timeoutMs = STARTUP_HANDSHAKE_TIMEO
       if (!message || typeof message !== 'object') return;
       latest = String(message.lifecycle || message.type || latest);
       if (message.type === 'HEALTHY') finish({ state: 'HEALTHY', pid: child.pid || message.pid || null, message });
-      else if (message.type === 'DUPLICATE_LOCK')
-        finish({ state: 'DEGRADED', pid: child.pid || message.pid || null, reason: 'worker-lock-already-owned' });
+      else if (message.type === 'DUPLICATE_LOCK') finish({ state: 'DEGRADED', pid: child.pid || message.pid || null, reason: 'worker-lock-already-owned' });
       else if (message.type === 'FAILED') finish({ state: 'FAILED', pid: child.pid || message.pid || null, message });
     };
     const onError = error => finish({ state: 'FAILED', pid: child.pid || null, error });
@@ -151,33 +127,21 @@ async function waitForWorkerHandshake(child, timeoutMs = STARTUP_HANDSHAKE_TIMEO
 
 async function terminateVerifiedStaleWorker(current) {
   const pid = Number(current.status?.pid);
-  if (
-    !current.identityVerified ||
-    !Number.isSafeInteger(pid) ||
-    pid <= 0 ||
-    current.heartbeatAgeMs < WORKER_HARD_STALE_MS
-  )
-    return false;
+  if (!current.identityVerified || !Number.isSafeInteger(pid) || pid <= 0 || current.heartbeatAgeMs < WORKER_HARD_STALE_MS) return false;
   if (!(await isProcessIdentityVerifiedAlive({ pid, processIdentity: current.status.processIdentity }))) return true;
-  try {
-    process.kill(pid, 'SIGTERM');
-  } catch (error) {
-    if (error.code !== 'ESRCH') throw error;
-  }
+  try { process.kill(pid, 'SIGTERM'); }
+  catch (error) { if (error.code !== 'ESRCH') throw error; }
   await new Promise(resolve => setTimeout(resolve, 3_000));
   if (!(await isProcessIdentityVerifiedAlive({ pid, processIdentity: current.status.processIdentity }))) return true;
-  try {
-    process.kill(pid, 'SIGKILL');
-  } catch (error) {
-    if (error.code !== 'ESRCH') throw error;
-  }
+  try { process.kill(pid, 'SIGKILL'); }
+  catch (error) { if (error.code !== 'ESRCH') throw error; }
   await new Promise(resolve => setTimeout(resolve, 500));
   return !(await isProcessIdentityVerifiedAlive({ pid, processIdentity: current.status.processIdentity }));
 }
 
 function scheduleSupervisorRetry() {
   supervisorFailureCount += 1;
-  const delay = Math.min(10 * 60_000, 15_000 * 2 ** Math.min(supervisorFailureCount - 1, 5));
+  const delay = Math.min(10 * 60_000, 15_000 * (2 ** Math.min(supervisorFailureCount - 1, 5)));
   supervisorRetryAt = Date.now() + delay;
   return delay;
 }
@@ -192,26 +156,14 @@ export async function ensureModelCatalogWorkerStarted() {
       started: false,
       state: 'HEALTHY',
       pid: Number(existing.status.pid),
-      heartbeatAt: existing.status.heartbeatAt,
+      heartbeatAt: existing.status.heartbeatAt
     };
   }
 
-  if (
-    existing.processAlive &&
-    existing.identityVerified &&
-    !existing.heartbeatFresh &&
-    existing.heartbeatAgeMs >= WORKER_HARD_STALE_MS
-  ) {
+  if (existing.processAlive && existing.identityVerified && !existing.heartbeatFresh && existing.heartbeatAgeMs >= WORKER_HARD_STALE_MS) {
     const stopped = await terminateVerifiedStaleWorker(existing);
     if (!stopped) {
-      return {
-        active: false,
-        healthy: false,
-        started: false,
-        state: 'DEGRADED',
-        pid: Number(existing.status.pid),
-        reason: 'stale-worker-could-not-be-stopped',
-      };
+      return { active: false, healthy: false, started: false, state: 'DEGRADED', pid: Number(existing.status.pid), reason: 'stale-worker-could-not-be-stopped' };
     }
   } else if (existing.processAlive) {
     return {
@@ -220,7 +172,7 @@ export async function ensureModelCatalogWorkerStarted() {
       started: false,
       state: existing.effectiveLifecycle,
       pid: Number(existing.status.pid),
-      reason: existing.identityVerified ? 'heartbeat-or-health-check-failed' : 'legacy-or-unverified-process-identity',
+      reason: existing.identityVerified ? 'heartbeat-or-health-check-failed' : 'legacy-or-unverified-process-identity'
     };
   }
 
@@ -229,15 +181,7 @@ export async function ensureModelCatalogWorkerStarted() {
   child.channel?.unref?.();
   const handshake = await waitForWorkerHandshake(child);
   if (handshake.state !== 'HEALTHY') {
-    logger.warn(
-      {
-        pid: handshake.pid,
-        state: handshake.state,
-        timedOut: Boolean(handshake.timedOut),
-        reason: handshake.reason || null,
-      },
-      'Detached AI model catalog worker has not reached HEALTHY state',
-    );
+    logger.warn({ pid: handshake.pid, state: handshake.state, timedOut: Boolean(handshake.timedOut), reason: handshake.reason || null }, 'Detached AI model catalog worker has not reached HEALTHY state');
     return {
       active: false,
       healthy: false,
@@ -245,7 +189,7 @@ export async function ensureModelCatalogWorkerStarted() {
       state: handshake.state,
       pid: handshake.pid,
       logFile: LOG_FILE,
-      reason: handshake.reason || (handshake.timedOut ? 'startup-handshake-timeout' : 'startup-not-confirmed'),
+      reason: handshake.reason || (handshake.timedOut ? 'startup-handshake-timeout' : 'startup-not-confirmed')
     };
   }
   return { active: true, healthy: true, started: true, state: 'HEALTHY', pid: handshake.pid, logFile: LOG_FILE };
@@ -271,13 +215,8 @@ export function startModelCatalogWorkerSupervisor({ intervalMs = SUPERVISOR_INTE
           const stopped = await terminateVerifiedStaleWorker(current);
           if (!stopped) {
             const delay = scheduleSupervisorRetry();
-            logger.warn(
-              { pid: current.status.pid, retryInMs: delay },
-              'Stale AI model catalog worker could not be stopped safely',
-            );
-            throw Object.assign(new Error('Stale worker could not be stopped safely'), {
-              code: 'MODEL_CATALOG_STALE_WORKER_UNSAFE',
-            });
+            logger.warn({ pid: current.status.pid, retryInMs: delay }, 'Stale AI model catalog worker could not be stopped safely');
+            throw Object.assign(new Error('Stale worker could not be stopped safely'), { code: 'MODEL_CATALOG_STALE_WORKER_UNSAFE' });
           }
         } else if (current.processAlive) {
           return;
@@ -288,20 +227,12 @@ export function startModelCatalogWorkerSupervisor({ intervalMs = SUPERVISOR_INTE
           supervisorRetryAt = 0;
         } else {
           const delay = scheduleSupervisorRetry();
-          logger.warn(
-            { state: result.state, reason: result.reason || null, retryInMs: delay },
-            'AI model catalog worker supervisor could not confirm a healthy worker',
-          );
-          throw Object.assign(new Error('Worker health was not confirmed'), {
-            code: result.reason || 'MODEL_CATALOG_WORKER_DEGRADED',
-          });
+          logger.warn({ state: result.state, reason: result.reason || null, retryInMs: delay }, 'AI model catalog worker supervisor could not confirm a healthy worker');
+          throw Object.assign(new Error('Worker health was not confirmed'), { code: result.reason || 'MODEL_CATALOG_WORKER_DEGRADED' });
         }
       } catch (error) {
         if (!supervisorRetryAt || supervisorRetryAt <= Date.now()) scheduleSupervisorRetry();
-        logger.error(
-          { code: error?.code || error?.name || 'UNKNOWN', retryAt: new Date(supervisorRetryAt).toISOString() },
-          'AI model catalog worker supervisor failed',
-        );
+        logger.error({ code: error?.code || error?.name || 'UNKNOWN', retryAt: new Date(supervisorRetryAt).toISOString() }, 'AI model catalog worker supervisor failed');
         throw error;
       } finally {
         supervisorInFlight = false;

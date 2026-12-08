@@ -5,10 +5,7 @@ import { spawn } from 'node:child_process';
 function parseProcStat(value) {
   const close = String(value || '').lastIndexOf(')');
   if (close < 0) return null;
-  const fields = value
-    .slice(close + 1)
-    .trim()
-    .split(/\s+/);
+  const fields = value.slice(close + 1).trim().split(/\s+/);
   const startTicks = Number(fields[19]);
   return Number.isSafeInteger(startTicks) && startTicks >= 0 ? startTicks : null;
 }
@@ -47,17 +44,11 @@ async function readLinuxProcess(pid, root) {
   try {
     const [stat, cwd] = await Promise.all([
       fs.readFile(path.join(procRoot, 'stat'), 'utf8'),
-      fs.readlink(path.join(procRoot, 'cwd')),
+      fs.readlink(path.join(procRoot, 'cwd'))
     ]);
     if (!isOchaEntrypoint(argv, cwd, root)) return null;
     const close = stat.lastIndexOf(')');
-    const fields =
-      close >= 0
-        ? stat
-            .slice(close + 1)
-            .trim()
-            .split(/\s+/)
-        : [];
+    const fields = close >= 0 ? stat.slice(close + 1).trim().split(/\s+/) : [];
     const state = fields[0] || null;
     const startTicks = parseProcStat(stat);
     if (!startTicks || ['Z', 'X'].includes(state)) return null;
@@ -72,12 +63,7 @@ async function readLinuxProcess(pid, root) {
 export async function inspectOchaHostProcesses({ root = process.cwd() } = {}) {
   const projectRoot = path.resolve(root);
   if (process.platform !== 'linux') {
-    return {
-      supported: false,
-      complete: false,
-      processes: [],
-      reason: 'linux_procfs_required_for_verified_process_scan',
-    };
+    return { supported: false, complete: false, processes: [], reason: 'linux_procfs_required_for_verified_process_scan' };
   }
   let entries;
   try {
@@ -93,7 +79,7 @@ export async function inspectOchaHostProcesses({ root = process.cwd() } = {}) {
     supported: true,
     complete: unreadable.length === 0,
     processes: processes.filter(item => !item.unreadable),
-    unreadableCount: unreadable.length,
+    unreadableCount: unreadable.length
   };
 }
 
@@ -124,8 +110,7 @@ export async function inspectOchaRuntimeLock({ root = process.cwd() } = {}) {
     if (error?.code === 'ENOENT') return { state: 'absent', path: lockPath };
     return { state: 'unknown', reason: error?.code || 'lock_stat_failed', path: lockPath };
   }
-  if (stat.isSymbolicLink() || !stat.isFile())
-    return { state: 'invalid', reason: 'lock_not_regular_file', path: lockPath };
+  if (stat.isSymbolicLink() || !stat.isFile()) return { state: 'invalid', reason: 'lock_not_regular_file', path: lockPath };
   if (stat.size > 16 * 1024) return { state: 'invalid', reason: 'lock_too_large', path: lockPath };
 
   let record;
@@ -144,8 +129,7 @@ export async function inspectOchaRuntimeLock({ root = process.cwd() } = {}) {
     }
     return { state: 'active', pid, startTicks: owner.startTicks, path: lockPath };
   }
-  if (owner.state === 'unknown')
-    return { state: 'unknown', reason: 'lock_owner_identity_unavailable', pid, path: lockPath };
+  if (owner.state === 'unknown') return { state: 'unknown', reason: 'lock_owner_identity_unavailable', pid, path: lockPath };
   return { state: 'stale', reason: 'lock_owner_not_running', pid, path: lockPath };
 }
 
@@ -162,49 +146,32 @@ export async function readPm2OchaEntries({ timeoutMs = 10_000 } = {}) {
       resolve(result);
     };
     const timer = setTimeout(() => {
-      try {
-        child.kill('SIGTERM');
-      } catch {}
+      try { child.kill('SIGTERM'); } catch {}
       finish({ available: true, ok: false, reason: 'pm2_list_timeout', entries: [] });
     }, timeoutMs);
     timer.unref?.();
-    child.stdout.setEncoding('utf8').on('data', chunk => {
-      if (stdout.length < 2_000_000) stdout += chunk;
-    });
-    child.stderr.setEncoding('utf8').on('data', chunk => {
-      if (stderr.length < 16_000) stderr += chunk;
-    });
+    child.stdout.setEncoding('utf8').on('data', chunk => { if (stdout.length < 2_000_000) stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', chunk => { if (stderr.length < 16_000) stderr += chunk; });
     child.once('error', error => {
-      finish(
-        error?.code === 'ENOENT'
-          ? { available: false, ok: false, reason: 'pm2_not_installed', entries: [] }
-          : { available: true, ok: false, reason: 'pm2_spawn_failed', entries: [] },
-      );
+      finish(error?.code === 'ENOENT'
+        ? { available: false, ok: false, reason: 'pm2_not_installed', entries: [] }
+        : { available: true, ok: false, reason: 'pm2_spawn_failed', entries: [] });
     });
     child.once('close', code => {
-      if (code !== 0)
-        return finish({
-          available: true,
-          ok: false,
-          reason: 'pm2_list_failed',
-          entries: [],
-          detail: stderr.slice(-1000),
-        });
+      if (code !== 0) return finish({ available: true, ok: false, reason: 'pm2_list_failed', entries: [], detail: stderr.slice(-1000) });
       try {
         const parsed = JSON.parse(stdout);
         if (!Array.isArray(parsed)) throw new Error('not_array');
         finish({
           available: true,
           ok: true,
-          entries: parsed
-            .filter(item => item?.name === 'ocha-lidya-bot')
-            .map(item => ({
-              name: item.name,
-              pid: Number(item.pid) || 0,
-              status: String(item.pm2_env?.status || 'unknown').toLowerCase(),
-              instances: Number(item.pm2_env?.instances) || 1,
-              execMode: String(item.pm2_env?.exec_mode || 'unknown'),
-            })),
+          entries: parsed.filter(item => item?.name === 'ocha-lidya-bot').map(item => ({
+            name: item.name,
+            pid: Number(item.pid) || 0,
+            status: String(item.pm2_env?.status || 'unknown').toLowerCase(),
+            instances: Number(item.pm2_env?.instances) || 1,
+            execMode: String(item.pm2_env?.exec_mode || 'unknown')
+          }))
         });
       } catch {
         finish({ available: true, ok: false, reason: 'pm2_list_json_invalid', entries: [] });

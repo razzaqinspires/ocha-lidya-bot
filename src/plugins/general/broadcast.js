@@ -7,8 +7,6 @@ export default {
   privateOnly: true,
   premiumOnly: true,
   async execute({ m }) {
-    return m.reply(
-      'Fitur broadcast dinonaktifkan sementara. Runtime belum memiliki registri persetujuan penerima (opt-in) per grup, sehingga Ocha tidak akan mengirim pesan massal tanpa verifikasi persetujuan penerima.',
-    );
-  },
+    return m.reply('Fitur broadcast dinonaktifkan sementara. Runtime belum memiliki registri persetujuan penerima (opt-in) per grup, sehingga Ocha tidak akan mengirim pesan massal tanpa verifikasi persetujuan penerima.');
+  }
 };

@@ -4,9 +4,9 @@ No WhatsApp command descriptor or alias is added in v1.10.77. The following Owne
 
 ## Retained Owner-private descriptor
 
-| Canonical command | Alias       | Source                         | Owner-only | Private-only | Menu   | Status                                     |
-| ----------------- | ----------- | ------------------------------ | ---------- | ------------ | ------ | ------------------------------------------ |
-| `gitpull`         | `gitupdate` | `src/plugins/owner/gitpull.js` | Yes        | Yes          | Hidden | Implemented; automated security tests pass |
+| Canonical command | Alias | Source | Owner-only | Private-only | Menu | Status |
+|---|---|---|---|---|---|---|
+| `gitpull` | `gitupdate` | `src/plugins/owner/gitpull.js` | Yes | Yes | Hidden | Implemented; automated security tests pass |
 
 Usage: `.gitpull`, `.gitpull status`. Alias `.gitupdate` maps to the same descriptor. No generated commands, provider commands, public aliases, or group entry points were added.
 
@@ -34,6 +34,7 @@ Usage: `.gitpull`, `.gitpull status`. Alias `.gitupdate` maps to the same descri
 - `.guard` and `.gitpull` metadata remain unchanged.
 - New npm scripts: `runtime:status` and `start:supervised`; neither is a chat command.
 - Existing normalized command/alias collision audit is retained from v1.10.76; no command registry mutations were made in this release.
+
 
 ## v1.10.81 candidate — existing rental status output extension
 

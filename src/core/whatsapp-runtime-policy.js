@@ -21,7 +21,7 @@ export function evaluateWhatsAppSocketHealth({
   now = Date.now(),
   connectingTimeoutMs = DEFAULT_WHATSAPP_CONNECTING_TIMEOUT_MS,
   openMismatchTimeoutMs = DEFAULT_WHATSAPP_OPEN_MISMATCH_TIMEOUT_MS,
-  closedGraceMs = DEFAULT_WHATSAPP_CLOSED_SOCKET_GRACE_MS,
+  closedGraceMs = DEFAULT_WHATSAPP_CLOSED_SOCKET_GRACE_MS
 } = {}) {
   if (!socketPresent) {
     return { state: 'NO_SOCKET', action: 'OBSERVE', reason: 'socket_not_created', ageMs: null };
@@ -34,12 +34,7 @@ export function evaluateWhatsAppSocketHealth({
   const ageMs = elapsedSince(stateSinceAt, now);
   const normalizedConnection = String(connectionState || 'disconnected').toLowerCase();
 
-  if (
-    normalizedConnection === 'open' &&
-    wsState.isOpen === true &&
-    wsState.isClosed !== true &&
-    wsState.isClosing !== true
-  ) {
+  if (normalizedConnection === 'open' && wsState.isOpen === true && wsState.isClosed !== true && wsState.isClosing !== true) {
     return { state: 'HEALTHY', action: 'NONE', reason: null, ageMs: Number.isFinite(ageMs) ? ageMs : null };
   }
 
@@ -54,22 +49,12 @@ export function evaluateWhatsAppSocketHealth({
     if (ageMs >= openMismatchTimeoutMs) {
       return { state: 'SOCKET_STATE_MISMATCH', action: 'RECOVER', reason: 'connection_open_transport_not_open', ageMs };
     }
-    return {
-      state: 'SUSPECT',
-      action: 'NONE',
-      reason: 'connection_open_transport_not_open',
-      ageMs: Number.isFinite(ageMs) ? ageMs : null,
-    };
+    return { state: 'SUSPECT', action: 'NONE', reason: 'connection_open_transport_not_open', ageMs: Number.isFinite(ageMs) ? ageMs : null };
   }
 
   if (wsState.isClosed === true || wsState.isClosing === true) {
     if (ageMs >= closedGraceMs) {
-      return {
-        state: 'CLOSED_SOCKET_STILL_ATTACHED',
-        action: 'RECOVER',
-        reason: 'closed_socket_still_attached',
-        ageMs,
-      };
+      return { state: 'CLOSED_SOCKET_STILL_ATTACHED', action: 'RECOVER', reason: 'closed_socket_still_attached', ageMs };
     }
     return { state: 'CLOSING', action: 'NONE', reason: null, ageMs: Number.isFinite(ageMs) ? ageMs : null };
   }
@@ -84,17 +69,15 @@ export function shouldRecoverMissingWhatsAppSocket({
   recoveryInFlight = false,
   interventionRequired = false,
   restarting = false,
-  shuttingDown = false,
+  shuttingDown = false
 } = {}) {
-  return (
-    !socketPresent &&
-    !reconnectPending &&
-    !startInFlight &&
-    !recoveryInFlight &&
-    !interventionRequired &&
-    !restarting &&
-    !shuttingDown
-  );
+  return !socketPresent
+    && !reconnectPending
+    && !startInFlight
+    && !recoveryInFlight
+    && !interventionRequired
+    && !restarting
+    && !shuttingDown;
 }
 
 /**
@@ -102,10 +85,7 @@ export function shouldRecoverMissingWhatsAppSocket({
  * event through its return value. Attach before requesting close and wait for
  * the actual connection.update close event with a bounded timeout.
  */
-export function waitForWhatsAppCloseEvent(
-  eventEmitter,
-  { timeoutMs = 5_000, setTimer = setTimeout, clearTimer = clearTimeout } = {},
-) {
+export function waitForWhatsAppCloseEvent(eventEmitter, { timeoutMs = 5_000, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
   if (!eventEmitter || typeof eventEmitter.on !== 'function') {
     return Promise.resolve({ closed: false, reason: 'connection_update_emitter_unavailable' });
   }
@@ -116,8 +96,7 @@ export function waitForWhatsAppCloseEvent(
     const cleanup = () => {
       if (timer) clearTimer(timer);
       if (typeof eventEmitter.off === 'function') eventEmitter.off('connection.update', onUpdate);
-      else if (typeof eventEmitter.removeListener === 'function')
-        eventEmitter.removeListener('connection.update', onUpdate);
+      else if (typeof eventEmitter.removeListener === 'function') eventEmitter.removeListener('connection.update', onUpdate);
     };
     const finish = result => {
       if (settled) return;
@@ -134,6 +113,7 @@ export function waitForWhatsAppCloseEvent(
   });
 }
 
+
 export function summarizeEventLoopDelay(histogram) {
   if (!histogram || typeof histogram !== 'object' || typeof histogram.percentile !== 'function') {
     return { meanMs: null, p95Ms: null, maxMs: null };
@@ -145,6 +125,6 @@ export function summarizeEventLoopDelay(histogram) {
   return {
     meanMs: toMilliseconds(histogram.mean),
     p95Ms: toMilliseconds(histogram.percentile(95)),
-    maxMs: toMilliseconds(histogram.max),
+    maxMs: toMilliseconds(histogram.max)
   };
 }

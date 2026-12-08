@@ -70,6 +70,7 @@ Upstream Baileys `7.0.0-rc14` has a known pairing-code limitation: `requestPairi
 
 The project pins the Baileys dependency version in `package.json` and resolves the current WhatsApp Web revision once per process through Baileys' own helper when available. Update Baileys deliberately, then test QR login, pairing login with an accepted browser identity, rejection handling, reconnect after 515, message receive, and session reuse. The project currently uses the upstream rc14 release, so pairing behavior can still be affected by upstream protocol changes. Baileys is an unofficial client for WhatsApp Web; no client-side code can guarantee uninterrupted service or prevent account-side unlinking and protocol changes.
 
+
 ## The `401` shown before pairing code
 
 A saved auth directory with `creds.me` is treated by Baileys as an existing login session, even when a partial/corrupt auth state has `registered: false`. In that case Baileys sends a login handshake (`logging in...`) rather than creating a new registration flow, so no pairing code is requested. If WhatsApp rejects that stored session with `401`, v1.4.4 can quarantine the old directory (preserving it) and make one clean pairing attempt. A generic `Connection Failure` message is not sufficient to reset auth state. Only explicit `401` can quarantine it. `403`, `405`, `408`, `428`, `440`, and `503` preserve credentials; a `428` pairing request clears only provisional `me`/`pairingCode` markers, leaving identity keys intact.
@@ -84,17 +85,20 @@ A second Ocha Lidya bot process (`node src/index.js`) is created only by the con
 
 The `connection.update` event remains attached with `sock.ev.on(...)`, which is supported by Baileys. The current Baileys event guide recommends `sock.ev.process(...)` for batching multiple event types in one tick, but it is not a requirement for handling `connection.update`; the dedicated listener is valid.
 
+
 ## Core-first startup — v1.10.67
 
 The first Baileys socket attempt no longer waits for Nexora host provisioning, NADI sidecar health, or Code Lab gateway startup. Those optional tasks launch independently after the first socket attempt. The first socket remains non-blocking while live WhatsApp Web metadata is fetched in the background; successful metadata is applied to subsequent sockets. Since v1.10.73, a 405 invokes a forced live revision refresh with a bounded reconnect budget. The 8-second metadata timeout remains bounded.
 
 The reconnect timer remains referenced by the Node event loop. A transient socket-start error does not set a permanent non-zero exit code before the bounded retry policy gets a chance to reconnect. Terminal codes and credential-preservation behavior are unchanged. See [`WHATSAPP_STARTUP_RECOVERY_1.10.67.md`](WHATSAPP_STARTUP_RECOVERY_1.10.67.md) for operator install and diagnostic steps.
 
+
 ## Core-first startup — v1.10.67
 
 The first Baileys socket attempt no longer waits for Nexora host provisioning, NADI sidecar health, Code Lab gateway startup, GitHub Auto Sync remote authentication, or the optional rental API/scheduler. These tasks launch independently after the first socket attempt. Auto Git Sync uses a deferred lifecycle facade so hot-reload `pause`/`resume`, controlled-handoff `flush`, and shutdown `close` calls remain safe even when they arrive before the optional service has initialized. The first socket remains non-blocking while live WhatsApp Web metadata is fetched in the background; successful metadata is applied to subsequent sockets. Since v1.10.73, a 405 invokes a forced live revision refresh with a bounded reconnect budget. The 8-second metadata timeout remains bounded.
 
 The reconnect timer remains referenced by the Node event loop. A transient socket-start error does not set a permanent non-zero exit code before the bounded retry policy gets a chance to reconnect. Terminal codes and credential-preservation behavior are unchanged. See [`WHATSAPP_STARTUP_RECOVERY_1.10.67.md`](WHATSAPP_STARTUP_RECOVERY_1.10.67.md) for operator install and diagnostic steps.
+
 
 ## Traffic Guard diagnostics (Ocha v1.10.74)
 

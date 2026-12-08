@@ -66,6 +66,7 @@ The final reaction updates the same incoming message. Reaction delivery is best-
 
 The serializer looks for WhatsApp quote context across direct message content and common nested wrappers. The AI input includes the text and type of the quoted message. Generic greeting-only provider responses are suppressed on quoted turns. For the example “Coba lihat sirkuitmu”, the fallback distinguishes the software runtime from physical hardware and points to checks that the bot can actually perform. Quote diagnostics record only IDs, type and character counts, not private message content.
 
+
 ## Shared Native Flow menu — v1.10.63
 
 The public host bridge `src/plugins/owner/message-test-catalog.js` now uses `src/core/native-flow-ui.js`, the same ButtonBuilder adapter as `.menu` and `.setmenu`. It preserves the exact 16 numbered suites supplied by the private Message Test Lab implementation. Page 1 exposes tests 01–08 and navigation; page 2 exposes tests 09–16, `Jalankan semua 16 pengujian` (`.test select all`) and return navigation. The page-2 selection is kept at ten rows, the per-section boundary.

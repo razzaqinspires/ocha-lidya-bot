@@ -1,4 +1,6 @@
-const PRIVATE_PLUGIN_SOURCE_PATHS = Object.freeze(['src/plugins/owner/message-lab.js']);
+const PRIVATE_PLUGIN_SOURCE_PATHS = Object.freeze([
+  'src/plugins/owner/message-lab.js'
+]);
 
 function normalizeSourcePath(value) {
   return String(value || '')

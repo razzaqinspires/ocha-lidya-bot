@@ -4,12 +4,12 @@
 
 ## Nexora chat-generation providers
 
-| Provider ID | Model identifier in `src/ai/providers.js` | Protocol               | Key name           | Default order |
-| ----------- | ----------------------------------------- | ---------------------- | ------------------ | ------------: |
-| `groq`      | `openai/gpt-oss-120b`                     | OpenAI-compatible      | `GROQ_API_KEY`     |             1 |
-| `gemini`    | `gemini-3.8-flash`                        | Gemini generateContent | `GEMINI_API_KEY`   |             2 |
-| `deepseek`  | `deepseek-flash`                          | OpenAI-compatible      | `DEEPSEEK_API_KEY` |             3 |
-| `openai`    | `gpt-6.2-sol`                             | OpenAI-compatible      | `OPENAI_API_KEY`   |             4 |
+| Provider ID | Model identifier in `src/ai/providers.js` | Protocol | Key name | Default order |
+|---|---|---|---|---:|
+| `groq` | `openai/gpt-oss-120b` | OpenAI-compatible | `GROQ_API_KEY` | 1 |
+| `gemini` | `gemini-3.8-flash` | Gemini generateContent | `GEMINI_API_KEY` | 2 |
+| `deepseek` | `deepseek-flash` | OpenAI-compatible | `DEEPSEEK_API_KEY` | 3 |
+| `openai` | `gpt-6.2-sol` | OpenAI-compatible | `OPENAI_API_KEY` | 4 |
 
 The configured order/model values are source defaults from `src/config.js` and `src/ai/providers.js`; `ai.providerOrder` and `ai.models` are configurable. They do not establish that keys are set, accounts are active, a given model is offered, or an endpoint is reachable. Keys are loaded from environment values or `data/secrets/provider-keys.json`; diagnostics must expose only masked key identity and aggregate metrics.
 
@@ -37,16 +37,16 @@ The supplied snapshot has no persisted `contributions/registry/providers.json`, 
 
 ## Function map
 
-| Function / surface                                 | File                                            | Role                                                              |
-| -------------------------------------------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
-| `initializeProviderKeys`, `reloadProviderKeyVault` | `src/ai/providers.js`                           | Load provider key references without printing secrets             |
-| `classifyProviderFailure`                          | `src/ai/providers.js`                           | Classify retryable/permanent provider errors                      |
-| `generateWithProvider`, `generateWithFallback`     | `src/ai/providers.js`                           | One-provider request, key rotation and ordered provider fallback  |
-| `executeWithFallback`                              | `src/ai/engine.js`                              | Enforce AI job order, budget/deadline and telemetry               |
-| `discoverCapabilities`                             | `src/acie/intelligence/capability-discovery.js` | Static candidate capability discovery                             |
-| `registerContribution`, `setProviderEnabled`       | `src/acie/registry/provider-registry.js`        | Persist quarantined contribution and govern activation            |
-| `routeProvider`                                    | `src/acie/routing/provider-router.js`           | Capability-compatible routing and idempotent-only fallback        |
-| `scanExistingPluginCommands`                       | `src/acie/command-engine/command-generation.js` | Static collision scan, excluding private-only plugin source paths |
+| Function / surface | File | Role |
+|---|---|---|
+| `initializeProviderKeys`, `reloadProviderKeyVault` | `src/ai/providers.js` | Load provider key references without printing secrets |
+| `classifyProviderFailure` | `src/ai/providers.js` | Classify retryable/permanent provider errors |
+| `generateWithProvider`, `generateWithFallback` | `src/ai/providers.js` | One-provider request, key rotation and ordered provider fallback |
+| `executeWithFallback` | `src/ai/engine.js` | Enforce AI job order, budget/deadline and telemetry |
+| `discoverCapabilities` | `src/acie/intelligence/capability-discovery.js` | Static candidate capability discovery |
+| `registerContribution`, `setProviderEnabled` | `src/acie/registry/provider-registry.js` | Persist quarantined contribution and govern activation |
+| `routeProvider` | `src/acie/routing/provider-router.js` | Capability-compatible routing and idempotent-only fallback |
+| `scanExistingPluginCommands` | `src/acie/command-engine/command-generation.js` | Static collision scan, excluding private-only plugin source paths |
 
 ## Validation limits
 

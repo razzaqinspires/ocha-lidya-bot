@@ -6,6 +6,7 @@ Ocha v1.10.66 initializes its core and remote AI providers without invoking Olla
 
 AC remains `ac-kernel-nadi@2.1.2`; only `compatibleOchaVersion` metadata is paired to `1.10.66`. Runtime tests measure software behavior and do not establish subjective consciousness.
 
+
 ## Follow-up maintenance review — worker lifecycle candidate
 
 - **Subsystem reviewed:** Ocha detached AI Model Catalog worker lifecycle; AC/NADI `ac/nadi.py`, `ac/metrics.py`, and `ac/kernel.py` heartbeat integration were inspected separately.

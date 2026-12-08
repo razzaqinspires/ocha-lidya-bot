@@ -7,12 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const projectRoot = process.cwd();
-const urls = Object.fromEntries(
-  ['src/config.js', 'src/core/database.js', 'src/ai/providers.js', 'src/ai/engine.js'].map(file => [
-    file,
-    pathToFileURL(path.resolve(projectRoot, file)).href,
-  ]),
-);
+const urls = Object.fromEntries(['src/config.js', 'src/core/database.js', 'src/ai/providers.js', 'src/ai/engine.js'].map(file => [file, pathToFileURL(path.resolve(projectRoot, file)).href]));
 
 async function runScenario(responses) {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-ai-response-repair-'));
@@ -44,19 +39,9 @@ async function runScenario(responses) {
     console.log(JSON.stringify({ sent, calls: requests.length, lastPrompt: requests.at(-1)?.messages?.at(-1)?.content || '', provider: result?.provider || null }));
   `;
   try {
-    const env = {
-      ...process.env,
-      GROQ_API_KEY: 'response-repair-test-key',
-      OCHA_ROO_ROOT: path.join(temp, 'data', 'roo'),
-      OCHA_ROO_MASTER_KEY: 'f'.repeat(64),
-    };
+    const env = { ...process.env, GROQ_API_KEY: 'response-repair-test-key', OCHA_ROO_ROOT: path.join(temp, 'data', 'roo'), OCHA_ROO_MASTER_KEY: 'f'.repeat(64) };
     for (const key of ['GEMINI_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY']) delete env[key];
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: temp,
-      encoding: 'utf8',
-      timeout: 25_000,
-      env,
-    });
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: temp, encoding: 'utf8', timeout: 25_000, env });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('{"sent"'));
     assert.ok(line, result.stdout);
@@ -69,7 +54,7 @@ async function runScenario(responses) {
 test('generic AI answer is corrected once before WhatsApp delivery', async () => {
   const outcome = await runScenario([
     'Apa yang ingin kamu lakukan hari ini?',
-    'Saya belum memiliki sumber berita langsung pada giliran ini untuk memverifikasi keadaan Gaza hari ini. Saya tidak akan mengarang perkembangan terbaru.',
+    'Saya belum memiliki sumber berita langsung pada giliran ini untuk memverifikasi keadaan Gaza hari ini. Saya tidak akan mengarang perkembangan terbaru.'
   ]);
   assert.equal(outcome.calls, 2, 'one repair attempt is made after the generic response');
   assert.match(outcome.lastPrompt, /KOREKSI JAWABAN/);
@@ -79,7 +64,10 @@ test('generic AI answer is corrected once before WhatsApp delivery', async () =>
 });
 
 test('persistent generic output is replaced with a truthful topic-preserving fallback', async () => {
-  const outcome = await runScenario(['Apa yang ingin kamu lakukan hari ini?', 'Apa yang ingin kamu lakukan hari ini?']);
+  const outcome = await runScenario([
+    'Apa yang ingin kamu lakukan hari ini?',
+    'Apa yang ingin kamu lakukan hari ini?'
+  ]);
   assert.equal(outcome.calls, 2, 'repair is bounded to one attempt');
   assert.equal(outcome.sent.length, 1);
   assert.match(outcome.sent[0], /Gaza/);

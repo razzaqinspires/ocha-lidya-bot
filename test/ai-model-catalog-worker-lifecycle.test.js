@@ -12,11 +12,8 @@ import { formatModelCatalogWorkerStatus } from '../src/ai/model-catalog-worker-s
 async function withTempLock(run) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-worker-lock-'));
   const lockPath = path.join(root, 'worker.lock');
-  try {
-    await run(lockPath, root);
-  } finally {
-    await fs.rm(root, { recursive: true, force: true });
-  }
+  try { await run(lockPath, root); }
+  finally { await fs.rm(root, { recursive: true, force: true }); }
 }
 
 test('process lock grants one owner and releases only its own token', async () => {
@@ -27,13 +24,7 @@ test('process lock grants one owner and releases only its own token', async () =
     const second = await acquireProcessLock(lockPath, { owner: 'duplicate-worker' });
     assert.equal(second, null);
     assert.equal(await first.release(), true);
-    assert.equal(
-      await fs.stat(lockPath).then(
-        () => true,
-        () => false,
-      ),
-      false,
-    );
+    assert.equal(await fs.stat(lockPath).then(() => true, () => false), false);
   });
 });
 
@@ -52,17 +43,14 @@ test('process lock does not delete a replacement owner during release', async ()
 
 test('process lock reclaims a lock whose owner PID is no longer alive', async () => {
   await withTempLock(async lockPath => {
-    await fs.writeFile(
-      lockPath,
-      JSON.stringify({
-        schemaVersion: 1,
-        pid: 2_000_000_000,
-        token: 'dead-owner-token',
-        owner: 'crashed-worker',
-        startedAt: new Date(0).toISOString(),
-        processIdentity: { pid: 2_000_000_000, startTicks: 1, commandHash: 'dead' },
-      }),
-    );
+    await fs.writeFile(lockPath, JSON.stringify({
+      schemaVersion: 1,
+      pid: 2_000_000_000,
+      token: 'dead-owner-token',
+      owner: 'crashed-worker',
+      startedAt: new Date(0).toISOString(),
+      processIdentity: { pid: 2_000_000_000, startTicks: 1, commandHash: 'dead' }
+    }));
     const lock = await acquireProcessLock(lockPath, { owner: 'replacement-worker' });
     assert.ok(lock);
     assert.equal(await lock.isOwned(), true);
@@ -102,25 +90,20 @@ test('process identity binds PID to Linux process start time and command fingerp
   assert.equal(Number.isSafeInteger(identity.startTicks), true);
   assert.equal(typeof identity.commandHash, 'string');
   assert.equal(await isProcessIdentityVerifiedAlive({ pid: process.pid, processIdentity: identity }), true);
-  assert.equal(
-    await isProcessIdentityVerifiedAlive({
-      pid: process.pid,
-      processIdentity: { ...identity, startTicks: identity.startTicks + 1 },
-    }),
-    false,
-  );
+  assert.equal(await isProcessIdentityVerifiedAlive({ pid: process.pid, processIdentity: { ...identity, startTicks: identity.startTicks + 1 } }), false);
 });
 
 test('concurrent contenders cannot both acquire an initially empty lock', async () => {
   await withTempLock(async lockPath => {
-    const results = await Promise.all(
-      Array.from({ length: 12 }, (_, index) => acquireProcessLock(lockPath, { owner: `contender-${index}` })),
-    );
+    const results = await Promise.all(Array.from({ length: 12 }, (_, index) =>
+      acquireProcessLock(lockPath, { owner: `contender-${index}` })
+    ));
     const winners = results.filter(Boolean);
     assert.equal(winners.length, 1);
     await winners[0].release();
   });
 });
+
 
 test('worker health requires HEALTHY lifecycle, verified process identity, and a fresh heartbeat', async () => {
   const identity = await readProcessIdentity(process.pid);
@@ -131,7 +114,7 @@ test('worker health requires HEALTHY lifecycle, verified process identity, and a
     lifecycle: 'HEALTHY',
     healthy: true,
     schedulerActive: true,
-    heartbeatAt: new Date().toISOString(),
+    heartbeatAt: new Date().toISOString()
   };
   const healthy = await evaluateModelCatalogWorkerStatus(base);
   assert.equal(healthy.healthy, true);
@@ -139,17 +122,14 @@ test('worker health requires HEALTHY lifecycle, verified process identity, and a
   const initializing = await evaluateModelCatalogWorkerStatus({ ...base, lifecycle: 'INITIALIZING', healthy: false });
   assert.equal(initializing.healthy, false);
 
-  const stale = await evaluateModelCatalogWorkerStatus({
-    ...base,
-    heartbeatAt: new Date(Date.now() - 120_000).toISOString(),
-  });
+  const stale = await evaluateModelCatalogWorkerStatus({ ...base, heartbeatAt: new Date(Date.now() - 120_000).toISOString() });
   assert.equal(stale.heartbeatFresh, false);
   assert.equal(stale.healthy, false);
   assert.equal(stale.effectiveLifecycle, 'STALE_HEARTBEAT');
 
   const reusedPid = await evaluateModelCatalogWorkerStatus({
     ...base,
-    processIdentity: { ...identity, startTicks: identity.startTicks + 1 },
+    processIdentity: { ...identity, startTicks: identity.startTicks + 1 }
   });
   assert.equal(reusedPid.processAlive, false);
   assert.equal(reusedPid.healthy, false);
@@ -158,20 +138,17 @@ test('worker health requires HEALTHY lifecycle, verified process identity, and a
 
 test('concurrent stale-lock recovery serializes reclaimers to one winner', async () => {
   await withTempLock(async lockPath => {
-    await fs.writeFile(
-      lockPath,
-      JSON.stringify({
-        schemaVersion: 1,
-        pid: 2_000_000_000,
-        token: 'dead-owner-token',
-        owner: 'crashed-worker',
-        startedAt: new Date(0).toISOString(),
-        processIdentity: { pid: 2_000_000_000, startTicks: 1, commandHash: 'dead' },
-      }),
-    );
-    const results = await Promise.all(
-      Array.from({ length: 24 }, (_, index) => acquireProcessLock(lockPath, { owner: `recovery-contender-${index}` })),
-    );
+    await fs.writeFile(lockPath, JSON.stringify({
+      schemaVersion: 1,
+      pid: 2_000_000_000,
+      token: 'dead-owner-token',
+      owner: 'crashed-worker',
+      startedAt: new Date(0).toISOString(),
+      processIdentity: { pid: 2_000_000_000, startTicks: 1, commandHash: 'dead' }
+    }));
+    const results = await Promise.all(Array.from({ length: 24 }, (_, index) =>
+      acquireProcessLock(lockPath, { owner: `recovery-contender-${index}` })
+    ));
     const winners = results.filter(Boolean);
     assert.equal(winners.length, 1);
     await winners[0].release();
@@ -186,6 +163,7 @@ test('an abandoned recovery guard fails closed instead of allowing concurrent re
   });
 });
 
+
 test('separate Node processes contend for one worker lock without duplicate winners', async () => {
   await withTempLock(async lockPath => {
     const moduleUrl = pathToFileURL(path.resolve('src/ai/process-lock.js')).href;
@@ -197,32 +175,20 @@ test('separate Node processes contend for one worker lock without duplicate winn
       await new Promise(resolve => setTimeout(resolve, 150));
       await lock.release();
     `;
-    const children = Array.from({ length: 8 }, () =>
-      spawn(process.execPath, ['--input-type=module', '-e', source, lockPath], { stdio: ['ignore', 'pipe', 'pipe'] }),
-    );
-    const outcomes = await Promise.all(
-      children.map(
-        child =>
-          new Promise((resolve, reject) => {
-            let output = '';
-            let error = '';
-            child.stdout.on('data', chunk => {
-              output += chunk;
-            });
-            child.stderr.on('data', chunk => {
-              error += chunk;
-            });
-            child.once('error', reject);
-            child.once('close', code =>
-              code === 0 ? resolve(output.trim()) : reject(new Error(error || `child exited ${code}`)),
-            );
-          }),
-      ),
-    );
+    const children = Array.from({ length: 8 }, () => spawn(process.execPath, ['--input-type=module', '-e', source, lockPath], { stdio: ['ignore', 'pipe', 'pipe'] }));
+    const outcomes = await Promise.all(children.map(child => new Promise((resolve, reject) => {
+      let output = '';
+      let error = '';
+      child.stdout.on('data', chunk => { output += chunk; });
+      child.stderr.on('data', chunk => { error += chunk; });
+      child.once('error', reject);
+      child.once('close', code => code === 0 ? resolve(output.trim()) : reject(new Error(error || `child exited ${code}`)));
+    })));
     assert.equal(outcomes.filter(value => value === 'WINNER').length, 1, outcomes.join(','));
     assert.equal(outcomes.filter(value => value === 'LOSER').length, 7, outcomes.join(','));
   });
 });
+
 
 test('owner model status distinguishes a running but not healthy worker from a healthy one', () => {
   const initializing = formatModelCatalogWorkerStatus({
@@ -231,7 +197,7 @@ test('owner model status distinguishes a running but not healthy worker from a h
     workerProcessAlive: true,
     workerLifecycle: 'INITIALIZING',
     workerPid: 19914,
-    workerHeartbeatAt: '2026-11-30T00:00:00.000Z',
+    workerHeartbeatAt: '2026-11-30T00:00:00.000Z'
   });
   assert.match(initializing, /DEGRADED \/ NOT HEALTHY/);
   assert.match(initializing, /INITIALIZING/);
@@ -243,7 +209,7 @@ test('owner model status distinguishes a running but not healthy worker from a h
     workerProcessAlive: true,
     workerLifecycle: 'HEALTHY',
     workerPid: 20001,
-    workerHeartbeatAt: '2026-11-30T00:00:00.000Z',
+    workerHeartbeatAt: '2026-11-30T00:00:00.000Z'
   });
   assert.match(healthy, /HEALTHY/);
   assert.match(healthy, /PID 20001/);

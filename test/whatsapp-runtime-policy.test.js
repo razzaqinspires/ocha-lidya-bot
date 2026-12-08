@@ -4,7 +4,7 @@ import {
   evaluateWhatsAppSocketHealth,
   shouldRecoverMissingWhatsAppSocket,
   waitForWhatsAppCloseEvent,
-  summarizeEventLoopDelay,
+  summarizeEventLoopDelay
 } from '../src/core/whatsapp-runtime-policy.js';
 
 const openTransport = { isOpen: true, isConnecting: false, isClosing: false, isClosed: false, readyState: 1 };
@@ -15,7 +15,7 @@ test('healthy OPEN WebSocket remains healthy regardless of inbound traffic volum
     connectionState: 'open',
     stateSinceAt: 1_000,
     wsState: openTransport,
-    now: 10_000,
+    now: 10_000
   });
   assert.equal(result.state, 'HEALTHY');
   assert.equal(result.action, 'NONE');
@@ -28,7 +28,7 @@ test('connecting WebSocket is recovered only after its bounded timeout', () => {
     stateSinceAt: 1_000,
     wsState: { isOpen: false, isConnecting: true, isClosing: false, isClosed: false, readyState: 0 },
     now: 50_000,
-    connectingTimeoutMs: 75_000,
+    connectingTimeoutMs: 75_000
   };
   assert.equal(evaluateWhatsAppSocketHealth(base).state, 'CONNECTING');
   const expired = evaluateWhatsAppSocketHealth({ ...base, now: 80_000 });
@@ -43,7 +43,7 @@ test('application OPEN with a non-OPEN transport becomes recoverable after grace
     stateSinceAt: 1_000,
     wsState: { isOpen: false, isConnecting: false, isClosing: false, isClosed: false, readyState: 0 },
     now: 10_000,
-    openMismatchTimeoutMs: 20_000,
+    openMismatchTimeoutMs: 20_000
   };
   assert.equal(evaluateWhatsAppSocketHealth(base).state, 'SUSPECT');
   const expired = evaluateWhatsAppSocketHealth({ ...base, now: 25_000 });
@@ -57,7 +57,7 @@ test('a closed transport attached to the current socket is bounded by a short gr
     connectionState: 'closed',
     stateSinceAt: 1_000,
     wsState: { isOpen: false, isConnecting: false, isClosing: false, isClosed: true, readyState: 3 },
-    now: 7_000,
+    now: 7_000
   });
   assert.equal(result.state, 'CLOSED_SOCKET_STILL_ATTACHED');
   assert.equal(result.action, 'RECOVER');
@@ -72,17 +72,11 @@ test('unavailable transport facts never trigger automatic socket termination', (
 test('missing-socket recovery is blocked during reconnect, recovery, shutdown, or owner intervention', () => {
   const base = { socketPresent: false };
   assert.equal(shouldRecoverMissingWhatsAppSocket(base), true);
-  for (const flag of [
-    'reconnectPending',
-    'startInFlight',
-    'recoveryInFlight',
-    'interventionRequired',
-    'restarting',
-    'shuttingDown',
-  ]) {
+  for (const flag of ['reconnectPending', 'startInFlight', 'recoveryInFlight', 'interventionRequired', 'restarting', 'shuttingDown']) {
     assert.equal(shouldRecoverMissingWhatsAppSocket({ ...base, [flag]: true }), false, flag);
   }
 });
+
 
 test('waits for Baileys close event instead of treating sock.end undefined return as completion', async () => {
   const { EventEmitter } = await import('node:events');
@@ -106,12 +100,9 @@ test('fails closed when Baileys never emits the expected close event', async () 
   assert.equal(events.listenerCount('connection.update'), 0);
 });
 
+
 test('summarizes event-loop delay histogram in milliseconds', () => {
-  const result = summarizeEventLoopDelay({
-    mean: 2_000_000,
-    max: 8_300_000,
-    percentile: value => (value === 95 ? 4_250_000 : 0),
-  });
+  const result = summarizeEventLoopDelay({ mean: 2_000_000, max: 8_300_000, percentile: value => value === 95 ? 4_250_000 : 0 });
   assert.deepEqual(result, { meanMs: 2, p95Ms: 4.25, maxMs: 8.3 });
 });
 

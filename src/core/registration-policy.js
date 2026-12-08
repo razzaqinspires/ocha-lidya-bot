@@ -1,11 +1,9 @@
-export const REGISTRATION_ALLOWED_COMMANDS = Object.freeze(
-  new Set(['menu', 'register', 'reg', 'daftar', 'registrasi']),
-);
+export const REGISTRATION_ALLOWED_COMMANDS = Object.freeze(new Set([
+  'menu', 'register', 'reg', 'daftar', 'registrasi'
+]));
 
 export function isRegistrationCommandAllowed(parsedCommand) {
-  const command = String(parsedCommand?.command || '')
-    .trim()
-    .toLowerCase();
+  const command = String(parsedCommand?.command || '').trim().toLowerCase();
   return REGISTRATION_ALLOWED_COMMANDS.has(command);
 }
 

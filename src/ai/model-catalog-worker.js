@@ -24,9 +24,8 @@ let heartbeatFailures = 0;
 
 function notifyManager(type, details = {}) {
   if (typeof process.send !== 'function' || !process.connected) return;
-  try {
-    process.send({ type, pid: process.pid, lifecycle, at: new Date().toISOString(), ...details });
-  } catch {}
+  try { process.send({ type, pid: process.pid, lifecycle, at: new Date().toISOString(), ...details }); }
+  catch {}
 }
 
 async function writeStatus(nextLifecycle, extra = {}) {
@@ -49,7 +48,7 @@ async function writeStatus(nextLifecycle, extra = {}) {
     mode: 'detached-node-worker',
     checkedAt: catalog.checkedAt || null,
     nextRunAt: catalog.scheduler?.nextRunAt || catalog.nextCheckAt || null,
-    ...extra,
+    ...extra
   };
   const temp = `${STATUS_FILE}.${process.pid}.${crypto.randomUUID()}.tmp`;
   const handle = await fs.open(temp, 'wx', 0o600);
@@ -68,10 +67,7 @@ async function heartbeat() {
   if (stopping || !workerLock) return;
   try {
     if (!(await workerLock.isOwned())) {
-      logger.error(
-        { pid: process.pid },
-        'AI model catalog worker lost lock ownership; stopping to prevent concurrent writes',
-      );
+      logger.error({ pid: process.pid }, 'AI model catalog worker lost lock ownership; stopping to prevent concurrent writes');
       await cleanup('lock-ownership-lost', 1);
       return;
     }
@@ -86,9 +82,7 @@ async function heartbeat() {
 
 function startHeartbeat() {
   if (heartbeatTimer) clearInterval(heartbeatTimer);
-  heartbeatTimer = setInterval(() => {
-    void heartbeat();
-  }, HEARTBEAT_MS);
+  heartbeatTimer = setInterval(() => { void heartbeat(); }, HEARTBEAT_MS);
   heartbeatTimer.unref?.();
 }
 
@@ -103,7 +97,7 @@ async function withTimeout(promise, timeoutMs, code) {
           error.code = code;
           reject(error);
         }, timeoutMs);
-      }),
+      })
     ]);
   } finally {
     if (timer) clearTimeout(timer);
@@ -123,17 +117,14 @@ async function cleanup(signal, exitCode = 0) {
         await writeStatus(exitCode === 0 ? 'STOPPED' : 'FAILED', {
           stoppedAt: new Date().toISOString(),
           stopSignal: signal || null,
-          exitCode,
+          exitCode
         });
       }
     } catch (error) {
       logger.warn({ err: error }, 'AI model catalog worker could not persist terminal lifecycle status');
     }
-    try {
-      await workerLock.release();
-    } catch (error) {
-      logger.warn({ err: error }, 'AI model catalog worker lock release failed');
-    }
+    try { await workerLock.release(); }
+    catch (error) { logger.warn({ err: error }, 'AI model catalog worker lock release failed'); }
     workerLock = null;
   }
   notifyManager(exitCode === 0 ? 'STOPPED' : 'FAILED', { signal, exitCode });
@@ -163,45 +154,32 @@ async function main() {
   startHeartbeat();
   notifyManager('INITIALIZING');
 
-  await withTimeout(
-    (async () => {
-      await initializeProviderKeys({ skipTelemetry: true });
-      const scheduler = await startModelCatalogScheduler({
-        refreshAtStartup: true,
-        keepAlive: true,
-        awaitInitialRefresh: true,
-      });
-      if (!scheduler.active) {
-        const error = new Error('AI model catalog scheduler did not become active');
-        error.code = 'MODEL_CATALOG_SCHEDULER_INACTIVE';
-        throw error;
-      }
-      if (!(await workerLock.isOwned())) {
-        const error = new Error('AI model catalog worker lost its lock during startup');
-        error.code = 'MODEL_CATALOG_LOCK_LOST';
-        throw error;
-      }
-      await writeStatus('HEALTHY', { schedulerActive: true, healthyAt: new Date().toISOString() });
-      notifyManager('HEALTHY', { schedulerActive: true });
-      logger.info(
-        { pid: process.pid, intervalHours: 24, mode: 'detached' },
-        'Independent AI model catalog worker started and healthy',
-      );
-    })(),
-    STARTUP_TIMEOUT_MS,
-    'MODEL_CATALOG_WORKER_STARTUP_TIMEOUT',
-  );
+  await withTimeout((async () => {
+    await initializeProviderKeys({ skipTelemetry: true });
+    const scheduler = await startModelCatalogScheduler({
+      refreshAtStartup: true,
+      keepAlive: true,
+      awaitInitialRefresh: true
+    });
+    if (!scheduler.active) {
+      const error = new Error('AI model catalog scheduler did not become active');
+      error.code = 'MODEL_CATALOG_SCHEDULER_INACTIVE';
+      throw error;
+    }
+    if (!(await workerLock.isOwned())) {
+      const error = new Error('AI model catalog worker lost its lock during startup');
+      error.code = 'MODEL_CATALOG_LOCK_LOST';
+      throw error;
+    }
+    await writeStatus('HEALTHY', { schedulerActive: true, healthyAt: new Date().toISOString() });
+    notifyManager('HEALTHY', { schedulerActive: true });
+    logger.info({ pid: process.pid, intervalHours: 24, mode: 'detached' }, 'Independent AI model catalog worker started and healthy');
+  })(), STARTUP_TIMEOUT_MS, 'MODEL_CATALOG_WORKER_STARTUP_TIMEOUT');
 }
 
-process.once('SIGINT', () => {
-  void cleanup('SIGINT');
-});
-process.once('SIGTERM', () => {
-  void cleanup('SIGTERM');
-});
-process.once('SIGHUP', () => {
-  void cleanup('SIGHUP');
-});
+process.once('SIGINT', () => { void cleanup('SIGINT'); });
+process.once('SIGTERM', () => { void cleanup('SIGTERM'); });
+process.once('SIGHUP', () => { void cleanup('SIGHUP'); });
 process.on('unhandledRejection', error => {
   logger.error({ err: error }, 'AI model catalog worker unhandled rejection');
   void cleanup('unhandled-rejection', 1);

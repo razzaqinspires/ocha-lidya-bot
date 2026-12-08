@@ -6,14 +6,12 @@ import { isVerifiedOwnerMessage } from '../../core/identity.js';
 function formatInteger(value) {
   const text = String(value ?? '0');
   if (/^\d+$/.test(text)) {
-    try {
-      return new Intl.NumberFormat('id-ID').format(BigInt(text));
-    } catch {}
+    try { return new Intl.NumberFormat('id-ID').format(BigInt(text)); } catch {}
   }
   return (Number(value) || 0).toLocaleString('id-ID');
 }
 function progressBar(percent, width = 16) {
-  const filled = Math.max(0, Math.min(width, Math.round(((Number(percent) || 0) / 100) * width)));
+  const filled = Math.max(0, Math.min(width, Math.round((Number(percent) || 0) / 100 * width)));
   return `${'▰'.repeat(filled)}${'▱'.repeat(width - filled)}`;
 }
 function profileText(profile, identity) {
@@ -50,16 +48,12 @@ function profileText(profile, identity) {
       ? `Menuju role ${profile.relationshipProgress.nextRole}: ${profile.relationshipProgress.progressPercent}%`
       : 'Role relasi tertinggi atau owner terverifikasi.',
     `${identity.creatorName} · ${identity.organization}`,
-    'XP/level tidak memiliki batas level atau batas harian. Pesan duplikat tidak menambah kualitas relasi; cooldown mengurangi farming. Rank dan role bukan izin keamanan atau ukuran emosi manusia.',
+    'XP/level tidak memiliki batas level atau batas harian. Pesan duplikat tidak menambah kualitas relasi; cooldown mengurangi farming. Rank dan role bukan izin keamanan atau ukuran emosi manusia.'
   ].join('\n');
 }
 
 export default {
-  name: 'profile',
-  aliases: ['me', 'level', 'xp'],
-  category: 'general',
-  aiCallable: true,
-  fullButton: false,
+  name: 'profile', aliases: ['me', 'level', 'xp'], category: 'general', aiCallable: true, fullButton: false,
   description: 'Lihat XP, level, rank, dan tingkat familiaritas interaksi AI',
   async execute({ sock, m, config }) {
     const owner = isVerifiedOwnerMessage(m, config.bot.owner);
@@ -74,5 +68,5 @@ export default {
     } catch {
       return m.reply(caption);
     }
-  },
+  }
 };

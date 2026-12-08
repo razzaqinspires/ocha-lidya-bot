@@ -34,16 +34,13 @@ export function isWhatsAppWebSocketOpen(sock) {
 }
 
 /** Wait until the underlying Baileys WebSocket is actually open. */
-export async function waitForWhatsAppWebSocketOpen(
-  sock,
-  {
-    timeoutMs = PAIRING_SOCKET_OPEN_TIMEOUT_MS,
-    pollIntervalMs = PAIRING_SOCKET_POLL_INTERVAL_MS,
-    isCurrent = () => true,
-    now = Date.now,
-    pause = sleep,
-  } = {},
-) {
+export async function waitForWhatsAppWebSocketOpen(sock, {
+  timeoutMs = PAIRING_SOCKET_OPEN_TIMEOUT_MS,
+  pollIntervalMs = PAIRING_SOCKET_POLL_INTERVAL_MS,
+  isCurrent = () => true,
+  now = Date.now,
+  pause = sleep
+} = {}) {
   const timeout = Math.max(0, Number(timeoutMs) || 0);
   const interval = Math.max(10, Number(pollIntervalMs) || PAIRING_SOCKET_POLL_INTERVAL_MS);
   const deadline = now() + timeout;
@@ -64,22 +61,20 @@ export async function waitForWhatsAppWebSocketOpen(
   }
 }
 
+
 /**
  * Wait for the WebSocket to remain OPEN for a short settling window. A single
  * `connecting` event or a momentary OPEN transition is not sufficient: the
  * underlying transport can close while Baileys is still validating the login.
  */
-export async function waitForWhatsAppWebSocketStable(
-  sock,
-  {
-    timeoutMs = PAIRING_SOCKET_OPEN_TIMEOUT_MS,
-    stableMs = PAIRING_SOCKET_STABLE_WINDOW_MS,
-    pollIntervalMs = PAIRING_SOCKET_POLL_INTERVAL_MS,
-    isCurrent = () => true,
-    now = Date.now,
-    pause = sleep,
-  } = {},
-) {
+export async function waitForWhatsAppWebSocketStable(sock, {
+  timeoutMs = PAIRING_SOCKET_OPEN_TIMEOUT_MS,
+  stableMs = PAIRING_SOCKET_STABLE_WINDOW_MS,
+  pollIntervalMs = PAIRING_SOCKET_POLL_INTERVAL_MS,
+  isCurrent = () => true,
+  now = Date.now,
+  pause = sleep
+} = {}) {
   const timeout = Math.max(0, Number(timeoutMs) || 0);
   const stableWindow = Math.max(0, Number(stableMs) || 0);
   const interval = Math.max(10, Number(pollIntervalMs) || PAIRING_SOCKET_POLL_INTERVAL_MS);
@@ -167,7 +162,7 @@ export async function quarantineWhatsAppAuthDirectory({
   cooldownMs = DEFAULT_AUTH_RECOVERY_COOLDOWN_MS,
   now = Date.now,
   processId = process.pid,
-  allowedRoot = process.cwd(),
+  allowedRoot = process.cwd()
 } = {}) {
   if (Number(statusCode) !== 401) return { quarantined: false, reason: 'not_a_definitive_logout' };
   if (!authDir || !ledgerPath) throw new Error('authDir and ledgerPath are required.');
@@ -176,21 +171,13 @@ export async function quarantineWhatsAppAuthDirectory({
   const root = path.parse(source).root;
   const safeRoot = path.resolve(allowedRoot);
   const relativeAuthPath = path.relative(safeRoot, source);
-  if (
-    source === root ||
-    source === safeRoot ||
-    relativeAuthPath.startsWith('..') ||
-    path.isAbsolute(relativeAuthPath)
-  ) {
-    throw new Error(
-      'Refusing to quarantine a filesystem root, the application root, or an auth path outside the allowed application directory.',
-    );
+  if (source === root || source === safeRoot || relativeAuthPath.startsWith('..') || path.isAbsolute(relativeAuthPath)) {
+    throw new Error('Refusing to quarantine a filesystem root, the application root, or an auth path outside the allowed application directory.');
   }
 
   let stat;
-  try {
-    stat = await fs.lstat(source);
-  } catch (error) {
+  try { stat = await fs.lstat(source); }
+  catch (error) {
     if (error?.code === 'ENOENT') return { quarantined: false, reason: 'auth_directory_missing' };
     throw error;
   }
@@ -215,9 +202,7 @@ export async function quarantineWhatsAppAuthDirectory({
   const realLedgerParent = await fs.realpath(path.dirname(ledgerFile));
   const realLedgerRelative = path.relative(realRoot, path.join(realLedgerParent, path.basename(ledgerFile)));
   if (realLedgerRelative.startsWith('..') || path.isAbsolute(realLedgerRelative)) {
-    throw new Error(
-      'WhatsApp recovery ledger resolves through a parent symlink outside the allowed application directory.',
-    );
+    throw new Error('WhatsApp recovery ledger resolves through a parent symlink outside the allowed application directory.');
   }
   const currentTime = Number(now());
   const cooldown = Math.max(60_000, Number(cooldownMs) || DEFAULT_AUTH_RECOVERY_COOLDOWN_MS);
@@ -227,20 +212,15 @@ export async function quarantineWhatsAppAuthDirectory({
       quarantined: false,
       reason: 'recovery_cooldown_active',
       cooldownUntilMs: Number(previous.cooldownUntilMs),
-      previousBackup: previous.backupDirectory || null,
+      previousBackup: previous.backupDirectory || null
     };
   }
 
   const stamp = new Date(currentTime).toISOString().replace(/[:.]/g, '-');
   let backup = `${source}.invalid-${stamp}-${processId}`;
   for (let suffix = 1; ; suffix += 1) {
-    try {
-      await fs.lstat(backup);
-      backup = `${source}.invalid-${stamp}-${processId}-${suffix}`;
-    } catch (error) {
-      if (error?.code === 'ENOENT') break;
-      throw error;
-    }
+    try { await fs.lstat(backup); backup = `${source}.invalid-${stamp}-${processId}-${suffix}`; }
+    catch (error) { if (error?.code === 'ENOENT') break; throw error; }
   }
 
   const reserved = {
@@ -250,7 +230,7 @@ export async function quarantineWhatsAppAuthDirectory({
     recoveries: Math.max(0, Number(previous.recoveries) || 0) + 1,
     statusCode: 401,
     backupDirectory: path.basename(backup),
-    state: 'reserved',
+    state: 'reserved'
   };
   await writeJsonAtomically(ledgerFile, reserved);
 
@@ -273,6 +253,6 @@ export async function quarantineWhatsAppAuthDirectory({
     authDir: source,
     backupDir: backup,
     cooldownUntilMs: completed.cooldownUntilMs,
-    recoveryCount: completed.recoveries,
+    recoveryCount: completed.recoveries
   };
 }

@@ -16,7 +16,7 @@ let latest = {
   lastDurationMs: null,
   consecutiveFailures: 0,
   lastWhatsAppStatus: null,
-  lastMembershipActions: null,
+  lastMembershipActions: null
 };
 
 const asBoolean = value => value === true;
@@ -33,23 +33,12 @@ const parseTime = value => {
 export function summarizeWhatsAppRuntime(snapshot, now = Date.now()) {
   if (!snapshot || typeof snapshot !== 'object') {
     return {
-      botStatus: 'UNKNOWN',
-      botActive: false,
-      connectionState: 'unknown',
-      socketPresent: false,
-      transportState: 'UNKNOWN',
-      reconnectPending: false,
-      reconnectAttempt: 0,
-      startInFlight: false,
-      recoveryInFlight: false,
-      interventionRequired: false,
-      connectedAt: null,
-      lastInboundAt: null,
-      connectionStateAgeMs: null,
-      processUptimeSeconds: null,
-      eventLoopDelayMs: null,
-      lastDisconnectAt: null,
-      lastDisconnectStatusCode: null,
+      botStatus: 'UNKNOWN', botActive: false, connectionState: 'unknown',
+      socketPresent: false, transportState: 'UNKNOWN', reconnectPending: false,
+      reconnectAttempt: 0, startInFlight: false, recoveryInFlight: false,
+      interventionRequired: false, connectedAt: null, lastInboundAt: null,
+      connectionStateAgeMs: null, processUptimeSeconds: null, eventLoopDelayMs: null,
+      lastDisconnectAt: null, lastDisconnectStatusCode: null
     };
   }
 
@@ -61,24 +50,17 @@ export function summarizeWhatsAppRuntime(snapshot, now = Date.now()) {
   const transportConnecting = socket?.isConnecting === true || readyState === 0;
   const transportClosing = socket?.isClosing === true || readyState === 2;
   const transportClosed = socket?.isClosed === true || readyState === 3;
-  const transportState = !socket
-    ? 'ABSENT'
-    : transportOpen
-      ? 'OPEN'
-      : transportConnecting
-        ? 'CONNECTING'
-        : transportClosing
-          ? 'CLOSING'
-          : transportClosed
-            ? 'CLOSED'
-            : 'UNKNOWN';
+  const transportState = !socket ? 'ABSENT'
+    : transportOpen ? 'OPEN'
+      : transportConnecting ? 'CONNECTING'
+        : transportClosing ? 'CLOSING'
+          : transportClosed ? 'CLOSED' : 'UNKNOWN';
 
   const reconnectPending = asBoolean(snapshot.reconnectPending);
   const startInFlight = asBoolean(snapshot.startInFlight);
   const recoveryInFlight = asBoolean(snapshot.recoveryInFlight);
   const interventionRequired = asBoolean(snapshot.interventionRequired?.active);
-  const transitionPending =
-    reconnectPending || startInFlight || recoveryInFlight || connectionState === 'connecting' || transportConnecting;
+  const transitionPending = reconnectPending || startInFlight || recoveryInFlight || connectionState === 'connecting' || transportConnecting;
 
   let botStatus = 'UNKNOWN';
   if (interventionRequired) botStatus = 'DEGRADED';
@@ -88,8 +70,8 @@ export function summarizeWhatsAppRuntime(snapshot, now = Date.now()) {
   else if (['close', 'closed', 'disconnected'].includes(connectionState) || !socketPresent) botStatus = 'INACTIVE';
 
   const stateSinceMs = parseTime(snapshot.connectionStateSinceAt);
-  const lastDisconnect =
-    snapshot.lastDisconnect && typeof snapshot.lastDisconnect === 'object' ? snapshot.lastDisconnect : null;
+  const lastDisconnect = snapshot.lastDisconnect && typeof snapshot.lastDisconnect === 'object'
+    ? snapshot.lastDisconnect : null;
 
   return {
     botStatus,
@@ -104,20 +86,16 @@ export function summarizeWhatsAppRuntime(snapshot, now = Date.now()) {
     startInFlight,
     recoveryInFlight,
     interventionRequired,
-    interventionReason: interventionRequired
-      ? String(snapshot.interventionRequired?.reason || 'owner_review_required').slice(0, 120)
-      : null,
+    interventionReason: interventionRequired ? String(snapshot.interventionRequired?.reason || 'owner_review_required').slice(0, 120) : null,
     connectedAt: snapshot.connectedAt || null,
     lastInboundAt: snapshot.lastInboundAt || null,
     connectionStateAgeMs: stateSinceMs === null ? null : Math.max(0, now - stateSinceMs),
     processUptimeSeconds: Number.isFinite(snapshot.processUptimeSeconds) ? snapshot.processUptimeSeconds : null,
-    eventLoopDelayMs:
-      snapshot.eventLoopDelayMs && typeof snapshot.eventLoopDelayMs === 'object' ? snapshot.eventLoopDelayMs : null,
+    eventLoopDelayMs: snapshot.eventLoopDelayMs && typeof snapshot.eventLoopDelayMs === 'object'
+      ? snapshot.eventLoopDelayMs : null,
     lastDisconnectAt: lastDisconnect?.at || null,
-    lastDisconnectStatusCode:
-      lastDisconnect?.statusCode != null && Number.isFinite(Number(lastDisconnect.statusCode))
-        ? Number(lastDisconnect.statusCode)
-        : null,
+    lastDisconnectStatusCode: lastDisconnect?.statusCode != null && Number.isFinite(Number(lastDisconnect.statusCode))
+      ? Number(lastDisconnect.statusCode) : null
   };
 }
 
@@ -143,10 +121,11 @@ function getAvailableSocket(getSocket, runtimeStatus, runtimeStatusEnabled) {
   }
 }
 
-export function startRentalScheduler(
-  getSocket,
-  { intervalMs: requestedIntervalMs = 60_000, runImmediately = true, getRuntimeStatus = null } = {},
-) {
+export function startRentalScheduler(getSocket, {
+  intervalMs: requestedIntervalMs = 60_000,
+  runImmediately = true,
+  getRuntimeStatus = null
+} = {}) {
   if (timer) return { ...getRentalSchedulerStatus(), reused: true };
 
   intervalMs = Math.max(15_000, Number(requestedIntervalMs) || 60_000);
@@ -159,7 +138,7 @@ export function startRentalScheduler(
     lastDurationMs: null,
     consecutiveFailures: 0,
     lastWhatsAppStatus: null,
-    lastMembershipActions: null,
+    lastMembershipActions: null
   };
 
   const run = () => {
@@ -183,7 +162,7 @@ export function startRentalScheduler(
       const result = await maintainRentals(() => sock);
       const membership = await processRentalMembershipActions(() => sock, {
         limit: 8,
-        connectionStatus: typeof getRuntimeStatus === 'function' ? whatsapp : null,
+        connectionStatus: typeof getRuntimeStatus === 'function' ? whatsapp : null
       });
       const durationMs = Math.max(0, Date.now() - runStartedAt);
 
@@ -195,40 +174,25 @@ export function startRentalScheduler(
       latest.lastWhatsAppStatus = cloneStatus(whatsapp);
       latest.lastMembershipActions = cloneStatus(membership);
 
-      logger.info(
-        {
-          ...result,
-          process: { status: 'RUNNING', pid: process.pid, uptimeSeconds: Math.floor(process.uptime()) },
-          whatsapp,
-          scheduler: { active: Boolean(timer), running: true, intervalMs, durationMs },
-          membershipActions: membership,
-        },
-        'Autonomous rental lifecycle maintenance completed',
-      );
-    })
-      .catch(error => {
-        latest.lastRunAt = new Date().toISOString();
-        latest.lastError = String(error?.message || error).slice(0, 240);
-        latest.lastDurationMs = null;
-        latest.consecutiveFailures += 1;
-        logger.error(
-          {
-            err: error,
-            process: { status: 'RUNNING', pid: process.pid, uptimeSeconds: Math.floor(process.uptime()) },
-            whatsapp: cloneStatus(latest.lastWhatsAppStatus),
-            scheduler: {
-              active: Boolean(timer),
-              running: true,
-              intervalMs,
-              consecutiveFailures: latest.consecutiveFailures,
-            },
-          },
-          'Autonomous rental lifecycle maintenance failed; next cycle will retry',
-        );
-      })
-      .finally(() => {
-        running = false;
-      });
+      logger.info({
+        ...result,
+        process: { status: 'RUNNING', pid: process.pid, uptimeSeconds: Math.floor(process.uptime()) },
+        whatsapp,
+        scheduler: { active: Boolean(timer), running: true, intervalMs, durationMs },
+        membershipActions: membership
+      }, 'Autonomous rental lifecycle maintenance completed');
+    }).catch(error => {
+      latest.lastRunAt = new Date().toISOString();
+      latest.lastError = String(error?.message || error).slice(0, 240);
+      latest.lastDurationMs = null;
+      latest.consecutiveFailures += 1;
+      logger.error({
+        err: error,
+        process: { status: 'RUNNING', pid: process.pid, uptimeSeconds: Math.floor(process.uptime()) },
+        whatsapp: cloneStatus(latest.lastWhatsAppStatus),
+        scheduler: { active: Boolean(timer), running: true, intervalMs, consecutiveFailures: latest.consecutiveFailures }
+      }, 'Autonomous rental lifecycle maintenance failed; next cycle will retry');
+    }).finally(() => { running = false; });
     return task;
   };
 
@@ -252,6 +216,6 @@ export function getRentalSchedulerStatus() {
     running,
     intervalMs,
     lastWhatsAppStatus: cloneStatus(latest.lastWhatsAppStatus),
-    lastMembershipActions: cloneStatus(latest.lastMembershipActions),
+    lastMembershipActions: cloneStatus(latest.lastMembershipActions)
   };
 }

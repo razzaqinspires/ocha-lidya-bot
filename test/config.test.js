@@ -19,34 +19,10 @@ test('config facade replays persistent config.replace events from JSONL', async 
     assert.equal(first.getConfig().schemaVersion, 40);
     assert.equal(first.getConfig().security.masterWorkloadWarningMode, 'compact');
     assert.equal(first.getConfig().security.masterWorkloadReviewEnabled, true);
-    assert.deepEqual(first.getConfig().ui.fullButton, {
-      enabled: false,
-      strategy: 'adaptive',
-      maxBodyChars: 1800,
-      excludedCommands: [],
-    });
-    assert.deepEqual(first.getConfig().ui.autoReactions, {
-      enabled: false,
-      commandEmoji: '⏳',
-      thinkingEmoji: '💭',
-      successEmoji: '✅',
-      failureEmoji: '❌',
-    });
-    assert.deepEqual(first.getConfig().menu, {
-      showDescriptions: false,
-      template: 'corporate',
-      font: 'normal',
-      order: 'category',
-      spacing: 0,
-      topBorder: true,
-      bottomBorder: true,
-      pagination: { enabled: false, pageSize: 50 },
-      analytics: { enabled: true },
-    });
-    assert.deepEqual(first.getConfig().commandGuard, {
-      cooldown: { enabled: false },
-      antiSpam: { enabled: false, dailyWarnings: 5 },
-    });
+    assert.deepEqual(first.getConfig().ui.fullButton, { enabled: false, strategy: 'adaptive', maxBodyChars: 1800, excludedCommands: [] });
+    assert.deepEqual(first.getConfig().ui.autoReactions, { enabled: false, commandEmoji: '⏳', thinkingEmoji: '💭', successEmoji: '✅', failureEmoji: '❌' });
+    assert.deepEqual(first.getConfig().menu, { showDescriptions: false, template: 'corporate', font: 'normal', order: 'category', spacing: 0, topBorder: true, bottomBorder: true, pagination: { enabled: false, pageSize: 50 }, analytics: { enabled: true } });
+    assert.deepEqual(first.getConfig().commandGuard, { cooldown: { enabled: false }, antiSpam: { enabled: false, dailyWarnings: 5 } });
     assert.equal(first.getConfig().whatsapp.recoverInvalidSession, true);
     assert.equal(first.getConfig().logging.level, 'info');
     assert.equal(first.getConfig().logging.color, 'auto');
@@ -64,30 +40,10 @@ test('config facade replays persistent config.replace events from JSONL', async 
     assert.equal(first.getConfig().codeLab.websiteBuilderEnabled, true);
     assert.equal(first.getConfig().codeLab.websiteBuilderConcurrency, 2);
     assert.equal(first.getConfig().codeLab.websiteBuilderQueueLimit, 8);
-    assert.deepEqual(first.getConfig().youtube, {
-      ytDlpBin: 'yt-dlp',
-      ffmpegLocation: '',
-      maxDownloadMb: 48,
-      maxDurationSeconds: 1800,
-      searchResults: 5,
-    });
-    await first.updateConfig(
-      c => {
-        c.mode = 'self';
-        c.prefix.single = '!';
-        c.prefix.mode = 'single';
-        c.whatsapp.authMode = 'pairing';
-        c.whatsapp.pairingNumber = '6282177461231';
-      },
-      { actor: 'test', reason: 'persistence test' },
-    );
+    assert.deepEqual(first.getConfig().youtube, { ytDlpBin: 'yt-dlp', ffmpegLocation: '', maxDownloadMb: 48, maxDurationSeconds: 1800, searchResults: 5 });
+    await first.updateConfig(c => { c.mode = 'self'; c.prefix.single = '!'; c.prefix.mode = 'single'; c.whatsapp.authMode = 'pairing'; c.whatsapp.pairingNumber = '6282177461231'; }, { actor: 'test', reason: 'persistence test' });
     assert.equal(first.getConfig().mode, 'self');
-    await first.updateConfig(
-      c => {
-        c.codeLab.maxConcurrent = 4;
-      },
-      { actor: 'test', reason: 'Code Lab configuration test' },
-    );
+    await first.updateConfig(c => { c.codeLab.maxConcurrent = 4; }, { actor: 'test', reason: 'Code Lab configuration test' });
     assert.equal(first.getConfig().codeLab.maxConcurrent, 4);
     const db = await import(pathToFileURL(path.resolve(original, 'src/core/database.js')).href);
     const checkpoint = await db.getLatestConfigRecord();
@@ -102,34 +58,18 @@ test('config facade replays persistent config.replace events from JSONL', async 
     assert.equal(second.getConfig().whatsapp.browserName, 'Chrome');
     assert.equal(second.getConfig().codeLab.maxConcurrent, 4);
     await assert.rejects(
-      first.updateConfig(c => {
-        c.whatsapp.browserName = 'Ocha Lidya';
-      }),
-      /whatsapp.browserName harus/,
+      first.updateConfig(c => { c.whatsapp.browserName = 'Ocha Lidya'; }),
+      /whatsapp.browserName harus/
     );
-    await assert.rejects(
-      first.updateConfig(c => {
-        c.codeLab.ttlMs = 3600001;
-      }),
-      /codeLab.ttlMs harus/,
-    );
-    await assert.rejects(
-      first.updateConfig(c => {
-        c.codeLab.maxConcurrent = 5;
-      }),
-      /codeLab.maxConcurrent harus 1-4/,
-    );
-    await assert.rejects(
-      first.updateConfig(c => {
-        c.codeLab.websiteBuilderConcurrency = 5;
-      }),
-      /websiteBuilderConcurrency harus 1-4/,
-    );
+    await assert.rejects(first.updateConfig(c => { c.codeLab.ttlMs = 3600001; }), /codeLab.ttlMs harus/);
+    await assert.rejects(first.updateConfig(c => { c.codeLab.maxConcurrent = 5; }), /codeLab.maxConcurrent harus 1-4/);
+    await assert.rejects(first.updateConfig(c => { c.codeLab.websiteBuilderConcurrency = 5; }), /websiteBuilderConcurrency harus 1-4/);
   } finally {
     process.chdir(original);
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
 
 test('legacy config migrates to canonical browser, session recovery, logger, UI, and AI settings', async () => {
   const original = process.cwd();
@@ -155,15 +95,12 @@ test('legacy config migrates to canonical browser, session recovery, logger, UI,
     `;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
       cwd: temp,
-      encoding: 'utf8',
+      encoding: 'utf8'
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const resultLine = result.stdout.split(/\r?\n/).find(line => line.startsWith('MIGRATION_RESULT:'));
     assert.ok(resultLine, result.stdout);
-    assert.deepEqual(JSON.parse(resultLine.slice('MIGRATION_RESULT:'.length)), {
-      schemaVersion: 40,
-      browserName: 'Chrome',
-    });
+    assert.deepEqual(JSON.parse(resultLine.slice('MIGRATION_RESULT:'.length)), { schemaVersion: 40, browserName: 'Chrome' });
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }
@@ -185,13 +122,8 @@ test('schema v22 preserves a custom multi-provider priority order', async () => 
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('ORDER_RESULT:'));
     assert.ok(line, result.stdout);
-    assert.deepEqual(JSON.parse(line.slice('ORDER_RESULT:'.length)), {
-      schemaVersion: 40,
-      order: ['deepseek', 'gemini'],
-    });
-  } finally {
-    await fs.rm(temp, { recursive: true, force: true });
-  }
+    assert.deepEqual(JSON.parse(line.slice('ORDER_RESULT:'.length)), { schemaVersion: 40, order: ['deepseek', 'gemini'] });
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
 });
 
 test('schema v9 migration removes Qwen and legacy maxKeyAttempts', async () => {
@@ -250,13 +182,8 @@ test('schema v11 applies AI Boost only to shipped defaults and preserves owner c
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('BOOST_MIGRATION:'));
     assert.ok(line, result.stdout);
     assert.deepEqual(JSON.parse(line.slice('BOOST_MIGRATION:'.length)), {
-      schemaVersion: 40,
-      timeoutMs: 60000,
-      totalBudgetMs: 180000,
-      maxOutputTokens: 4096,
-      historyMessages: 96,
-      coalesceMs: 100,
-      groqModel: 'owner-custom-model',
+      schemaVersion: 40, timeoutMs: 60000, totalBudgetMs: 180000, maxOutputTokens: 4096,
+      historyMessages: 96, coalesceMs: 100, groqModel: 'owner-custom-model'
     });
   } finally {
     process.chdir(original);
@@ -293,6 +220,7 @@ test('v1.8.0 worker concurrency values migrate to the new low-memory maximum', a
   }
 });
 
+
 test('schema v26 resets every group to safe MUTE until owner activates it in that group', async () => {
   const original = process.cwd();
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-config-v25-group-mute-'));
@@ -318,20 +246,10 @@ test('schema v26 resets every group to safe MUTE until owner activates it in tha
     assert.ok(line, result.stdout);
     const output = JSON.parse(line.slice('GROUP_MUTE_MIGRATION:'.length));
     assert.equal(output.schemaVersion, 40);
-    assert.equal(
-      output.features.groupsMuted,
-      true,
-      'schema v26 restores global MUTE even if previous config was active',
-    );
-    assert.deepEqual(
-      output.features.groupMuteOverrides,
-      {},
-      'previous active exceptions are cleared so every group requires in-context owner activation',
-    );
+    assert.equal(output.features.groupsMuted, true, 'schema v26 restores global MUTE even if previous config was active');
+    assert.deepEqual(output.features.groupMuteOverrides, {}, 'previous active exceptions are cleared so every group requires in-context owner activation');
     assert.equal(output.features.lastJoinedGroupId, '');
-  } finally {
-    await fs.rm(temp, { recursive: true, force: true });
-  }
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
 });
 
 test('schema v34 expands shipped AI defaults while preserving owner-tuned values', async () => {
@@ -359,14 +277,9 @@ test('schema v34 expands shipped AI defaults while preserving owner-tuned values
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('V32_RESULT:'));
     assert.ok(line, result.stdout);
     assert.deepEqual(JSON.parse(line.slice('V32_RESULT:'.length)), {
-      schemaVersion: 40,
-      timeoutMs: 60000,
-      totalBudgetMs: 180000,
-      maxOutputTokens: 4096,
-      historyMessages: 96,
-      maxInputChars: 96000,
-      freeOnly: false,
-      model: 'owner-selected-model',
+      schemaVersion: 40, timeoutMs: 60000, totalBudgetMs: 180000,
+      maxOutputTokens: 4096, historyMessages: 96, maxInputChars: 96000,
+      freeOnly: false, model: 'owner-selected-model'
     });
   } finally {
     process.chdir(original);

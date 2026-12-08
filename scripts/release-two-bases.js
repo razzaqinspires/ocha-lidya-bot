@@ -11,9 +11,7 @@ import { getRuntimeSettings } from '../src/core/runtime-settings.js';
 
 const require = createRequire(import.meta.url);
 let archiver = null;
-try {
-  archiver = require('archiver');
-} catch {}
+try { archiver = require('archiver'); } catch {}
 
 const OCHA_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_AC_ROOT = path.resolve(OCHA_ROOT, '..', 'artificial-consciousness-component');
@@ -36,9 +34,7 @@ if (acReleaseMarker.version !== acVersion || acReleaseMarker.compatibleOchaVersi
 }
 const componentPin = acReleaseMarker.sourceCommit || null;
 if (componentPin !== null && !/^[a-f0-9]{40}$/i.test(componentPin)) {
-  throw new Error(
-    'AC sourceCommit must be a 40-character Git SHA or null for an explicitly documented local snapshot.',
-  );
+  throw new Error('AC sourceCommit must be a 40-character Git SHA or null for an explicitly documented local snapshot.');
 }
 if (componentPin === null && !acReleaseMarker.sourceSnapshot) {
   throw new Error('AC local snapshot must include sourceSnapshot provenance when no Git SHA is available.');
@@ -51,15 +47,8 @@ const gitignore = await fs.readFile(path.join(OCHA_ROOT, '.gitignore'), 'utf8');
 if (!/^\.private\/$/m.test(gitignore)) throw new Error('.gitignore must ignore the complete .private/ tree.');
 const verifyEnv = { ...process.env, OCHA_PRIVATE_RUNTIME_REQUIRED: '1' };
 delete verifyEnv.OCHA_PRIVATE_RUNTIME_PATH;
-const integrityCheck = spawnSync(
-  process.execPath,
-  [path.join(OCHA_ROOT, 'scripts', 'install-private-runtime.js'), '--verify-only'],
-  { cwd: OCHA_ROOT, env: verifyEnv, encoding: 'utf8', timeout: 30_000 },
-);
-if (integrityCheck.status !== 0)
-  throw new Error(
-    `Private runtime integrity verification failed: ${integrityCheck.stderr || integrityCheck.stdout || integrityCheck.error?.message || 'unknown error'}`,
-  );
+const integrityCheck = spawnSync(process.execPath, [path.join(OCHA_ROOT, 'scripts', 'install-private-runtime.js'), '--verify-only'], { cwd: OCHA_ROOT, env: verifyEnv, encoding: 'utf8', timeout: 30_000 });
+if (integrityCheck.status !== 0) throw new Error(`Private runtime integrity verification failed: ${integrityCheck.stderr || integrityCheck.stdout || integrityCheck.error?.message || 'unknown error'}`);
 
 const componentRepo = 'https://github.com/razzaqinspires/artificial-consciousness-component';
 const privateRoot = path.join(OCHA_ROOT, '.private', 'ocha-private-runtime');
@@ -77,7 +66,7 @@ async function walk(root, relative = '', predicate = () => true) {
     const full = path.join(root, rel);
     if (!predicate(rel, entry)) continue;
     if (entry.isSymbolicLink()) throw new Error(`Symbolic links are not allowed in release packages: ${rel}`);
-    if (entry.isDirectory()) files.push(...(await walk(root, rel, predicate)));
+    if (entry.isDirectory()) files.push(...await walk(root, rel, predicate));
     else if (entry.isFile()) files.push(rel);
   }
   return files;
@@ -88,10 +77,7 @@ function acInclude(relative) {
 }
 
 async function sha256File(file) {
-  return crypto
-    .createHash('sha256')
-    .update(await fs.readFile(file))
-    .digest('hex');
+  return crypto.createHash('sha256').update(await fs.readFile(file)).digest('hex');
 }
 
 async function createZip({ root, name, output, files, generatedEntries = [] }) {
@@ -104,9 +90,7 @@ async function createZip({ root, name, output, files, generatedEntries = [] }) {
       stream.once('error', reject);
       archive.once('error', reject);
     });
-    archive.on('warning', error => {
-      if (error.code !== 'ENOENT') archive.destroy(error);
-    });
+    archive.on('warning', error => { if (error.code !== 'ENOENT') archive.destroy(error); });
     archive.pipe(stream);
     for (const relative of files) archive.file(path.join(root, relative), { name: `${name}/${relative}` });
     for (const item of generatedEntries) archive.append(item.content, { name: `${name}/${item.name}` });
@@ -123,104 +107,32 @@ async function createZip({ root, name, output, files, generatedEntries = [] }) {
       '  for rel in payload["files"]:',
       '    z.write(os.path.join(payload["root"], rel), arcname=payload["name"] + "/" + rel)',
       '  for item in payload["generatedEntries"]:',
-      '    z.writestr(payload["name"] + "/" + item["name"], item["content"])',
+      '    z.writestr(payload["name"] + "/" + item["name"], item["content"])'
     ].join('\n');
     const result = spawnSync(python, ['-c', script], {
       input: JSON.stringify({ root, name, output, files, generatedEntries }),
-      encoding: 'utf8',
-      timeout: 120_000,
-      maxBuffer: 4 * 1024 * 1024,
+      encoding: 'utf8', timeout: 120_000, maxBuffer: 4 * 1024 * 1024
     });
     if (result.error || result.status !== 0) {
-      throw new Error(
-        `ZIP fallback failed: ${result.error?.message || result.stderr || `python exited ${result.status}`}`,
-      );
+      throw new Error(`ZIP fallback failed: ${result.error?.message || result.stderr || `python exited ${result.status}`}`);
     }
   }
-  return {
-    path: output,
-    sizeBytes: (await fs.stat(output)).size,
-    sha256: await sha256File(output),
-    fileCount: files.length + generatedEntries.length,
-  };
+  return { path: output, sizeBytes: (await fs.stat(output)).size, sha256: await sha256File(output), fileCount: files.length + generatedEntries.length };
 }
 
 const ochaFiles = await walk(OCHA_ROOT, '', relative => shouldIncludeOchaFile(relative));
 const acFiles = await walk(AC_ROOT, '', (relative, entry) => acInclude(relative));
 const stamp = new Date().toISOString();
 const ochaBundleMeta = {
-  schemaVersion: 1,
-  artifact: 'Ocha Lidya Bot operator base',
-  package: ochaPkg.name,
-  version: ochaPkg.version,
-  generatedAt: stamp,
-  bundleType: 'complete-local-operator-bundle-not-for-public-upload',
-  privateRuntime: {
-    package: privatePackage.name,
-    version: privatePackage.version,
-    sourceCount: privateManifest.files.length,
-    localPath: '.private/ocha-private-runtime',
-    gitignored: true,
-  },
-  artificialConsciousness: {
-    repository: componentRepo,
-    commit: componentPin,
-    sourceSnapshot: acReleaseMarker.sourceSnapshot || null,
-    defaultRemoteRef: acReleaseMarker.defaultRemoteRef || componentPin,
-    version: acVersion,
-    operatorSourcePath: '../artificial-consciousness-component',
-    sourceMode: 'independent-sibling-source-base',
-    pythonSourceTrackedByOchaGit: false,
-    pythonSourceIncludedInOchaOperatorBundle: false,
-    independentGitRoot: true,
-  },
-  menuDesign: {
-    version: '1.1',
-    settings: 'src/config.js:config.menu',
-    renderer: 'src/core/menu-renderer.js',
-    commands: ['.menu', '.setmenu', '.order_lumora'],
-    features: [
-      'mixed Native Flow main/category cards',
-      'local banner image header',
-      'catalog and official-site CTA',
-      'exclusive Website Builder and trending Games labels',
-      '16 visual templates',
-      '12 supported Unicode font presets',
-      'category/A-Z/Z-A ordering',
-      'description visibility',
-      'line spacing',
-      'top/bottom borders',
-      'text fallback pagination',
-      'opt-in pseudonymous WorkloadTracker and worker-thread recommendations',
-      '16-case Message Test Lab directory',
-    ],
-    setmenuAccess: 'verified-owner-private-chat-only',
-    storage: 'Ocha config.replace event store + private menu analytics JSON',
-  },
-  premiumMembership: {
-    version: '1.0',
-    registration: 'src/core/dispatcher.js + src/plugins/general/register.js',
-    profileStore: 'src/ai/user-profiles.js encrypted User Vault profile snapshot',
-    billing: 'src/premium/service.js + existing src/rental/payment-methods.js',
-    commands: ['.register', '.premium', '.broadcast'],
-    packageDefaults: {
-      pratama: { credits: 100, websiteSlots: 1, broadcastTokens: 5, durationDays: 30, price: null },
-      profesional: { credits: 300, websiteSlots: 2, broadcastTokens: 15, durationDays: 30, price: null },
-      ultimate: { credits: 600, websiteSlots: 3, broadcastTokens: 30, durationDays: 30, price: null },
-    },
-    prices: 'owner-configured; no default price is invented',
-  },
-  excluded: [
-    '.env and credentials',
-    'config/runtime.json (operator-owned configuration preserved outside the overlay)',
-    'sessions',
-    'live databases and runtime state',
-    'logs',
-    'ACIE contribution registry/vault state',
-    'AC Python source (delivered only in the independent AC archive)',
-    'node_modules',
-  ],
+  schemaVersion: 1, artifact: 'Ocha Lidya Bot operator base', package: ochaPkg.name, version: ochaPkg.version,
+  generatedAt: stamp, bundleType: 'complete-local-operator-bundle-not-for-public-upload',
+  privateRuntime: { package: privatePackage.name, version: privatePackage.version, sourceCount: privateManifest.files.length, localPath: '.private/ocha-private-runtime', gitignored: true },
+  artificialConsciousness: { repository: componentRepo, commit: componentPin, sourceSnapshot: acReleaseMarker.sourceSnapshot || null, defaultRemoteRef: acReleaseMarker.defaultRemoteRef || componentPin, version: acVersion, operatorSourcePath: '../artificial-consciousness-component', sourceMode: 'independent-sibling-source-base', pythonSourceTrackedByOchaGit: false, pythonSourceIncludedInOchaOperatorBundle: false, independentGitRoot: true },
+  menuDesign: { version: '1.1', settings: 'src/config.js:config.menu', renderer: 'src/core/menu-renderer.js', commands: ['.menu', '.setmenu', '.order_lumora'], features: ['mixed Native Flow main/category cards', 'local banner image header', 'catalog and official-site CTA', 'exclusive Website Builder and trending Games labels', '16 visual templates', '12 supported Unicode font presets', 'category/A-Z/Z-A ordering', 'description visibility', 'line spacing', 'top/bottom borders', 'text fallback pagination', 'opt-in pseudonymous WorkloadTracker and worker-thread recommendations', '16-case Message Test Lab directory'], setmenuAccess: 'verified-owner-private-chat-only', storage: 'Ocha config.replace event store + private menu analytics JSON' },
+  premiumMembership: { version: '1.0', registration: 'src/core/dispatcher.js + src/plugins/general/register.js', profileStore: 'src/ai/user-profiles.js encrypted User Vault profile snapshot', billing: 'src/premium/service.js + existing src/rental/payment-methods.js', commands: ['.register', '.premium', '.broadcast'], packageDefaults: { pratama: { credits: 100, websiteSlots: 1, broadcastTokens: 5, durationDays: 30, price: null }, profesional: { credits: 300, websiteSlots: 2, broadcastTokens: 15, durationDays: 30, price: null }, ultimate: { credits: 600, websiteSlots: 3, broadcastTokens: 30, durationDays: 30, price: null } }, prices: 'owner-configured; no default price is invented' },
+  excluded: ['.env and credentials', 'config/runtime.json (operator-owned configuration preserved outside the overlay)', 'sessions', 'live databases and runtime state', 'logs', 'ACIE contribution registry/vault state', 'AC Python source (delivered only in the independent AC archive)', 'node_modules']
 };
+
 
 const localReleaseDir = path.join(OCHA_ROOT, '.release');
 await fs.mkdir(localReleaseDir, { recursive: true, mode: 0o700 });
@@ -229,48 +141,20 @@ await fs.writeFile(path.join(localReleaseDir, 'OPERATOR_BUNDLE.json'), operatorB
 const ochaOutput = path.join(OUTPUT_ROOT, `ocha-lidya-bot-v${ochaPkg.version}-operator.zip`);
 const acOutput = path.join(OUTPUT_ROOT, `artificial-consciousness-component-v${acVersion}.zip`);
 const ochaResult = await createZip({
-  root: OCHA_ROOT,
-  name: 'ocha-lidya-bot',
-  output: ochaOutput,
-  files: ochaFiles,
-  generatedEntries: [{ name: '.release/OPERATOR_BUNDLE.json', content: operatorBundleContent }],
+  root: OCHA_ROOT, name: 'ocha-lidya-bot', output: ochaOutput, files: ochaFiles,
+  generatedEntries: [{ name: '.release/OPERATOR_BUNDLE.json', content: operatorBundleContent }]
 });
 const acResult = await createZip({
-  root: AC_ROOT,
-  name: 'artificial-consciousness-component',
-  output: acOutput,
-  files: acFiles,
+  root: AC_ROOT, name: 'artificial-consciousness-component', output: acOutput, files: acFiles
 });
 const manifest = {
-  schemaVersion: 1,
-  generatedAt: stamp,
-  compatibility: {
-    ochaVersion: ochaPkg.version,
-    acVersion,
-    nadiCommit: componentPin,
-    sourceSnapshot: acReleaseMarker.sourceSnapshot || null,
-    sourceMode: componentPin ? 'git-commit-pinned' : 'local-snapshot-selected-by-config-runtime-json',
-    defaultRemoteRef: acReleaseMarker.defaultRemoteRef || componentPin,
-    httpApi: 'v1',
-  },
+  schemaVersion: 1, generatedAt: stamp,
+  compatibility: { ochaVersion: ochaPkg.version, acVersion, nadiCommit: componentPin, sourceSnapshot: acReleaseMarker.sourceSnapshot || null, sourceMode: componentPin ? 'git-commit-pinned' : 'local-snapshot-selected-by-config-runtime-json', defaultRemoteRef: acReleaseMarker.defaultRemoteRef || componentPin, httpApi: 'v1' },
   artifacts: [
     { name: path.basename(ochaOutput), ...ochaResult },
-    {
-      name: path.basename(acOutput),
-      ...acResult,
-      sourceCommit: componentPin,
-      sourceSnapshot: acReleaseMarker.sourceSnapshot || null,
-    },
+    { name: path.basename(acOutput), ...acResult, sourceCommit: componentPin, sourceSnapshot: acReleaseMarker.sourceSnapshot || null }
   ],
-  publication: {
-    ochaOperatorBundleContainsIgnoredPrivateSource: true,
-    nestedAcGitMetadataIncluded: false,
-    publishThisZipToPublicGitHub: false,
-    rootOchaGitMustExcludeAllPrivatePaths: true,
-    acRepositoryHasItsOwnGitRoot: true,
-  },
+  publication: { ochaOperatorBundleContainsIgnoredPrivateSource: true, nestedAcGitMetadataIncluded: false, publishThisZipToPublicGitHub: false, rootOchaGitMustExcludeAllPrivatePaths: true, acRepositoryHasItsOwnGitRoot: true }
 };
-await fs.writeFile(path.join(OUTPUT_ROOT, 'TWO_BASE_RELEASE_MANIFEST.json'), `${JSON.stringify(manifest, null, 2)}\n`, {
-  mode: 0o600,
-});
+await fs.writeFile(path.join(OUTPUT_ROOT, 'TWO_BASE_RELEASE_MANIFEST.json'), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
 console.log(JSON.stringify(manifest, null, 2));

@@ -5,120 +5,33 @@ import { parse } from 'acorn';
 const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs']);
 const SHELL_EXTENSIONS = new Set(['.sh']);
 const IGNORED_DIRECTORIES = new Set([
-  '.git',
-  'node_modules',
-  'data',
-  '.release',
-  'coverage',
-  'dist',
-  'build',
-  'tmp',
-  'logs',
-  'sessions',
+  '.git', 'node_modules', 'data', '.release', 'coverage', 'dist', 'build', 'tmp', 'logs', 'sessions'
 ]);
 const AMBIENT_ENV = new Set([
-  'PATH',
-  'HOME',
-  'USERPROFILE',
-  'HOMEDRIVE',
-  'HOMEPATH',
-  'SYSTEMROOT',
-  'WINDIR',
-  'TEMP',
-  'TMP',
-  'TMPDIR',
-  'LANG',
-  'LC_ALL',
-  'VIRTUAL_ENV',
-  'PYTHONHOME',
-  'PYTHONPATH',
-  'LD_LIBRARY_PATH',
-  'DYLD_LIBRARY_PATH',
-  'SSL_CERT_FILE',
-  'SSL_CERT_DIR',
-  'TERM',
-  'NO_COLOR',
-  'FORCE_COLOR',
-  'npm_execpath',
+  'PATH', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR',
+  'LANG', 'LC_ALL', 'VIRTUAL_ENV', 'PYTHONHOME', 'PYTHONPATH', 'LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH',
+  'SSL_CERT_FILE', 'SSL_CERT_DIR', 'TERM', 'NO_COLOR', 'FORCE_COLOR', 'npm_execpath'
 ]);
 const INTERNAL_ENV = new Set([
-  'OCHA_HOST_PREFLIGHT_COMPLETED',
-  'OCHA_HANDOFF_FROM_PID',
-  'OCHA_BOOTSTRAP_HANDOFF_CONSUMED',
-  'OCHA_HOST_BOOTSTRAP_FORCE',
+  'OCHA_HOST_PREFLIGHT_COMPLETED', 'OCHA_HANDOFF_FROM_PID', 'OCHA_BOOTSTRAP_HANDOFF_CONSUMED', 'OCHA_HOST_BOOTSTRAP_FORCE'
 ]);
 const RUNTIME_CONFIG_OVERRIDES = new Set([
-  'OCHA_NADI_REPO_URL',
-  'OCHA_NADI_REF',
-  'OCHA_NADI_HOME',
-  'OCHA_NADI_SOURCE_DIR',
-  'OCHA_NADI_SHA256',
-  'OCHA_NADI_UPDATE',
-  'OCHA_NADI_BASE_URL',
-  'OCHA_NADI_PORT',
-  'OCHA_NADI_DATA_DIR',
-  'OCHA_AC_HEARTBEAT_MS',
-  'OCHA_PYTHON_BIN',
-  'OCHA_KERNEL_DASHBOARD_DIR',
-  'OCHA_KERNEL_TELEMETRY_FILE',
-  'OCHA_PROJECT_LIBRARY_ROOT',
-  'OCHA_ROO_ROOT',
-  'OCHA_PRIVATE_RUNTIME_REQUIRED',
-  'OCHA_PRIVATE_RUNTIME_PATH',
-  'OCHA_RENTAL_API_HOST',
-  'OCHA_RENTAL_API_PORT',
-  'OCHA_RENTAL_API_TUNNEL',
-  'CLOUDFLARED_BIN',
-  'OCHA_PRETTIER_BIN',
-  'NEXORA_BOOTSTRAP_DRY_RUN',
-  'CHATNIVO_URL',
-  'CHATNIVO_EXPORT_DIR',
+  'OCHA_NADI_REPO_URL', 'OCHA_NADI_REF', 'OCHA_NADI_HOME', 'OCHA_NADI_SOURCE_DIR', 'OCHA_NADI_SHA256',
+  'OCHA_NADI_UPDATE', 'OCHA_NADI_BASE_URL', 'OCHA_NADI_PORT', 'OCHA_NADI_DATA_DIR', 'OCHA_AC_HEARTBEAT_MS',
+  'OCHA_PYTHON_BIN', 'OCHA_KERNEL_DASHBOARD_DIR', 'OCHA_KERNEL_TELEMETRY_FILE', 'OCHA_PROJECT_LIBRARY_ROOT',
+  'OCHA_ROO_ROOT', 'OCHA_PRIVATE_RUNTIME_REQUIRED', 'OCHA_PRIVATE_RUNTIME_PATH', 'OCHA_RENTAL_API_HOST',
+  'OCHA_RENTAL_API_PORT', 'OCHA_RENTAL_API_TUNNEL', 'CLOUDFLARED_BIN', 'OCHA_PRETTIER_BIN',
+  'NEXORA_BOOTSTRAP_DRY_RUN', 'CHATNIVO_URL', 'CHATNIVO_EXPORT_DIR'
 ]);
 const SECRET_ENV = new Set([
-  'GITHUB_PAT',
-  'GROQ_API_KEY',
-  'GEMINI_API_KEY',
-  'DEEPSEEK_API_KEY',
-  'OPENAI_API_KEY',
-  'OCHA_ROO_MASTER_KEY',
-  'OCHA_NADI_API_TOKEN',
-  'CHATNIVO_PASSWORD',
-  'CHATNIVO_EMAIL',
+  'GITHUB_PAT', 'GROQ_API_KEY', 'GEMINI_API_KEY', 'DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'OCHA_ROO_MASTER_KEY',
+  'OCHA_NADI_API_TOKEN', 'CHATNIVO_PASSWORD', 'CHATNIVO_EMAIL'
 ]);
 const SHELL_BUILTINS = new Set([
-  'BASH',
-  'BASHOPTS',
-  'BASHPID',
-  'BASH_ARGC',
-  'BASH_ARGV',
-  'BASH_ARGV0',
-  'BASH_COMMAND',
-  'BASH_LINENO',
-  'BASH_SOURCE',
-  'BASH_SUBSHELL',
-  'BASH_VERSINFO',
-  'DIRSTACK',
-  'EUID',
-  'FUNCNAME',
-  'GROUPS',
-  'HOSTNAME',
-  'HOSTTYPE',
-  'IFS',
-  'LINENO',
-  'MACHTYPE',
-  'OLDPWD',
-  'OPTARG',
-  'OPTIND',
-  'OSTYPE',
-  'PIPESTATUS',
-  'PPID',
-  'PWD',
-  'RANDOM',
-  'SECONDS',
-  'SHELLOPTS',
-  'SHLVL',
-  'UID',
-  '_',
+  'BASH', 'BASHOPTS', 'BASHPID', 'BASH_ARGC', 'BASH_ARGV', 'BASH_ARGV0', 'BASH_COMMAND', 'BASH_LINENO',
+  'BASH_SOURCE', 'BASH_SUBSHELL', 'BASH_VERSINFO', 'DIRSTACK', 'EUID', 'FUNCNAME', 'GROUPS', 'HOSTNAME',
+  'HOSTTYPE', 'IFS', 'LINENO', 'MACHTYPE', 'OLDPWD', 'OPTARG', 'OPTIND', 'OSTYPE', 'PIPESTATUS', 'PPID',
+  'PWD', 'RANDOM', 'SECONDS', 'SHELLOPTS', 'SHLVL', 'UID', '_'
 ]);
 const GENERATED_START = '# BEGIN OCHA AUTO-DISCOVERED ENVIRONMENT VARIABLES';
 const GENERATED_END = '# END OCHA AUTO-DISCOVERED ENVIRONMENT VARIABLES';
@@ -126,25 +39,19 @@ const GENERATED_END = '# END OCHA AUTO-DISCOVERED ENVIRONMENT VARIABLES';
 function propertyName(node) {
   if (!node) return null;
   if (!node.computed && node.property?.type === 'Identifier') return node.property.name;
-  if (node.computed && node.property?.type === 'Literal' && typeof node.property.value === 'string')
-    return node.property.value;
+  if (node.computed && node.property?.type === 'Literal' && typeof node.property.value === 'string') return node.property.value;
   return null;
 }
 
 function isProcessObject(node, processAliases = new Set()) {
   if (node?.type === 'Identifier') return node.name === 'process' || processAliases.has(node.name);
-  return (
-    node?.type === 'MemberExpression' &&
-    ['global', 'globalThis'].includes(node.object?.name) &&
-    propertyName(node) === 'process'
-  );
+  return node?.type === 'MemberExpression' &&
+    ['global', 'globalThis'].includes(node.object?.name) && propertyName(node) === 'process';
 }
 
 function isProcessEnv(node, declarations = {}) {
   const processAliases = declarations.processAliases || new Set();
-  return (
-    node?.type === 'MemberExpression' && isProcessObject(node.object, processAliases) && propertyName(node) === 'env'
-  );
+  return node?.type === 'MemberExpression' && isProcessObject(node.object, processAliases) && propertyName(node) === 'env';
 }
 
 function staticString(node) {
@@ -166,14 +73,9 @@ function objectPropertyName(node) {
 
 function unwrapArrayInitializer(node) {
   if (node?.type === 'ArrayExpression') return node;
-  if (
-    node?.type === 'CallExpression' &&
-    node.callee?.type === 'MemberExpression' &&
-    node.callee.object?.type === 'Identifier' &&
-    node.callee.object.name === 'Object' &&
-    propertyName(node.callee) === 'freeze' &&
-    node.arguments[0]?.type === 'ArrayExpression'
-  ) {
+  if (node?.type === 'CallExpression' && node.callee?.type === 'MemberExpression' &&
+      node.callee.object?.type === 'Identifier' && node.callee.object.name === 'Object' &&
+      propertyName(node.callee) === 'freeze' && node.arguments[0]?.type === 'ArrayExpression') {
     return node.arguments[0];
   }
   return null;
@@ -195,14 +97,8 @@ function walk(node, visitor, parent = null) {
 function sourceKind(relativePath) {
   if (relativePath.startsWith('test/')) return 'test';
   if (relativePath.startsWith('.private/contributions/')) return 'preserved-source';
-  if (
-    relativePath.startsWith('src/') ||
-    relativePath.startsWith('scripts/') ||
-    relativePath.startsWith('.private/') ||
-    relativePath.startsWith('apps/') ||
-    !relativePath.includes('/')
-  )
-    return 'production';
+  if (relativePath.startsWith('src/') || relativePath.startsWith('scripts/') || relativePath.startsWith('.private/') ||
+      relativePath.startsWith('apps/') || !relativePath.includes('/')) return 'production';
   return 'other';
 }
 
@@ -211,8 +107,7 @@ function addUsage(entries, key, usage) {
   if (!entries.has(key)) entries.set(key, []);
   const usages = entries.get(key);
   const signature = `${usage.file}:${usage.line}:${usage.access}:${usage.expression}`;
-  if (!usages.some(item => `${item.file}:${item.line}:${item.access}:${item.expression}` === signature))
-    usages.push(usage);
+  if (!usages.some(item => `${item.file}:${item.line}:${item.access}:${item.expression}` === signature)) usages.push(usage);
 }
 
 function buildStaticDeclarations(ast) {
@@ -275,12 +170,10 @@ function resolveDynamicNames(expression, declarations, contextualArrays = new Ma
   }
 
   if (expression.type === 'ConditionalExpression' || expression.type === 'LogicalExpression') {
-    return [
-      ...new Set([
-        ...resolveDynamicNames(expression.consequent || expression.left, declarations, contextualArrays),
-        ...resolveDynamicNames(expression.alternate || expression.right, declarations, contextualArrays),
-      ]),
-    ];
+    return [...new Set([
+      ...resolveDynamicNames(expression.consequent || expression.left, declarations, contextualArrays),
+      ...resolveDynamicNames(expression.alternate || expression.right, declarations, contextualArrays)
+    ])];
   }
 
   // Example: process.env[PROVIDERS[provider].env]
@@ -306,7 +199,7 @@ function scanJavaScript(source, relativePath, entries, dynamic, passthrough, dot
     ecmaVersion: 'latest',
     sourceType: 'module',
     allowHashBang: true,
-    locations: true,
+    locations: true
   });
   const declarations = buildStaticDeclarations(ast);
   const seen = new Set();
@@ -317,7 +210,7 @@ function scanJavaScript(source, relativePath, entries, dynamic, passthrough, dot
       line: node.loc?.start.line || 1,
       access: accessKind,
       expression: source.slice(node.start, node.end).replace(/\s+/g, ' ').slice(0, 180),
-      scope: sourceKind(relativePath),
+      scope: sourceKind(relativePath)
     };
   }
 
@@ -328,50 +221,30 @@ function scanJavaScript(source, relativePath, entries, dynamic, passthrough, dot
   function visit(node, parent = null, contextualArrays = new Map()) {
     if (!node || typeof node !== 'object') return;
 
-    if (
-      node.type === 'VariableDeclarator' &&
-      node.id?.type === 'ObjectPattern' &&
-      (isProcessEnv(node.init, declarations) ||
-        (node.init?.type === 'Identifier' && declarations.envAliases.has(node.init.name)))
-    ) {
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'ObjectPattern' &&
+        (isProcessEnv(node.init, declarations) || (node.init?.type === 'Identifier' && declarations.envAliases.has(node.init.name)))) {
       for (const element of node.id.properties) {
         if (element.type !== 'Property') continue;
         const key = element.computed ? staticString(element.key) : element.key?.name || element.key?.value;
         if (typeof key === 'string') addUsage(entries, key, usage(element, 'destructure'));
-        else if (element.computed)
-          addDynamicUsage(
-            entries,
-            dynamic,
-            resolveDynamicNames(element.key, declarations, contextualArrays),
-            usage(element, 'computed-destructure'),
-          );
+        else if (element.computed) addDynamicUsage(entries, dynamic, resolveDynamicNames(element.key, declarations, contextualArrays), usage(element, 'computed-destructure'));
       }
     }
 
     if (node.type === 'MemberExpression' && isEnvironmentBase(node.object)) {
       const key = propertyName(node);
       if (key) addUsage(entries, key, usage(node, node.computed ? 'bracket' : 'dot'));
-      else
-        addDynamicUsage(
-          entries,
-          dynamic,
-          resolveDynamicNames(node.property, declarations, contextualArrays),
-          usage(node, 'computed-dynamic'),
-        );
+      else addDynamicUsage(entries, dynamic, resolveDynamicNames(node.property, declarations, contextualArrays), usage(node, 'computed-dynamic'));
     }
 
     if (isProcessEnv(node, declarations)) {
       const parentIsMemberBase = parent?.type === 'MemberExpression' && parent.object === node;
       const parentIsAliasInit = parent?.type === 'VariableDeclarator' && parent.init === node;
-      const parentIsDestructureInit =
-        parent?.type === 'VariableDeclarator' && parent.init === node && parent.id?.type === 'ObjectPattern';
+      const parentIsDestructureInit = parent?.type === 'VariableDeclarator' && parent.init === node && parent.id?.type === 'ObjectPattern';
       if (!parentIsMemberBase && !parentIsAliasInit && !parentIsDestructureInit) {
         const record = usage(node, 'environment-object-pass-through');
         const signature = `${record.file}:${record.line}:${record.expression}`;
-        if (!seen.has(signature)) {
-          passthrough.push(record);
-          seen.add(signature);
-        }
+        if (!seen.has(signature)) { passthrough.push(record); seen.add(signature); }
       }
     }
 
@@ -381,44 +254,29 @@ function scanJavaScript(source, relativePath, entries, dynamic, passthrough, dot
     }
     if (node.type === 'CallExpression') {
       const callee = node.callee;
-      const dotenvConfig =
-        callee?.type === 'MemberExpression' &&
-        propertyName(callee) === 'config' &&
-        ((callee.object?.type === 'Identifier' && callee.object.name === 'dotenv') ||
-          (callee.object?.type === 'CallExpression' &&
-            callee.object.callee?.name === 'require' &&
-            staticString(callee.object.arguments?.[0]) === 'dotenv'));
-      if (dotenvConfig)
-        dotenvLoadSites.push({ file: relativePath, line: node.loc?.start.line || 1, kind: 'dotenv.config() call' });
+      const dotenvConfig = callee?.type === 'MemberExpression' && propertyName(callee) === 'config' &&
+        (callee.object?.type === 'Identifier' && callee.object.name === 'dotenv' ||
+         callee.object?.type === 'CallExpression' && callee.object.callee?.name === 'require' && staticString(callee.object.arguments?.[0]) === 'dotenv');
+      if (dotenvConfig) dotenvLoadSites.push({ file: relativePath, line: node.loc?.start.line || 1, kind: 'dotenv.config() call' });
     }
 
     let childContext = contextualArrays;
-    if (
-      node.type === 'ForOfStatement' &&
-      node.left?.type === 'VariableDeclaration' &&
-      node.right?.type === 'Identifier'
-    ) {
+    if (node.type === 'ForOfStatement' && node.left?.type === 'VariableDeclaration' && node.right?.type === 'Identifier') {
       const declaration = node.left.declarations?.[0];
       if (declaration?.id?.type === 'Identifier') {
         const names = declarations.arrays.get(node.right.name);
         if (names) childContext = new Map(contextualArrays).set(declaration.id.name, names);
       }
     }
-    if (
-      node.type === 'CallExpression' &&
-      node.callee?.type === 'MemberExpression' &&
-      ['map', 'forEach'].includes(propertyName(node.callee))
-    ) {
-      const sourceArray =
-        node.callee.object?.type === 'Identifier'
-          ? declarations.arrays.get(node.callee.object.name)
-          : node.callee.object?.type === 'ArrayExpression'
-            ? node.callee.object.elements.map(staticString).filter(value => typeof value === 'string')
-            : null;
+    if (node.type === 'CallExpression' && node.callee?.type === 'MemberExpression' && ['map', 'forEach'].includes(propertyName(node.callee))) {
+      const sourceArray = node.callee.object?.type === 'Identifier'
+        ? declarations.arrays.get(node.callee.object.name)
+        : node.callee.object?.type === 'ArrayExpression'
+          ? node.callee.object.elements.map(staticString).filter(value => typeof value === 'string')
+          : null;
       const callback = node.arguments[0];
       const parameter = callback?.params?.[0];
-      if (sourceArray && parameter?.type === 'Identifier')
-        childContext = new Map(contextualArrays).set(parameter.name, sourceArray);
+      if (sourceArray && parameter?.type === 'Identifier') childContext = new Map(contextualArrays).set(parameter.name, sourceArray);
     }
 
     for (const [key, value] of Object.entries(node)) {
@@ -454,8 +312,7 @@ async function listFiles(root, extensions) {
 function scanShellEnvironment(source, relativePath, shellVariables) {
   // Shell variables assigned inside the script are implementation locals, not .env inputs.
   const assigned = new Set();
-  const assignmentPattern =
-    /(?:^|[\s;])(?:export\s+|local\s+|readonly\s+|declare\s+[a-zA-Z-]*\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)/gm;
+  const assignmentPattern = /(?:^|[\s;])(?:export\s+|local\s+|readonly\s+|declare\s+[a-zA-Z-]*\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)/gm;
   for (const match of source.matchAll(assignmentPattern)) {
     const lineStart = source.lastIndexOf('\n', match.index) + 1;
     const prefix = source.slice(lineStart, match.index).trim();
@@ -472,7 +329,7 @@ function scanShellEnvironment(source, relativePath, shellVariables) {
   // Capture `$NAME`, `${NAME}`, and `${NAME:-default}` / `:=` / `:+` / `:?` forms.
   const matches = [
     ...source.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)/g),
-    ...source.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)/g),
+    ...source.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)/g)
   ].sort((a, b) => a.index - b.index);
   for (const match of matches) {
     const key = match[1];
@@ -491,13 +348,7 @@ function classifyEnvironmentKey(key, scopes) {
   if (AMBIENT_ENV.has(key)) return 'host-environment';
   if (RUNTIME_CONFIG_OVERRIDES.has(key)) return 'runtime-config-override';
   if (!scopes.has('production') && scopes.has('test')) return 'test-only';
-  if (
-    SECRET_ENV.has(key) ||
-    /(?:^|_)(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN|TOKEN|PASSWORD|PASSWD|SECRET|PRIVATE_KEY|CLIENT_SECRET|PAT|CREDENTIALS?)(?:_|$)/i.test(
-      key,
-    )
-  )
-    return 'secret';
+  if (SECRET_ENV.has(key) || /(?:^|_)(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN|TOKEN|PASSWORD|PASSWD|SECRET|PRIVATE_KEY|CLIENT_SECRET|PAT|CREDENTIALS?)(?:_|$)/i.test(key)) return 'secret';
   if (scopes.has('production')) return 'application-config';
   return 'preserved-source';
 }
@@ -540,7 +391,7 @@ export async function collectEnvironmentInventory(root) {
       test: scopes.has('test'),
       preserved: scopes.has('preserved-source'),
       other: scopes.has('other'),
-      category: classifyEnvironmentKey(key, scopes),
+      category: classifyEnvironmentKey(key, scopes)
     });
   }
 
@@ -551,11 +402,9 @@ export async function collectEnvironmentInventory(root) {
     entries: [...resolved.values()].sort((a, b) => a.key.localeCompare(b.key)),
     dynamic: dynamic.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line),
     passthrough: passthrough.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line),
-    shellVariables: [...shellVariables.entries()]
-      .map(([key, usages]) => ({ key, usages }))
-      .sort((a, b) => a.key.localeCompare(b.key)),
+    shellVariables: [...shellVariables.entries()].map(([key, usages]) => ({ key, usages })).sort((a, b) => a.key.localeCompare(b.key)),
     dotenvLoadSites: dotenvLoadSites.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line),
-    parseErrors,
+    parseErrors
   };
 }
 
@@ -572,30 +421,22 @@ function replaceGeneratedBlock(text, block) {
   const start = text.indexOf(GENERATED_START);
   const end = text.indexOf(GENERATED_END);
   if (start === -1 && end === -1) return `${text.trimEnd()}\n\n${block}\n`;
-  if (start === -1 || end === -1 || end < start)
-    throw new Error('Penanda generated block .env.example tidak lengkap atau urutannya salah.');
+  if (start === -1 || end === -1 || end < start) throw new Error('Penanda generated block .env.example tidak lengkap atau urutannya salah.');
   const endAfter = end + GENERATED_END.length;
   return `${text.slice(0, start).trimEnd()}\n\n${block}\n${text.slice(endAfter).trimStart()}`.trimEnd() + '\n';
 }
 
 function renderGeneratedExampleBlock(inventory, existingText) {
   const curated = parseExistingKeys(existingText.split(GENERATED_START)[0]);
-  const projectEntries = inventory.entries.filter(
-    entry => entry.production && ['application-config', 'secret'].includes(entry.category),
-  );
+  const projectEntries = inventory.entries.filter(entry => entry.production && ['application-config', 'secret'].includes(entry.category));
   const internalEntries = inventory.entries.filter(entry => entry.production && entry.category === 'internal-runtime');
   const hostEntries = inventory.entries.filter(entry => entry.production && entry.category === 'host-environment');
   const newlyDiscovered = inventory.entries
-    .filter(
-      entry =>
-        entry.production &&
-        ['application-config', 'secret', 'internal-runtime'].includes(entry.category) &&
-        !curated.has(entry.key),
-    )
+    .filter(entry => entry.production && ['application-config', 'secret', 'internal-runtime'].includes(entry.category) && !curated.has(entry.key))
     .map(entry => ({
       key: entry.key,
       category: entry.category,
-      source: entry.usages.find(item => item.scope === 'production')?.file || 'unknown',
+      source: entry.usages.find(item => item.scope === 'production')?.file || 'unknown'
     }))
     .sort((a, b) => a.key.localeCompare(b.key));
 
@@ -605,7 +446,7 @@ function renderGeneratedExampleBlock(inventory, existingText) {
     '# Do not place real credentials here. The scanner reads source code only; it never reads .env values.',
     `# Source coverage: ${projectEntries.length} application/secret names, ${internalEntries.length} internal markers, ${hostEntries.length} host/OS names.`,
     `# Host/OS names (inherited, not project .env settings): ${hostEntries.map(entry => entry.key).join(', ') || 'none'}.`,
-    `# Ocha-managed markers (do not set manually): ${internalEntries.map(entry => entry.key).join(', ') || 'none'}.`,
+    `# Ocha-managed markers (do not set manually): ${internalEntries.map(entry => entry.key).join(', ') || 'none'}.`
   ];
   if (!newlyDiscovered.length) lines.push('# No newly discovered production keys require review.');
   for (const item of newlyDiscovered) {
@@ -624,33 +465,17 @@ function renderGeneratedExampleBlock(inventory, existingText) {
 function renderInventoryMarkdown(inventory) {
   const rows = inventory.entries.map(entry => {
     const locations = entry.usages.map(item => `\`${item.file}:${item.line}\``).join(', ');
-    const classification =
-      entry.category === 'internal-runtime'
-        ? 'Internal runtime marker'
-        : entry.category === 'host-environment'
-          ? 'Host / OS environment'
-          : entry.category === 'secret'
-            ? 'Secret / credential'
-            : entry.category === 'runtime-config-override'
-              ? 'Legacy config-file override (do not add to .env)'
-              : entry.category === 'test-only'
-                ? 'Test only'
-                : entry.category === 'preserved-source'
-                  ? 'Preserved source only'
-                  : 'Application configuration';
+    const classification = entry.category === 'internal-runtime' ? 'Internal runtime marker' :
+      entry.category === 'host-environment' ? 'Host / OS environment' :
+      entry.category === 'secret' ? 'Secret / credential' :
+      entry.category === 'runtime-config-override' ? 'Legacy config-file override (do not add to .env)' :
+      entry.category === 'test-only' ? 'Test only' :
+      entry.category === 'preserved-source' ? 'Preserved source only' : 'Application configuration';
     return `| \`${entry.key}\` | ${classification} | ${entry.production ? 'Yes' : 'No'} | ${entry.test ? 'Yes' : 'No'} | ${locations} |`;
   });
 
-  const dynamicRows = inventory.dynamic.map(
-    item =>
-      `| ${item.scope} | \`${item.file}:${item.line}\` | \`${item.expression.replace(/\|/g, '\\|')}\` | Not statically resolved |`,
-  );
-  const shellRows = inventory.shellVariables.flatMap(item =>
-    item.usages.map(
-      usage =>
-        `| \`${item.key}\` | \`${usage.file}:${usage.line}\` | Shell installer / host tooling; not loaded from dotenv automatically |`,
-    ),
-  );
+  const dynamicRows = inventory.dynamic.map(item => `| ${item.scope} | \`${item.file}:${item.line}\` | \`${item.expression.replace(/\|/g, '\\|')}\` | Not statically resolved |`);
+  const shellRows = inventory.shellVariables.flatMap(item => item.usages.map(usage => `| \`${item.key}\` | \`${usage.file}:${usage.line}\` | Shell installer / host tooling; not loaded from dotenv automatically |`));
   const passRows = inventory.passthrough.map(item => `- \`${item.file}:${item.line}\` — ${item.expression}`);
   const dotenvRows = inventory.dotenvLoadSites.map(item => `| \`${item.file}:${item.line}\` | ${item.kind} |`);
   const errorRows = inventory.parseErrors.map(item => `- \`${item.file}\`: ${item.message}`);
@@ -661,25 +486,18 @@ function renderInventoryMarkdown(inventory) {
     ['host-environment', 'Host / OS environment', 'No'],
     ['internal-runtime', 'Internal runtime marker', 'No; commented for reference'],
     ['test-only', 'Test only', 'No'],
-    ['preserved-source', 'Preserved source only', 'No'],
+    ['preserved-source', 'Preserved source only', 'No']
   ];
   const categoryCounts = new Map();
-  for (const entry of inventory.entries)
-    categoryCounts.set(entry.category, (categoryCounts.get(entry.category) || 0) + 1);
-  const summaryRows = categoryLabels.map(
-    ([category, label, dotenv]) => `| ${label} | ${categoryCounts.get(category) || 0} | ${dotenv} |`,
+  for (const entry of inventory.entries) categoryCounts.set(entry.category, (categoryCounts.get(entry.category) || 0) + 1);
+  const summaryRows = categoryLabels.map(([category, label, dotenv]) =>
+    `| ${label} | ${categoryCounts.get(category) || 0} | ${dotenv} |`
   );
   const unresolvedProduction = inventory.dynamic.filter(item => item.scope === 'production').length;
   const unresolvedTests = inventory.dynamic.filter(item => item.scope === 'test').length;
   const staticAccessSites = inventory.entries.reduce((total, entry) => total + entry.usages.length, 0);
-  const staticProductionSites = inventory.entries.reduce(
-    (total, entry) => total + entry.usages.filter(item => item.scope === 'production').length,
-    0,
-  );
-  const staticTestSites = inventory.entries.reduce(
-    (total, entry) => total + entry.usages.filter(item => item.scope === 'test').length,
-    0,
-  );
+  const staticProductionSites = inventory.entries.reduce((total, entry) => total + entry.usages.filter(item => item.scope === 'production').length, 0);
+  const staticTestSites = inventory.entries.reduce((total, entry) => total + entry.usages.filter(item => item.scope === 'test').length, 0);
   const shellExpansionSites = inventory.shellVariables.reduce((total, entry) => total + entry.usages.length, 0);
 
   return [
@@ -751,7 +569,7 @@ function renderInventoryMarkdown(inventory) {
     '- `Preserved source only`: found only in preserved contribution material; not considered an active runtime setting.',
     '- New production keys not already curated in `.env.example` are added to its generated block as commented review items.',
     '- `npm test` uses strict mode and fails when a production computed environment read cannot be resolved to a known key.',
-    '',
+    ''
   ].join('\n');
 }
 
@@ -772,11 +590,8 @@ export async function syncEnvironmentArtifacts(root, { check = false, strict = f
   const changes = [];
   if (nextEnvExample !== currentEnvExample) changes.push('.env.example');
   let currentReport = '';
-  try {
-    currentReport = await fs.readFile(reportPath, 'utf8');
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-  }
+  try { currentReport = await fs.readFile(reportPath, 'utf8'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
   if (nextReport !== currentReport) changes.push('docs/ENVIRONMENT_VARIABLES.md');
 
   if (!check) {
@@ -788,9 +603,7 @@ export async function syncEnvironmentArtifacts(root, { check = false, strict = f
   const unresolvedProduction = inventory.dynamic.filter(item => item.scope === 'production');
   if (strict && unresolvedProduction.length) {
     const details = unresolvedProduction.map(item => `${item.file}:${item.line} ${item.expression}`).join('\n');
-    throw new Error(
-      `Ada ${unresolvedProduction.length} computed process.env access production yang belum dapat dipetakan. Selesaikan atau dokumentasikan sebelum test/release:\n${details}`,
-    );
+    throw new Error(`Ada ${unresolvedProduction.length} computed process.env access production yang belum dapat dipetakan. Selesaikan atau dokumentasikan sebelum test/release:\n${details}`);
   }
 
   return { inventory, changes, upToDate: changes.length === 0 };
@@ -801,5 +614,5 @@ export const environmentInventoryConstants = Object.freeze({
   internal: [...INTERNAL_ENV],
   secret: [...SECRET_ENV],
   runtimeConfigOverrides: [...RUNTIME_CONFIG_OVERRIDES],
-  shellBuiltins: [...SHELL_BUILTINS],
+  shellBuiltins: [...SHELL_BUILTINS]
 });

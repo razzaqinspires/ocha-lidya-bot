@@ -2,9 +2,9 @@
 
 ## New descriptor
 
-| Canonical command | Alias       | Source                         | Owner-only | Private-only | Menu   | Status                                     |
-| ----------------- | ----------- | ------------------------------ | ---------- | ------------ | ------ | ------------------------------------------ |
-| `gitpull`         | `gitupdate` | `src/plugins/owner/gitpull.js` | Yes        | Yes          | Hidden | Implemented; automated security tests pass |
+| Canonical command | Alias | Source | Owner-only | Private-only | Menu | Status |
+|---|---|---|---|---|---|---|
+| `gitpull` | `gitupdate` | `src/plugins/owner/gitpull.js` | Yes | Yes | Hidden | Implemented; automated security tests pass |
 
 Usage: `.gitpull`, `.gitpull status`. Alias `.gitupdate` maps to the same descriptor. No generated commands, provider commands, public aliases, or group entry points were added.
 

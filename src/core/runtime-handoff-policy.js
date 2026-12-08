@@ -13,7 +13,7 @@ export function evaluateAutomaticRuntimeHandoff({
   fileCount = 0,
   authRecoveryInProgress = false,
   stableWindowMs = DEFAULT_AUTO_HANDOFF_STABLE_MS,
-  maxFiles = DEFAULT_MAX_AUTO_HANDOFF_FILES,
+  maxFiles = DEFAULT_MAX_AUTO_HANDOFF_FILES
 } = {}) {
   const count = Math.max(0, Number(fileCount) || 0);
   if (count > maxFiles) {
@@ -27,13 +27,7 @@ export function evaluateAutomaticRuntimeHandoff({
   }
   const stableFor = Math.max(0, Number(connectedForMs) || 0);
   if (stableFor < stableWindowMs) {
-    return {
-      allowed: false,
-      mode: 'defer',
-      reason: 'connection_not_stable',
-      retryAfterMs: stableWindowMs - stableFor,
-      fileCount: count,
-    };
+    return { allowed: false, mode: 'defer', reason: 'connection_not_stable', retryAfterMs: stableWindowMs - stableFor, fileCount: count };
   }
   return { allowed: true, mode: 'automatic', reason: 'authenticated_and_stable', fileCount: count };
 }

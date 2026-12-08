@@ -3,25 +3,28 @@ export const WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS = 2;
 
 export function normalizeLatestWhatsAppWebVersion(result) {
   const version = Array.isArray(result?.version) ? result.version.map(Number) : null;
-  const validVersion = version?.length === 3 && version.every(value => Number.isSafeInteger(value) && value > 0);
+  const validVersion = version?.length === 3
+    && version.every(value => Number.isSafeInteger(value) && value > 0);
 
   if (result?.isLatest !== true || !validVersion) {
     return {
       version: null,
       source: null,
-      reason: result?.isLatest === true ? 'invalid_version_shape' : 'latest_revision_not_verified',
+      reason: result?.isLatest === true ? 'invalid_version_shape' : 'latest_revision_not_verified'
     };
   }
 
   return {
     version,
     source: WHATSAPP_WEB_VERSION_SOURCE,
-    reason: null,
+    reason: null
   };
 }
 
 export function formatWhatsAppWebVersion(version) {
-  return Array.isArray(version) && version.length === 3 ? version.join('.') : null;
+  return Array.isArray(version) && version.length === 3
+    ? version.join('.')
+    : null;
 }
 
 export function shouldRecoverWhatsAppWebVersionAfter405({
@@ -31,30 +34,22 @@ export function shouldRecoverWhatsAppWebVersionAfter405({
   currentVersion = null,
   currentSource = null,
   candidateVersion = null,
-  candidateSource = null,
+  candidateSource = null
 } = {}) {
   if (Number(statusCode) !== 405) return false;
   if (!Number.isSafeInteger(Number(attempts)) || Number(attempts) < 0) return false;
   if (!Number.isSafeInteger(Number(maxAttempts)) || Number(maxAttempts) < 1) return false;
   if (Number(attempts) >= Number(maxAttempts)) return false;
-  if (
-    !Array.isArray(candidateVersion) ||
-    candidateVersion.length !== 3 ||
-    !candidateVersion.every(value => Number.isSafeInteger(Number(value)) && Number(value) > 0)
-  )
-    return false;
+  if (!Array.isArray(candidateVersion) || candidateVersion.length !== 3
+    || !candidateVersion.every(value => Number.isSafeInteger(Number(value)) && Number(value) > 0)) return false;
   if (candidateSource !== WHATSAPP_WEB_VERSION_SOURCE) return false;
 
-  const currentIsVerifiedLiveVersion =
-    currentSource === WHATSAPP_WEB_VERSION_SOURCE &&
-    Array.isArray(currentVersion) &&
-    currentVersion.length === 3 &&
-    currentVersion.every(value => Number.isSafeInteger(Number(value)) && Number(value) > 0);
-  if (
-    currentIsVerifiedLiveVersion &&
-    currentVersion.map(Number).every((value, index) => value === Number(candidateVersion[index]))
-  )
-    return false;
+  const currentIsVerifiedLiveVersion = currentSource === WHATSAPP_WEB_VERSION_SOURCE
+    && Array.isArray(currentVersion)
+    && currentVersion.length === 3
+    && currentVersion.every(value => Number.isSafeInteger(Number(value)) && Number(value) > 0);
+  if (currentIsVerifiedLiveVersion
+    && currentVersion.map(Number).every((value, index) => value === Number(candidateVersion[index]))) return false;
 
   return true;
 }

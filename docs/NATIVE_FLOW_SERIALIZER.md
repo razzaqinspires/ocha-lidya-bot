@@ -4,10 +4,10 @@
 
 This registry describes payload validation/serialization support. It does not certify that every WhatsApp client, account type, or future protocol version renders the button.
 
-| Tier         | Registered types                                                                                                    | Use in rental checkout                            |
-| ------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| Stable       | `quick_reply`, `single_select`, `cta_url`, `cta_copy`, `cta_call`                                                   | `single_select`, `quick_reply`, `cta_copy`        |
-| Observed     | `send_location`, `cta_reminder`, `cta_cancel_reminder`, `address_message`, `cta_catalog`                            | Not required for payment checkout                 |
+| Tier | Registered types | Use in rental checkout |
+|---|---|---|
+| Stable | `quick_reply`, `single_select`, `cta_url`, `cta_copy`, `cta_call` | `single_select`, `quick_reply`, `cta_copy` |
+| Observed | `send_location`, `cta_reminder`, `cta_cancel_reminder`, `address_message`, `cta_catalog` | Not required for payment checkout |
 | Experimental | `galaxy_message`, `voice_call`, `call_permission_request`, `mpm`, `review_and_pay`, `order_details`, `payment_info` | Not used for static QRIS/manual transfer checkout |
 
 ## Serializer contract
@@ -29,6 +29,7 @@ Every interactive menu has a text command fallback. A client that shows an unsup
 
 Golden serialization tests check the exact registered parameter objects, but cannot prove client rendering or bank settlement. Before enabling an experimental type in production, capture a known-good payload from the target WhatsApp client and verify it on Android and iOS; Web/Desktop may behave differently. Do not infer a successful payment from receipt-button interaction or a screenshot.
 
+
 ## Shared ButtonBuilder adapter — Ocha v1.10.63
 
 `src/core/native-flow-ui.js` is the supported host adapter for Ocha menus, owner settings pickers and the public Message Test Lab bridge. It requires `getPrivateRuntimeStatus().available === true`, the `native_flow_interactive_messages` capability, and `sock.buttonBuilder()`. It translates the validated host button model through the immutable private `ButtonBuilder` methods: `setTitle`, `setSubtitle`, `setBody`, `setFooter`, optional `setImage(Buffer)`, `addReply`, `addUrl`, `addCopy`, `addCall`, `addSelection`, `makeSection`, `makeRow`, and `send`.
@@ -36,6 +37,7 @@ Golden serialization tests check the exact registered parameter objects, but can
 Mixed cards retain the button order supplied by the caller. The adapter validates HTTP/HTTPS CTA URLs and single-select sections; each section may have at most ten rows, and each row needs `id` and `title`. The private `ButtonBuilder.send()` itself emits the existing `biz` → `interactive(type=native_flow, v=1)` → `native_flow(v=9, name=mixed)` additional node. No hard-coded fake JIDs, quoted product payloads, or placeholder business IDs from an eval fixture are injected.
 
 When private runtime verification or capability is unavailable, `sendNativeFlowCard()` returns `sent:false` with a reason. Callers send an explicit text fallback. `src/private-runtime/public-serializer.js` represents quick reply, URL, copy, call and multi-section selections as readable text; it is not a Native Flow transport. Tests cover ButtonBuilder contract mapping, URL and row validation, mixed actions, and this text-only boundary. A mocked contract test is not proof of live WhatsApp-client rendering.
+
 
 ## Public text fallback security (v1.10.63)
 

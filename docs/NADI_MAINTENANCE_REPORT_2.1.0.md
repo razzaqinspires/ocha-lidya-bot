@@ -12,18 +12,18 @@ NADI is an operational computational-state model. Its variables, loops, memory c
 
 ## Subsystem review
 
-| Subsystem     | Implemented model in pinned source                                                                                                                     | Verified boundary / research note                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NADI          | BPM setpoint from arousal/stress; smoothed oscillator; phase accumulator; sinusoidal pulse and coherence                                               | Synthetic heartbeat. BPM smoothing is per-call rather than explicitly time-normalized. Heartbeat scheduler uses monotonic deadlines and coalesces missed beats. |
-| INTEROCEPTION | Energy/thermal setpoints, memory pressure, social battery, allostatic load, four normalized drives, sleep recovery                                     | Computational load proxies only. Linear update coefficients require a long-gap/stall stability test because elapsed `dt` may reach 300 seconds.                 |
-| RASA          | Lexicon-based positive/negative/urgency/empathy counts; valence/arousal/dominance and OCC-like profile; baseline decay                                 | Heuristic text appraisal; polysemy, negation, sarcasm and context remain weakly modeled. Not a psychological diagnosis or human emotion model.                  |
-| NEURO         | Six bounded synthetic variables: dopamine, serotonin, norepinephrine, acetylcholine, cortisol, oxytocin; coupled target relaxation and plasticity gain | Parameterized computational signals, not neurotransmitter measurements. Sensitivity and coupling tests remain desirable.                                        |
-| KEHENDAK      | Candidate policies scored using weighted risk + ambiguity − epistemic value; minimum-EFE policy selected                                               | Simplified deterministic heuristic, not a full Bayesian generative model or proof of free will. Authorization remains a separate Sapa gate.                     |
-| MIMPI         | Episodic replay, embedding-similarity clustering, semantic summaries, REM motif synthesis                                                              | Repeated identical sleep cycles can re-append equivalent summaries; no persistent window-signature/idempotency guard was found.                                 |
-| DIRI          | Predictive agency score from prediction error and continuity from chain validity/coherence                                                             | Operational self-model, not subjective self-awareness.                                                                                                          |
-| PANGGUNG      | Salience/urgency/emotional-weight competition and attention schema                                                                                     | Global workspace abstraction; broadcast winner is a computational selection event.                                                                              |
-| METRICS       | Tick totals/latency, functional integration proxy, normalized workspace entropy                                                                        | Proxy formulas are not validated consciousness metrics.                                                                                                         |
-| MEMORY        | SHA-256 chained blocks, scoped ledgers with salted scope pseudonyms, integrity verification and consolidation                                          | Existing chain entries should remain immutable; changes must append new records/snapshots rather than rewrite history.                                          |
+| Subsystem | Implemented model in pinned source | Verified boundary / research note |
+|---|---|---|
+| NADI | BPM setpoint from arousal/stress; smoothed oscillator; phase accumulator; sinusoidal pulse and coherence | Synthetic heartbeat. BPM smoothing is per-call rather than explicitly time-normalized. Heartbeat scheduler uses monotonic deadlines and coalesces missed beats. |
+| INTEROCEPTION | Energy/thermal setpoints, memory pressure, social battery, allostatic load, four normalized drives, sleep recovery | Computational load proxies only. Linear update coefficients require a long-gap/stall stability test because elapsed `dt` may reach 300 seconds. |
+| RASA | Lexicon-based positive/negative/urgency/empathy counts; valence/arousal/dominance and OCC-like profile; baseline decay | Heuristic text appraisal; polysemy, negation, sarcasm and context remain weakly modeled. Not a psychological diagnosis or human emotion model. |
+| NEURO | Six bounded synthetic variables: dopamine, serotonin, norepinephrine, acetylcholine, cortisol, oxytocin; coupled target relaxation and plasticity gain | Parameterized computational signals, not neurotransmitter measurements. Sensitivity and coupling tests remain desirable. |
+| KEHENDAK | Candidate policies scored using weighted risk + ambiguity − epistemic value; minimum-EFE policy selected | Simplified deterministic heuristic, not a full Bayesian generative model or proof of free will. Authorization remains a separate Sapa gate. |
+| MIMPI | Episodic replay, embedding-similarity clustering, semantic summaries, REM motif synthesis | Repeated identical sleep cycles can re-append equivalent summaries; no persistent window-signature/idempotency guard was found. |
+| DIRI | Predictive agency score from prediction error and continuity from chain validity/coherence | Operational self-model, not subjective self-awareness. |
+| PANGGUNG | Salience/urgency/emotional-weight competition and attention schema | Global workspace abstraction; broadcast winner is a computational selection event. |
+| METRICS | Tick totals/latency, functional integration proxy, normalized workspace entropy | Proxy formulas are not validated consciousness metrics. |
+| MEMORY | SHA-256 chained blocks, scoped ledgers with salted scope pseudonyms, integrity verification and consolidation | Existing chain entries should remain immutable; changes must append new records/snapshots rather than rewrite history. |
 
 ## Confirmed research issue: repeated MIMPI consolidation
 
@@ -35,7 +35,6 @@ NADI is an operational computational-state model. Its variables, loops, memory c
 **Safest proposed fix:** compute a deterministic digest from the ordered hashes of the selected episodic window; persist the last consolidated digest/index in a versioned kernel snapshot; if the digest is unchanged, return `status: skipped` with `reason: already_consolidated` and append nothing. A new episode changes the window digest and allows the next cycle. Do not mutate or delete historical hash-chain blocks.
 
 **Required regression tests:**
-
 1. Create at least two episodic entries and run `sleep()` once; record ledger length/head hash.
 2. Run `sleep()` again without new input; expect `already_consolidated`, unchanged ledger length/head hash, and no duplicated semantic/insight record.
 3. Append a new episodic event; run `sleep()` and expect one new consolidation cycle.
@@ -105,15 +104,15 @@ Ocha `src/runtime/nadi-component.js` validates/downloads the external package an
 
 ## Next research roadmap
 
-| Priority | Experiment                        | Success criteria                                                                                                  |
-| -------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| P0       | MIMPI idempotent consolidation    | repeated identical sleep leaves ledger head/length unchanged; new episode permits one new cycle                   |
-| P1       | Long-gap integration stability    | bounded, finite state after 1–300 second `dt`; no artificial saturation or drift regression                       |
-| P1       | RASA negation/context tests       | tests cover negation, sarcasm, mixed valence and Indonesian morphology; unknown/ambiguous cases reduce confidence |
-| P2       | NEURO parameter sensitivity       | recorded sweeps for `dt`, stress, arousal and coupling; no unstable oscillation                                   |
-| P2       | KEHENDAK decision calibration     | risk/ambiguity/epistemic outputs compared against a deterministic scenario set; authorization remains independent |
-| P2       | MIMPI quality and dedup benchmark | similarity thresholds measured for false merges/splits and repeat windows                                         |
-| P3       | METRICS validity study            | publish definitions and limitations; do not rename proxies as established consciousness measures                  |
+| Priority | Experiment | Success criteria |
+|---|---|---|
+| P0 | MIMPI idempotent consolidation | repeated identical sleep leaves ledger head/length unchanged; new episode permits one new cycle |
+| P1 | Long-gap integration stability | bounded, finite state after 1–300 second `dt`; no artificial saturation or drift regression |
+| P1 | RASA negation/context tests | tests cover negation, sarcasm, mixed valence and Indonesian morphology; unknown/ambiguous cases reduce confidence |
+| P2 | NEURO parameter sensitivity | recorded sweeps for `dt`, stress, arousal and coupling; no unstable oscillation |
+| P2 | KEHENDAK decision calibration | risk/ambiguity/epistemic outputs compared against a deterministic scenario set; authorization remains independent |
+| P2 | MIMPI quality and dedup benchmark | similarity thresholds measured for false merges/splits and repeat windows |
+| P3 | METRICS validity study | publish definitions and limitations; do not rename proxies as established consciousness measures |
 
 ## User operational smoke test
 
@@ -127,6 +126,7 @@ On the connected bot, use the owner-only commands:
 ```
 
 Then compare `total_ticks`, `last_beat_at`, BPM/coherence, interoceptive values, `selected_policy`, memory block count and chain validity. Repeat `.nadi sleep` without sending a new message and look for an unchanged ledger length; this is an observation test only and does not repair the discovered behavior. Do not share raw private memory or tokens in a public report.
+
 
 ## Public/private runtime extraction boundary — 2026-11-26 follow-up
 

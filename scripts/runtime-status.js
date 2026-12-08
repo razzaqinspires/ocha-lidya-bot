@@ -1,7 +1,10 @@
 import { readWhatsAppRuntimeStatus } from '../src/runtime/whatsapp-runtime-status.js';
 import { getModelCatalogWorkerRuntimeStatus } from '../src/ai/model-catalog-worker-manager.js';
 
-const [whatsapp, worker] = await Promise.all([readWhatsAppRuntimeStatus(), getModelCatalogWorkerRuntimeStatus()]);
+const [whatsapp, worker] = await Promise.all([
+  readWhatsAppRuntimeStatus(),
+  getModelCatalogWorkerRuntimeStatus()
+]);
 const output = {
   checkedAt: new Date().toISOString(),
   whatsapp: {
@@ -18,9 +21,9 @@ const output = {
     interventionRequired: whatsapp.status?.interventionRequired ?? null,
     lastDisconnect: whatsapp.status?.lastDisconnect ?? null,
     lastInboundAt: whatsapp.status?.lastInboundAt ?? null,
-    eventLoopDelayMs: whatsapp.status?.eventLoopDelayMs ?? null,
+    eventLoopDelayMs: whatsapp.status?.eventLoopDelayMs ?? null
   },
-  modelCatalogWorker: worker,
+  modelCatalogWorker: worker
 };
 process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
 if (whatsapp.liveState !== 'SOCKET_OPEN' && process.env.OCHA_RUNTIME_STATUS_STRICT === '1') process.exitCode = 1;

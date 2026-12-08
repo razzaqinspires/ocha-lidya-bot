@@ -6,7 +6,12 @@ import { getRuntimeSettings } from '../../core/runtime-settings.js';
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const CONTRIBUTION_ROOT = path.join(PROJECT_ROOT, '.private', 'contributions', 'chatnivo-personal-exporter-v1');
-const EXPORTER_PATH = path.join(CONTRIBUTION_ROOT, 'original', 'chatnivo-personal-exporter', 'chatnivo-exporter.mjs');
+const EXPORTER_PATH = path.join(
+  CONTRIBUTION_ROOT,
+  'original',
+  'chatnivo-personal-exporter',
+  'chatnivo-exporter.mjs'
+);
 const MAX_CAPTURE_BYTES = 64 * 1024;
 const EXPORT_TIMEOUT_MS = 30 * 60 * 1000;
 let activeJob = null;
@@ -35,14 +40,11 @@ async function ensurePrivateDirectory(directory) {
 export async function getChatNivoExporterStatus() {
   const settings = getRuntimeSettings().chatnivo;
   const [exporterExists] = await Promise.all([
-    fs
-      .access(EXPORTER_PATH)
-      .then(() => true)
-      .catch(() => false),
+    fs.access(EXPORTER_PATH).then(() => true).catch(() => false)
   ]);
   const missingCredentials = [
     !String(process.env.CHATNIVO_EMAIL || '').trim() ? 'CHATNIVO_EMAIL' : null,
-    !String(process.env.CHATNIVO_PASSWORD || '') ? 'CHATNIVO_PASSWORD' : null,
+    !String(process.env.CHATNIVO_PASSWORD || '') ? 'CHATNIVO_PASSWORD' : null
   ].filter(Boolean);
   return {
     configured: missingCredentials.length === 0,
@@ -50,7 +52,7 @@ export async function getChatNivoExporterStatus() {
     exporterAvailable: exporterExists,
     baseUrl: resolveBaseUrl(settings.baseUrl),
     active: Boolean(activeJob),
-    aiInferenceSupported: false,
+    aiInferenceSupported: false
   };
 }
 
@@ -84,10 +86,10 @@ export async function startChatNivoExport() {
       CHATNIVO_URL: baseUrl,
       CHATNIVO_EMAIL: email,
       CHATNIVO_PASSWORD: password,
-      OUTPUT_DIR: outputDirectory,
+      OUTPUT_DIR: outputDirectory
     },
     stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
+    windowsHide: true
   });
 
   let stdout = '';
@@ -109,12 +111,8 @@ export async function startChatNivoExport() {
       const next = current + chunk.toString('utf8');
       return next.length > MAX_CAPTURE_BYTES ? next.slice(-MAX_CAPTURE_BYTES) : next;
     };
-    child.stdout.setEncoding('utf8').on('data', chunk => {
-      stdout = capture(stdout, chunk);
-    });
-    child.stderr.setEncoding('utf8').on('data', chunk => {
-      stderr = capture(stderr, chunk);
-    });
+    child.stdout.setEncoding('utf8').on('data', chunk => { stdout = capture(stdout, chunk); });
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr = capture(stderr, chunk); });
     child.once('error', error => {
       const wrapped = new Error(`ChatNivo exporter tidak dapat dijalankan: ${error.message}`);
       wrapped.code = 'CHATNIVO_EXPORT_SPAWN_FAILED';
@@ -123,11 +121,9 @@ export async function startChatNivoExport() {
     child.once('close', code => {
       if (code !== 0) {
         const status = Number(stderr.match(/HTTP\s+(\d{3})/)?.[1]) || null;
-        const error = new Error(
-          status
-            ? `ChatNivo menolak atau gagal memproses permintaan (HTTP ${status}).`
-            : `ChatNivo exporter berhenti dengan exit code ${code ?? 'unknown'}.`,
-        );
+        const error = new Error(status
+          ? `ChatNivo menolak atau gagal memproses permintaan (HTTP ${status}).`
+          : `ChatNivo exporter berhenti dengan exit code ${code ?? 'unknown'}.`);
         error.code = 'CHATNIVO_EXPORT_FAILED';
         error.status = status;
         finish(error);

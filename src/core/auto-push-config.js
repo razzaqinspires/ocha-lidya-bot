@@ -13,8 +13,8 @@ export function defaultAutoPushConfig() {
     updatedAt: null,
     targets: {
       ocha: { enabled: true, repository: 'razzaqinspires/ocha-lidya-whatsapp-bot', branch: 'main' },
-      ac: { enabled: true, repository: 'razzaqinspires/artificial-consciousness-component', branch: 'main' },
-    },
+      ac: { enabled: true, repository: 'razzaqinspires/artificial-consciousness-component', branch: 'main' }
+    }
   };
 }
 
@@ -28,7 +28,7 @@ function normalizeConfig(input) {
       ...defaults.targets[target],
       enabled: typeof item?.enabled === 'boolean' ? item.enabled : defaults.targets[target].enabled,
       repository: defaults.targets[target].repository,
-      branch: defaults.targets[target].branch,
+      branch: defaults.targets[target].branch
     };
   }
   return result;
@@ -39,15 +39,9 @@ export async function loadAutoPushConfig({ root = PROJECT_ROOT, create = true } 
   const file = path.join(directory, 'auto-push.json');
   try {
     const parsed = JSON.parse(await fs.readFile(file, 'utf8'));
-    if (
-      !parsed ||
-      typeof parsed !== 'object' ||
-      Array.isArray(parsed) ||
-      parsed.schemaVersion !== 1 ||
-      !parsed.targets ||
-      typeof parsed.targets !== 'object' ||
-      TARGETS.some(target => typeof parsed.targets[target]?.enabled !== 'boolean')
-    ) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || parsed.schemaVersion !== 1 ||
+        !parsed.targets || typeof parsed.targets !== 'object' ||
+        TARGETS.some(target => typeof parsed.targets[target]?.enabled !== 'boolean')) {
       throw new SyntaxError('struktur/schema konfigurasi tidak valid');
     }
     return normalizeConfig(parsed);
@@ -57,8 +51,7 @@ export async function loadAutoPushConfig({ root = PROJECT_ROOT, create = true } 
       if (create) await saveAutoPushConfig(defaults, { root });
       return defaults;
     }
-    if (!(error instanceof SyntaxError))
-      throw new Error(`Konfigurasi auto-push tidak dapat dibaca (${file}): ${error.message}`);
+    if (!(error instanceof SyntaxError)) throw new Error(`Konfigurasi auto-push tidak dapat dibaca (${file}): ${error.message}`);
 
     // Corrupt configuration must never interrupt Ocha startup or silently
     // re-enable publishing. Quarantine the malformed file and fail closed.
@@ -96,9 +89,7 @@ export async function setAutoPushTargetEnabled(target, enabled, { root = PROJECT
 }
 
 export function normalizeAutoPushTarget(value) {
-  const target = String(value || 'all')
-    .trim()
-    .toLowerCase();
+  const target = String(value || 'all').trim().toLowerCase();
   if (['ocha', 'bot', 'main'].includes(target)) return 'ocha';
   if (['ac', 'nadi', 'artificial-consciousness-component'].includes(target)) return 'ac';
   if (['all', 'dua', 'both', 'semua'].includes(target)) return 'all';

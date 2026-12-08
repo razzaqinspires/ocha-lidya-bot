@@ -15,17 +15,17 @@ The live public repository is `razzaqinspires/ocha-lidya-whatsapp-bot`, branch `
 
 ## Bootstrap/documentation check
 
-| Required item     | Observed path/status                                            | Result                                                                                 |
-| ----------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| AI context        | `.private/project/AI_CONTEXT.md`                                | Present, stale baseline `1.10.50`; updated in this documentation pass                  |
-| AI workflow       | `AI_WORKFLOW.md`                                                | Missing; added as private `.private/project/AI_WORKFLOW.md`                            |
-| README            | `README.md`                                                     | Present; added audit/source/registry navigation                                        |
-| Changelog         | `docs/CHANGE_LOG.md`                                            | Present; no root `CHANGELOG.md`; updated and added root pointer                        |
-| ACIE architecture | `docs/ACIE_ARCHITECTURE.md`, Parts 1–3                          | Present and source cross-checked                                                       |
-| Command registry  | `docs/MENU_AND_COMMAND_REGISTRY.md`                             | Describes live menu source; not a full detailed inventory; added static audit registry |
-| Provider registry | `src/ai/providers.js`, `src/acie/registry/provider-registry.js` | Two different provider systems; documented separately                                  |
-| Serializer        | `src/lib/serializ_simple.js`                                    | Runtime import confirmed; owner-designated private source                              |
-| Database          | `src/core/database.js`                                          | JSONL journal/archive implementation inspected; runtime records not read               |
+| Required item | Observed path/status | Result |
+|---|---|---|
+| AI context | `.private/project/AI_CONTEXT.md` | Present, stale baseline `1.10.50`; updated in this documentation pass |
+| AI workflow | `AI_WORKFLOW.md` | Missing; added as private `.private/project/AI_WORKFLOW.md` |
+| README | `README.md` | Present; added audit/source/registry navigation |
+| Changelog | `docs/CHANGE_LOG.md` | Present; no root `CHANGELOG.md`; updated and added root pointer |
+| ACIE architecture | `docs/ACIE_ARCHITECTURE.md`, Parts 1–3 | Present and source cross-checked |
+| Command registry | `docs/MENU_AND_COMMAND_REGISTRY.md` | Describes live menu source; not a full detailed inventory; added static audit registry |
+| Provider registry | `src/ai/providers.js`, `src/acie/registry/provider-registry.js` | Two different provider systems; documented separately |
+| Serializer | `src/lib/serializ_simple.js` | Runtime import confirmed; owner-designated private source |
+| Database | `src/core/database.js` | JSONL journal/archive implementation inspected; runtime records not read |
 
 ## Actual architecture path
 
@@ -58,17 +58,17 @@ The bot keeps one production chat-generation provider chain. The ACIE contribute
 
 ## Verified implementation matrix
 
-| Domain                | Source-of-truth files                                                            | Verified behavior                                                                                                                                          | Status                                                 |
-| --------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Runtime boot/shutdown | `src/index.js`                                                                   | Initializes DB, ACIE, AI keys, NADI, plugins and socket in explicit sequence; shutdown drains workers and closes runtime                                   | `ANALYZED`                                             |
-| Plugin registry       | `src/core/plugin-loader.js`                                                      | Imports trusted in-tree plugins, atomically refreshes registry, retains prior valid plugin on failed replacement, merges eligible ACIE virtual descriptors | `ANALYZED`                                             |
-| Authorization         | `src/core/dispatcher.js`, `src/core/plugin-execution.js`, `src/core/identity.js` | Verified owner, chat scope, tenant access, cooldown, anti-spam and plugin gates run before execution                                                       | `ANALYZED`                                             |
-| Serializer            | `src/lib/serializ_simple.js`, `src/lib/native-flow-registry.js`                  | Baileys message normalization and native-flow callbacks feed the existing dispatcher                                                                       | `ANALYZED`; private source                             |
-| Persistence           | `src/core/database.js`, `src/ai/user-vault.js`                                   | JSONL journal and archive system; per-user private vault separate from global NADI operational telemetry                                                   | `ANALYZED`; live DB not inspected                      |
-| AI providers          | `src/ai/providers.js`, `src/ai/engine.js`, `src/config.js`                       | Four provider IDs, multiple keys/provider, provider error classification, ordered fallback, bounded deadlines and masked telemetry                         | `ANALYZED`; live health unknown                        |
-| ACIE                  | `src/acie/**`                                                                    | Immutable source intake, heuristic discovery, governance, quarantined providers, isolated runner, virtual command integration                              | `ANALYZED`; active registry/runtime not included       |
-| NADI client           | `src/runtime/nadi-component.js`, `src/runtime/consciousness-runtime.js`          | Pinned external source load, archive guard, loopback client, health polling, restart backoff and graceful stop                                             | `ANALYZED`; external NADI package not locally executed |
-| Telemetry/dashboard   | `src/runtime/kernel-telemetry.js`, `src/runtime/kernel-dashboard.js`             | Aggregate counts/latencies; public dashboard strips message content and identifiers                                                                        | `ANALYZED`; tunnel not probed                          |
+| Domain | Source-of-truth files | Verified behavior | Status |
+|---|---|---|---|
+| Runtime boot/shutdown | `src/index.js` | Initializes DB, ACIE, AI keys, NADI, plugins and socket in explicit sequence; shutdown drains workers and closes runtime | `ANALYZED` |
+| Plugin registry | `src/core/plugin-loader.js` | Imports trusted in-tree plugins, atomically refreshes registry, retains prior valid plugin on failed replacement, merges eligible ACIE virtual descriptors | `ANALYZED` |
+| Authorization | `src/core/dispatcher.js`, `src/core/plugin-execution.js`, `src/core/identity.js` | Verified owner, chat scope, tenant access, cooldown, anti-spam and plugin gates run before execution | `ANALYZED` |
+| Serializer | `src/lib/serializ_simple.js`, `src/lib/native-flow-registry.js` | Baileys message normalization and native-flow callbacks feed the existing dispatcher | `ANALYZED`; private source |
+| Persistence | `src/core/database.js`, `src/ai/user-vault.js` | JSONL journal and archive system; per-user private vault separate from global NADI operational telemetry | `ANALYZED`; live DB not inspected |
+| AI providers | `src/ai/providers.js`, `src/ai/engine.js`, `src/config.js` | Four provider IDs, multiple keys/provider, provider error classification, ordered fallback, bounded deadlines and masked telemetry | `ANALYZED`; live health unknown |
+| ACIE | `src/acie/**` | Immutable source intake, heuristic discovery, governance, quarantined providers, isolated runner, virtual command integration | `ANALYZED`; active registry/runtime not included |
+| NADI client | `src/runtime/nadi-component.js`, `src/runtime/consciousness-runtime.js` | Pinned external source load, archive guard, loopback client, health polling, restart backoff and graceful stop | `ANALYZED`; external NADI package not locally executed |
+| Telemetry/dashboard | `src/runtime/kernel-telemetry.js`, `src/runtime/kernel-dashboard.js` | Aggregate counts/latencies; public dashboard strips message content and identifiers | `ANALYZED`; tunnel not probed |
 
 ## Command and alias audit
 
@@ -99,14 +99,14 @@ Nexora AI provider order defaults to `groq`, `gemini`, `deepseek`, `openai`. Pro
 
 ## Tests and checks
 
-| Check                             | Result                      | Scope                                                                                                                                    |
-| --------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run check`                   | PASS — 275 JavaScript files | Static JS syntax only                                                                                                                    |
+| Check | Result | Scope |
+|---|---|---|
+| `npm run check` | PASS — 275 JavaScript files | Static JS syntax only |
 | Focused ACIE/NADI/telemetry tests | PASS — 36 tests, 0 failures | `acie-runtime-isolation`, `acie-command-engine`, `acie-rizkyrohan-canvas`, `nadi-component`, `consciousness-runtime`, `kernel-telemetry` |
-| Full `npm test`                   | NOT RUN                     | Runtime dependencies and lockfile absent                                                                                                 |
-| Docker/Podman execution           | NOT RUN                     | No reviewed/pinned container runtime was probed                                                                                          |
-| WhatsApp target-host test         | NOT RUN                     | No live socket/session used                                                                                                              |
-| External NADI selftest            | NOT RUN                     | Pinned Python source inspected via GitHub; no local checkout/environment                                                                 |
+| Full `npm test` | NOT RUN | Runtime dependencies and lockfile absent |
+| Docker/Podman execution | NOT RUN | No reviewed/pinned container runtime was probed |
+| WhatsApp target-host test | NOT RUN | No live socket/session used |
+| External NADI selftest | NOT RUN | Pinned Python source inspected via GitHub; no local checkout/environment |
 
 ## Prioritized next changes
 
@@ -127,11 +127,13 @@ Nexora AI provider order defaults to `groq`, `gemini`, `deepseek`, `openai`. Pro
 - New documentation and workflow files: **created in this local working copy only**.
 - Remote branch or commits: **unchanged**.
 
+
 ## Follow-up — private runtime extraction
 
 The four owner-designated modules previously listed as a publication blocker have since been copied byte-identically into `@razzaqventures/ocha-private-runtime` v1.10.51, with source receipts and SHA-256 manifest. The public tree now has three compatibility facades and an optional loader; `src/plugins/owner/message-lab.js` is absent from the public plugin directory. The publication policy and Auto Git Sync now detect exact source fingerprints independent of path. Public-compatible mode and private-runtime mode are documented in [`PRIVATE_RUNTIME_EXTRACTION.md`](PRIVATE_RUNTIME_EXTRACTION.md).
 
 This follow-up is a local migration workspace only. A real Git checkout is still required to reconcile local v1.10.51 against public `main` v1.10.48. The private package has not been installed into a live VPS, full `npm test` has not been run, and a Prettier binary was unavailable in the supplied container; do not infer production activation or a completed Prettier pass.
+
 
 ## Follow-up: Public / Private Runtime Extraction
 

@@ -22,19 +22,12 @@ async function processHasExited(pid) {
   try {
     const raw = await fs.readFile(`/proc/${pid}/stat`, 'utf8');
     const close = raw.lastIndexOf(')');
-    const state = raw
-      .slice(close + 1)
-      .trim()
-      .split(/\s+/)[0];
+    const state = raw.slice(close + 1).trim().split(/\s+/)[0];
     return state === 'Z' || state === 'X';
   } catch (error) {
     if (error.code === 'ENOENT') return true;
-    try {
-      process.kill(pid, 0);
-      return false;
-    } catch (killError) {
-      return killError.code === 'ESRCH';
-    }
+    try { process.kill(pid, 0); return false; }
+    catch (killError) { return killError.code === 'ESRCH'; }
   }
 }
 
@@ -66,26 +59,14 @@ test('local NADI wrapper arms Linux parent-death signal and exits when Ocha pare
     child.stdout.pipe(process.stdout);
     setInterval(() => {}, 1000);
   `;
-  const parent = spawn(process.execPath, ['--input-type=module', '-e', parentSource], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const parent = spawn(process.execPath, ['--input-type=module', '-e', parentSource], { stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
   let errors = '';
   let childPid = null;
-  parent.stdout.setEncoding('utf8').on('data', chunk => {
-    output += chunk;
-  });
-  parent.stderr.setEncoding('utf8').on('data', chunk => {
-    errors += chunk;
-  });
+  parent.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
+  parent.stderr.setEncoding('utf8').on('data', chunk => { errors += chunk; });
   try {
-    const armed = await waitUntil(
-      () =>
-        output.includes('PARENT_GUARD_ARMED') ||
-        output.includes('PARENT_GUARD_UNAVAILABLE') ||
-        parent.exitCode !== null ||
-        parent.signalCode !== null,
-    );
+    const armed = await waitUntil(() => output.includes('PARENT_GUARD_ARMED') || output.includes('PARENT_GUARD_UNAVAILABLE') || parent.exitCode !== null || parent.signalCode !== null);
     if (!armed || output.includes('PARENT_GUARD_UNAVAILABLE')) {
       t.skip(errors || 'Parent-death signal could not be armed on this host');
       return;
@@ -100,9 +81,7 @@ test('local NADI wrapper arms Linux parent-death signal and exits when Ocha pare
   } finally {
     if (parent.exitCode === null && parent.signalCode === null) parent.kill('SIGKILL');
     if (childPid && !(await processHasExited(childPid))) {
-      try {
-        process.kill(childPid, 'SIGKILL');
-      } catch {}
+      try { process.kill(childPid, 'SIGKILL'); } catch {}
     }
   }
 });

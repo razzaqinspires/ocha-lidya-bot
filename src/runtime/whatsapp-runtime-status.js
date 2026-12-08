@@ -21,9 +21,7 @@ export async function writeWhatsAppRuntimeStatus(snapshot, { root = process.cwd(
     await fs.chmod(destination, 0o600);
     const directory = await fs.open(path.dirname(destination), 'r').catch(() => null);
     if (directory) {
-      try {
-        await directory.sync();
-      } catch {}
+      try { await directory.sync(); } catch {}
       await directory.close().catch(() => {});
     }
   } catch (error) {
@@ -37,7 +35,7 @@ export async function writeWhatsAppRuntimeStatus(snapshot, { root = process.cwd(
 export async function readWhatsAppRuntimeStatus({
   root = process.cwd(),
   now = Date.now(),
-  heartbeatMaxAgeMs = WHATSAPP_RUNTIME_HEARTBEAT_MAX_AGE_MS,
+  heartbeatMaxAgeMs = WHATSAPP_RUNTIME_HEARTBEAT_MAX_AGE_MS
 } = {}) {
   const filePath = path.resolve(root, WHATSAPP_RUNTIME_STATUS_RELATIVE_PATH);
   let status;
@@ -51,16 +49,16 @@ export async function readWhatsAppRuntimeStatus({
       identityVerified: false,
       heartbeatFresh: false,
       liveState: error?.code === 'ENOENT' ? 'NOT_STARTED' : 'UNREADABLE',
-      reason: error?.code === 'ENOENT' ? 'runtime_status_missing' : 'runtime_status_unreadable',
+      reason: error?.code === 'ENOENT' ? 'runtime_status_missing' : 'runtime_status_unreadable'
     };
   }
 
   const pid = Number(status?.pid);
   const identityVerified = Boolean(
-    Number.isSafeInteger(pid) &&
-    pid > 1 &&
-    Number.isSafeInteger(status?.processIdentity?.startTicks) &&
-    (await isProcessIdentityVerifiedAlive({ pid, processIdentity: status.processIdentity })),
+    Number.isSafeInteger(pid)
+      && pid > 1
+      && Number.isSafeInteger(status?.processIdentity?.startTicks)
+      && await isProcessIdentityVerifiedAlive({ pid, processIdentity: status.processIdentity })
   );
   const heartbeatAt = Date.parse(status?.updatedAt || '');
   const heartbeatAgeMs = Number.isFinite(heartbeatAt) ? Math.max(0, now - heartbeatAt) : Infinity;
@@ -84,9 +82,7 @@ export async function readWhatsAppRuntimeStatus({
     liveState = 'RECONNECTING';
   } else {
     liveState = 'PROCESS_RUNNING_SOCKET_NOT_OPEN';
-    reason = status.lastDisconnect?.statusCode
-      ? `last_disconnect_${status.lastDisconnect.statusCode}`
-      : 'socket_not_open';
+    reason = status.lastDisconnect?.statusCode ? `last_disconnect_${status.lastDisconnect.statusCode}` : 'socket_not_open';
   }
 
   return {
@@ -97,6 +93,6 @@ export async function readWhatsAppRuntimeStatus({
     heartbeatFresh,
     heartbeatAgeMs: Number.isFinite(heartbeatAgeMs) ? heartbeatAgeMs : null,
     liveState,
-    reason,
+    reason
   };
 }

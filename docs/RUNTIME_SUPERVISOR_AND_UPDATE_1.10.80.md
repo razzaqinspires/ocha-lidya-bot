@@ -57,13 +57,13 @@ The inspected public GitHub `main` was `1.10.61`, while the supplied operator so
 
 ## Modules and contracts
 
-| Component              | Location                            | Responsibility                                                  | Status                                       |
-| ---------------------- | ----------------------------------- | --------------------------------------------------------------- | -------------------------------------------- |
-| Process inspection     | `src/runtime/process-inspection.js` | `/proc`, runtime lock and PM2 inventory                         | Implemented; Linux identity checks           |
-| Supervisor policy      | `src/runtime/supervisor-policy.js`  | Pure state classification; fail-closed decisions                | Implemented and unit tested                  |
-| Update policy          | `src/runtime/update-policy.js`      | Canonical remote, version, dependency and fast-forward gates    | Implemented and unit tested                  |
-| Supervisor CLI         | `scripts/runtime-supervisor.js`     | Read-only check and guarded PM2 start                           | Implemented; host start not live-tested      |
-| Update transaction CLI | `scripts/update-transaction.js`     | Fetch, gate, bundle backup, fast-forward, validate and rollback | Implemented; Git transaction not live-tested |
+| Component | Location | Responsibility | Status |
+|---|---|---|---|
+| Process inspection | `src/runtime/process-inspection.js` | `/proc`, runtime lock and PM2 inventory | Implemented; Linux identity checks |
+| Supervisor policy | `src/runtime/supervisor-policy.js` | Pure state classification; fail-closed decisions | Implemented and unit tested |
+| Update policy | `src/runtime/update-policy.js` | Canonical remote, version, dependency and fast-forward gates | Implemented and unit tested |
+| Supervisor CLI | `scripts/runtime-supervisor.js` | Read-only check and guarded PM2 start | Implemented; host start not live-tested |
+| Update transaction CLI | `scripts/update-transaction.js` | Fetch, gate, bundle backup, fast-forward, validate and rollback | Implemented; Git transaction not live-tested |
 
 No WhatsApp command, alias, plugin descriptor, serializer contract, provider ID, database schema, NADI HTTP route or external API was added.
 

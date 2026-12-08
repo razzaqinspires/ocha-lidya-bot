@@ -1,13 +1,7 @@
 import { parentPort } from 'node:worker_threads';
 
 /** Deterministic, local recommendation scorer. It never receives message text or raw JIDs. */
-export function rankMenuRecommendations({
-  candidates = [],
-  userEvents = [],
-  globalEvents = [],
-  limit = 3,
-  now = Date.now(),
-} = {}) {
+export function rankMenuRecommendations({ candidates = [], userEvents = [], globalEvents = [], limit = 3, now = Date.now() } = {}) {
   const userCounts = new Map();
   const categoryCounts = new Map();
   const globalCounts = new Map();
@@ -35,11 +29,7 @@ export function rankMenuRecommendations({
       const trend = (globalCounts.get(item.name) || 0) / maxGlobal;
       const unusedBoost = own === 0 ? 1.25 : 0;
       const recentPenalty = recentSet.has(item.name) ? 0.65 : 0;
-      const score =
-        Math.round(
-          (Math.log1p(own) * 1.8 + Math.log1p(categoryAffinity) * 1.25 + trend * 2.2 + unusedBoost - recentPenalty) *
-            1000,
-        ) / 1000;
+      const score = Math.round((Math.log1p(own) * 1.8 + Math.log1p(categoryAffinity) * 1.25 + trend * 2.2 + unusedBoost - recentPenalty) * 1000) / 1000;
       return { name: item.name, category: item.category, description: item.description || '', score };
     })
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))

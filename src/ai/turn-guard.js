@@ -34,8 +34,7 @@ export class AIInboundTurnGuard {
       else break;
     }
     const previous = this.seen.get(fingerprint);
-    if (previous && now - previous <= this.ttlMs)
-      return { allowed: false, reason: 'duplicate_content', ageMs: now - previous };
+    if (previous && now - previous <= this.ttlMs) return { allowed: false, reason: 'duplicate_content', ageMs: now - previous };
     this.seen.set(fingerprint, now);
     while (this.seen.size > this.maxEntries) this.seen.delete(this.seen.keys().next().value);
     return { allowed: true, reason: 'new_turn' };

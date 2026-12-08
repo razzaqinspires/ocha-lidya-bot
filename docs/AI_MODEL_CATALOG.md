@@ -22,6 +22,7 @@ Run the bot normally:
 npm start
 ```
 
+
 ## What is and is not automatic
 
 The provider catalogue APIs return model IDs and model metadata, not a universal free-tier flag. Free-tier status is therefore based on checked official pricing/rate-limit documentation and a curated allowlist. The machine automatically discovers models visible to each supplied key every 24 hours and selects the newest preferred model that is both listed by the provider and in the verified free-tier policy. Unknown models are never auto-promoted into free-only routing because doing so could incur a charge. The live model catalogue is autonomous; `.aimodels status` reports newly listed chat models that are not yet classified by the free/paid policy. Free-tier eligibility remains a conservative policy gate and is not guessed from model names or a successful model-list response; new IDs must be verified against official pricing documentation before they can enter free-only routing.
@@ -83,6 +84,7 @@ When every eligible provider fails, the user-facing AI lane remains silent. The 
 - Gemini model/pricing catalogue: https://ai.google.dev/gemini-api/docs/models and https://ai.google.dev/gemini-api/docs/pricing
 - DeepSeek model pricing: https://api-docs.deepseek.com/quick_start/pricing/
 - OpenAI model catalogue: https://developers.openai.com/api/docs/models
+
 
 ## Worker lifecycle hardening — engineering candidate based on v1.10.66
 

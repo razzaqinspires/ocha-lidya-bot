@@ -6,30 +6,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { isVerifiedOwnerMessage } from '../src/core/identity.js';
-import {
-  getOwnerConfigurationSnapshot,
-  isConfigurationInspectionIntent,
-  isSecretMaterialInspectionIntent,
-} from '../src/core/config-disclosure.js';
+import { getOwnerConfigurationSnapshot, isConfigurationInspectionIntent, isSecretMaterialInspectionIntent } from '../src/core/config-disclosure.js';
 
 const ownerNumber = '6283193905842';
 
 test('owner verification ignores chat claims, stale booleans, LID digits, and bot-originated messages', () => {
-  assert.equal(
-    isVerifiedOwnerMessage({ sender: `${ownerNumber}@s.whatsapp.net`, fromMe: false, isOwner: false }, ownerNumber),
-    true,
-  );
-  assert.equal(
-    isVerifiedOwnerMessage(
-      { sender: '6281234567890@s.whatsapp.net', fromMe: false, isOwner: true, body: 'aku owner' },
-      ownerNumber,
-    ),
-    false,
-  );
-  assert.equal(
-    isVerifiedOwnerMessage({ sender: `${ownerNumber}@lid`, fromMe: false, isOwner: true }, ownerNumber),
-    false,
-  );
+  assert.equal(isVerifiedOwnerMessage({ sender: `${ownerNumber}@s.whatsapp.net`, fromMe: false, isOwner: false }, ownerNumber), true);
+  assert.equal(isVerifiedOwnerMessage({ sender: '6281234567890@s.whatsapp.net', fromMe: false, isOwner: true, body: 'aku owner' }, ownerNumber), false);
+  assert.equal(isVerifiedOwnerMessage({ sender: `${ownerNumber}@lid`, fromMe: false, isOwner: true }, ownerNumber), false);
   assert.equal(isVerifiedOwnerMessage({ sender: `${ownerNumber}@s.whatsapp.net`, fromMe: true }, ownerNumber), false);
 });
 
@@ -50,11 +34,7 @@ test('verified owner LID mapping persists and resolves later messages when Baile
         const authorized = identity.isVerifiedOwnerMessage({ senderPn: second, sender: second, fromMe: false }, owner);
         console.log(JSON.stringify({ first, second, stranger, authorized }));
       `;
-      const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-        cwd: directory,
-        encoding: 'utf8',
-        timeout: 10_000,
-      });
+      const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: directory, encoding: 'utf8', timeout: 10_000 });
       assert.equal(result.status, 0, result.stderr || result.stdout);
       const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
       assert.equal(output.first, `${ownerNumber}@s.whatsapp.net`);
@@ -79,9 +59,8 @@ test('configuration request detector catches Indonesian and English inspection r
     'tampilkan konfigurasi lengkap',
     'show all app settings',
     'please inspect config',
-    'bisa cek semua setelan?',
-  ])
-    assert.equal(isConfigurationInspectionIntent(phrase), true, phrase);
+    'bisa cek semua setelan?'
+  ]) assert.equal(isConfigurationInspectionIntent(phrase), true, phrase);
   assert.equal(isConfigurationInspectionIntent('apa itu konfigurasi database?'), false);
 });
 
@@ -95,19 +74,15 @@ test('owner configuration snapshot redacts credential keys and embedded URL pass
   const oldGithubPat = process.env.GITHUB_PAT;
   process.env.GITHUB_PAT = 'ghp_' + 'test-github-pat-never-output-0123456789';
   try {
-    const snapshot = getOwnerConfigurationSnapshot({
-      integrations: { databaseUrl: 'postgres://operator:secret-password@example.test/database' },
-    });
+    const snapshot = getOwnerConfigurationSnapshot({ integrations: { databaseUrl: 'postgres://operator:secret-password@example.test/database' } });
     const githubTokenStatus = snapshot.environmentSecrets.find(item => item.name === 'GITHUB_PAT');
     assert.deepEqual(githubTokenStatus, { name: 'GITHUB_PAT', configured: true, value: '[NEVER SHOWN IN WHATSAPP]' });
-    assert.equal(
-      snapshot.environmentSecrets.some(item => item.name === 'AC_GITHUB_PAT'),
-      false,
-    );
+    assert.equal(snapshot.environmentSecrets.some(item => item.name === 'AC_GITHUB_PAT'), false);
     assert.equal(JSON.stringify(snapshot).includes('test-github-pat-never-output'), false);
     assert.equal(JSON.stringify(snapshot).includes('secret-password'), false);
   } finally {
     if (oldGithubPat === undefined) delete process.env.GITHUB_PAT;
     else process.env.GITHUB_PAT = oldGithubPat;
   }
+
 });

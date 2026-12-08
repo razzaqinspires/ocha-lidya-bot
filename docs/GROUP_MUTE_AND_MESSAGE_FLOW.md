@@ -10,6 +10,7 @@ The group inventory is stored in `data/group-metadata.jsonl`. Per-group mute ove
 
 The response gate is applied only to conversational dispatch. It does not disable message ingestion, group metadata events, or verified contact indexing.
 
+
 ## v1.10.62 persistence hardening
 
 Per-group mute state remains part of the `features.groupMuteOverrides` map in the configuration event store; it is not stored in `group-metadata.jsonl`. The global default remains `features.groupsMuted`. An explicit `false` override means the selected group is active even when the global default is MUTE.

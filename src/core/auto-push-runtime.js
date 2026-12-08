@@ -16,7 +16,7 @@ export async function startAutoPushRuntime({ watch = true } = {}) {
   const config = await loadAutoPushConfig();
   const services = {
     ocha: await startAutoGitSync({ enabled: config.targets.ocha.enabled, watch }),
-    ac: await startAcAutoGitSync({ enabled: config.targets.ac.enabled, watch }),
+    ac: await startAcAutoGitSync({ enabled: config.targets.ac.enabled, watch })
   };
 
   runtime = {
@@ -25,11 +25,7 @@ export async function startAutoPushRuntime({ watch = true } = {}) {
       const result = {};
       for (const name of selected) {
         const status = await services[name].getStatus();
-        result[name] = {
-          ...status,
-          configuredEnabled: config.targets[name].enabled,
-          enabled: status.ready === true && status.enabled === true && config.targets[name].enabled,
-        };
+        result[name] = { ...status, configuredEnabled: config.targets[name].enabled, enabled: status.ready === true && status.enabled === true && config.targets[name].enabled };
       }
       return result;
     },
@@ -77,7 +73,7 @@ export async function startAutoPushRuntime({ watch = true } = {}) {
     async close() {
       await Promise.allSettled(Object.values(services).map(service => service.close?.()));
       if (runtime === this) runtime = null;
-    },
+    }
   };
   return runtime;
 }

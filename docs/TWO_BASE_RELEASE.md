@@ -51,6 +51,7 @@ For Ocha v1.10.61, the local Llama final fallback uses Ollama. Startup preflight
 
 The AC component archive remains independent. No private Ocha serializer/helper source is copied into the AC component base.
 
+
 ## Current Traffic Guard diagnostics release — Ocha v1.10.74 / AC v2.1.2
 
 Ocha v1.10.74 adds Owner-private traffic diagnostics and history, structured pause provenance, backward-compatible state reading, and explicit audit events for rate-limit cooldown expiry. The existing `.guard` command descriptor and aliases are unchanged. AC v2.1.2 Python source and NADI HTTP API v1 remain unchanged; only `compatibleOchaVersion` advances to 1.10.74.
@@ -74,6 +75,7 @@ Ocha v1.10.71 adds stable WebSocket pairing readiness, bounded 428 retry, 401-on
 ## Dual Git publication
 
 Ocha startup can monitor and publish both roots using the same `GITHUB_PAT`: Ocha itself to `razzaqinspires/ocha-lidya-whatsapp-bot` and the sibling AC source to `razzaqinspires/artificial-consciousness-component`. Each repository has its own `.git` root and independent index. Run `npm run ac:git:setup` from Ocha once the sibling AC directory exists; it validates the remote and preserves a backup before initializing the independent checkout, then restart Ocha. The owner-private `.autopush` control is hidden from menus. See [`AUTO_PUSH_TWO_REPOSITORIES.md`](AUTO_PUSH_TWO_REPOSITORIES.md).
+
 
 ## Current menu/runtime pairing — Ocha v1.10.63 / AC v2.1.2
 

@@ -17,16 +17,14 @@ async function freePort() {
     server.listen(0, '127.0.0.1', resolve);
   });
   const port = server.address().port;
-  await new Promise((resolve, reject) => server.close(error => (error ? reject(error) : resolve())));
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
   return port;
 }
 
 function findPython() {
   const candidates = process.env.OCHA_PYTHON_BIN
     ? [process.env.OCHA_PYTHON_BIN]
-    : process.platform === 'win32'
-      ? ['py', 'python']
-      : ['python3', 'python'];
+    : (process.platform === 'win32' ? ['py', 'python'] : ['python3', 'python']);
   for (const candidate of candidates) {
     const result = spawnSync(candidate, ['--version'], { encoding: 'utf8', timeout: 5000 });
     if (result.status === 0) return candidate;
@@ -102,16 +100,12 @@ test('Ocha NADI client connects to the separate AC component over loopback HTTP 
       OCHA_NADI_SOURCE_DIR: componentRoot,
       OCHA_NADI_DATA_DIR: dataDir,
       OCHA_NADI_PORT: String(port),
-      OCHA_AC_HEARTBEAT_MS: '250',
+      OCHA_AC_HEARTBEAT_MS: '250'
     };
     delete env.OCHA_NADI_BASE_URL;
     delete env.OCHA_NADI_API_TOKEN;
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', program], {
-      cwd: root,
-      env,
-      encoding: 'utf8',
-      timeout: 35_000,
-      maxBuffer: 2 * 1024 * 1024,
+      cwd: root, env, encoding: 'utf8', timeout: 35_000, maxBuffer: 2 * 1024 * 1024
     });
     assert.equal(result.status, 0, `${result.stderr || ''}\n${result.stdout || ''}`);
     const outcome = result.stdout.split(/\r?\n/).find(line => line.startsWith('{"ready"'));

@@ -36,8 +36,7 @@ test('Premium Website Builder enforces package slots and feature-credit costs', 
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
       cwd: temp,
       env: { ...process.env, OCHA_ROO_ROOT: path.join(temp, 'data', 'roo'), OCHA_ROO_MASTER_KEY: 'c'.repeat(64) },
-      encoding: 'utf8',
-      timeout: 30_000,
+      encoding: 'utf8', timeout: 30_000
     });
     assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   } finally {

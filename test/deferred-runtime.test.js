@@ -9,11 +9,8 @@ test('deferred runtime does not start until explicitly requested and forwards li
     return {
       pause: reason => calls.push(`pause:${reason}`),
       resume: reason => calls.push(`resume:${reason}`),
-      flush: async reason => {
-        calls.push(`flush:${reason}`);
-        return { ok: true };
-      },
-      close: async () => calls.push('close'),
+      flush: async reason => { calls.push(`flush:${reason}`); return { ok: true }; },
+      close: async () => calls.push('close')
     };
   });
 
@@ -33,10 +30,7 @@ test('deferred runtime does not start until explicitly requested and forwards li
 
 test('deferred runtime close before startup prevents optional service initialization', async () => {
   let started = false;
-  const deferred = createDeferredRuntime(async () => {
-    started = true;
-    return {};
-  });
+  const deferred = createDeferredRuntime(async () => { started = true; return {}; });
   await deferred.close();
   assert.equal(await deferred.start(), null);
   assert.equal(started, false);

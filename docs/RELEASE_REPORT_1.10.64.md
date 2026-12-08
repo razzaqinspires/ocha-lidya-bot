@@ -68,10 +68,10 @@ Verify recipient/account details in the existing payment registry before enablin
 
 The final paired release artifacts were rebuilt from the audited working tree into `ocha-lidya-v1.10.64-release-audited/` and extracted again into a clean verification directory.
 
-| Artifact                                        | Files |            Size | SHA-256                                                            |
-| ----------------------------------------------- | ----: | --------------: | ------------------------------------------------------------------ |
-| `ocha-lidya-bot-v1.10.64-operator.zip`          |   555 | 2,156,667 bytes | `22a1492619d2f1956ceaa2b93a61a3d0b4b84871d7218fd54e23c859742a5aea` |
-| `artificial-consciousness-component-v2.1.2.zip` |    35 |    69,937 bytes | `edc0ffdd70a6ad0b1551bc2cb356949c479691b9a95a08827c69ef59f2a0401e` |
+| Artifact | Files | Size | SHA-256 |
+|---|---:|---:|---|
+| `ocha-lidya-bot-v1.10.64-operator.zip` | 555 | 2,156,667 bytes | `22a1492619d2f1956ceaa2b93a61a3d0b4b84871d7218fd54e23c859742a5aea` |
+| `artificial-consciousness-component-v2.1.2.zip` | 35 | 69,937 bytes | `edc0ffdd70a6ad0b1551bc2cb356949c479691b9a95a08827c69ef59f2a0401e` |
 
 Both ZIP archives passed integrity checks, their SHA-256 hashes match the generated release manifest, and their extracted file counts match the manifest. The extracted Ocha bundle passed syntax validation (336 JavaScript files), documentation/link validation (118 Markdown files), private-runtime integrity verification (4/4 immutable modules), strict environment inventory freshness validation, and the full Node test run (456 total, 455 passed, 0 failed, 1 skipped). The skipped test explicitly requires the Baileys peer dependency, which is not installed in the clean source bundle. The extracted AC bundle passed Python compilation, `selftest.py` (8/8), isolation/bridge checks (5/5), and extended tests (10/10).
 

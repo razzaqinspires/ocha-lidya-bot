@@ -58,6 +58,7 @@ Automatic monitoring runs only while the Node.js process is alive. The bot start
 
 Do not raise `fs.inotify.max_user_watches` as the first fix for `ENOSPC`. The primary fix is to avoid watching Baileys auth state: `sessions/` contains one file per Signal pre-key/session and can grow over time. The watcher policy excludes it before traversal. If `ENOSPC` still occurs after upgrading, inspect other processes' watcher usage and only then consider raising the host's inotify limit. On watcher exhaustion, Ocha logs one compact error and closes the failed watcher instead of producing an error storm.
 
+
 ## v1.10.50 publication firewall
 
 The public repository is retained, but the following locally maintained source modules are explicitly excluded from future publication: `src/lib/helpers.js`, `src/lib/freply.js`, `src/lib/serializ_simple.js`, and `src/plugins/owner/message-lab.js`. They are also excluded from recursive watching. The publication policy additionally blocks private instruction files, private-key files, credentials/secrets directories, and local release staging.
@@ -73,6 +74,7 @@ These four files were already tracked in prior public versions. `.gitignore` and
 ### Private rules and credentials
 
 Project instructions, `ADDITIONAL_INSTRUCTIONS.*`, local private-core key files, `.env`, credentials, and private staging directories are excluded. Do not place private operating rules in README, public docs, package metadata, or public test fixtures. `.env.example` may contain placeholders only.
+
 
 ## Publication pipeline map
 
@@ -98,14 +100,14 @@ flowchart TD
 
 ## Source/function map
 
-| Component               | Source                                                         | Responsibility                                                                                 | Tests                                                                         |
-| ----------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Publication policy      | `src/core/publication-policy.js`                               | Private path rules, secret pattern scan, eligible-path classification                          | `test/publication-policy.test.js`                                             |
-| Auto Git Sync           | `src/core/auto-git-sync.js`                                    | Watch, format, scan, stage, commit, reconcile and push                                         | Existing runtime integration; manual audit via `scripts/publication-audit.js` |
-| Git pull service        | `src/core/git-pull-update.js`                                  | Fixed remote/branch preflight, askpass, clean-tree check, ff-only pull, post-pull verification | `test/git-pull-update.test.js`                                                |
-| Maintenance coordinator | `src/core/git-sync-policy.js`, `src/core/auto-push-runtime.js` | Lock and drain both publication lanes; release without push-back after success                 | `test/git-sync-policy.test.js`, `test/git-pull-update.test.js`                |
-| Watch policy            | `src/core/watch-policy.js`                                     | Prevent watcher traversal into private/runtime paths                                           | `test/watch-policy.test.js`                                                   |
-| Publication audit CLI   | `scripts/publication-audit.js`                                 | Inventory local files and scan publishable text for credential patterns                        | Run `npm run security:publication`                                            |
+| Component | Source | Responsibility | Tests |
+|---|---|---|---|
+| Publication policy | `src/core/publication-policy.js` | Private path rules, secret pattern scan, eligible-path classification | `test/publication-policy.test.js` |
+| Auto Git Sync | `src/core/auto-git-sync.js` | Watch, format, scan, stage, commit, reconcile and push | Existing runtime integration; manual audit via `scripts/publication-audit.js` |
+| Git pull service | `src/core/git-pull-update.js` | Fixed remote/branch preflight, askpass, clean-tree check, ff-only pull, post-pull verification | `test/git-pull-update.test.js` |
+| Maintenance coordinator | `src/core/git-sync-policy.js`, `src/core/auto-push-runtime.js` | Lock and drain both publication lanes; release without push-back after success | `test/git-sync-policy.test.js`, `test/git-pull-update.test.js` |
+| Watch policy | `src/core/watch-policy.js` | Prevent watcher traversal into private/runtime paths | `test/watch-policy.test.js` |
+| Publication audit CLI | `scripts/publication-audit.js` | Inventory local files and scan publishable text for credential patterns | Run `npm run security:publication` |
 
 ## v1.10.57 dual-repository extension
 

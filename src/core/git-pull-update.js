@@ -35,7 +35,7 @@ function runGit(args, { cwd = PROJECT_ROOT, env = process.env, timeoutMs = 20_00
       cwd,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
+      windowsHide: true
     });
     let stdout = '';
     let stderr = '';
@@ -53,24 +53,16 @@ function runGit(args, { cwd = PROJECT_ROOT, env = process.env, timeoutMs = 20_00
       if (error) reject(error);
       else resolve(result);
     };
-    child.stdout.setEncoding('utf8').on('data', chunk => {
-      stdout = capOutput(stdout, chunk);
-    });
-    child.stderr.setEncoding('utf8').on('data', chunk => {
-      stderr = capOutput(stderr, chunk);
-    });
+    child.stdout.setEncoding('utf8').on('data', chunk => { stdout = capOutput(stdout, chunk); });
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr = capOutput(stderr, chunk); });
     child.once('error', error => finish(error));
     child.once('close', code => finish(null, { code: code ?? 1, stdout, stderr, timedOut: timeoutTriggered }));
     if (Number(timeoutMs) > 0) {
       timer = setTimeout(() => {
         timeoutTriggered = true;
-        try {
-          child.kill('SIGTERM');
-        } catch {}
+        try { child.kill('SIGTERM'); } catch {}
         forceKillTimer = setTimeout(() => {
-          try {
-            child.kill('SIGKILL');
-          } catch {}
+          try { child.kill('SIGKILL'); } catch {}
           // If the OS never confirms process closure, keep the maintenance lock
           // rather than allowing a possible concurrent Git writer to resume.
           unknownStateTimer = setTimeout(() => {
@@ -87,18 +79,11 @@ function runGit(args, { cwd = PROJECT_ROOT, env = process.env, timeoutMs = 20_00
 }
 
 function normalizeRemote(value) {
-  return String(value || '')
-    .trim()
-    .replace(/\.git$/i, '')
-    .replace(/\/$/, '')
-    .toLowerCase();
+  return String(value || '').trim().replace(/\.git$/i, '').replace(/\/$/, '').toLowerCase();
 }
 
 async function createAskPass(token) {
-  const file = path.join(
-    os.tmpdir(),
-    `ocha-git-pull-askpass-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.sh`,
-  );
+  const file = path.join(os.tmpdir(), `ocha-git-pull-askpass-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.sh`);
   const script = [
     '#!/bin/sh',
     'case "$1" in',
@@ -106,7 +91,7 @@ async function createAskPass(token) {
     '  *Password*) printf "%s\\n" "$GITHUB_PAT" ;;',
     '  *) exit 1 ;;',
     'esac',
-    '',
+    ''
   ].join('\n');
   await fs.writeFile(file, script, { mode: 0o700, flag: 'wx' });
   await fs.chmod(file, 0o700).catch(() => {});
@@ -118,8 +103,8 @@ async function createAskPass(token) {
       GIT_ASKPASS: file,
       GIT_ASKPASS_REQUIRE: 'force',
       GIT_TERMINAL_PROMPT: '0',
-      GIT_PAGER: 'cat',
-    },
+      GIT_PAGER: 'cat'
+    }
   };
 }
 
@@ -135,11 +120,7 @@ async function readPackageVersion(root) {
 function classifyPullError(result, error) {
   if (error?.code === 'ETIMEDOUT') return 'github_remote_timeout';
   const stderr = String(result?.stderr || error?.stderr || '');
-  if (
-    /not possible to fast-forward|cannot fast-forward|divergent branches|would be overwritten by merge|local changes to the following files/i.test(
-      stderr,
-    )
-  ) {
+  if (/not possible to fast-forward|cannot fast-forward|divergent branches|would be overwritten by merge|local changes to the following files/i.test(stderr)) {
     return 'git_pull_non_fast_forward_or_local_conflict';
   }
   const auth = classifyGitAccessFailure(stderr, error);
@@ -169,7 +150,7 @@ export function createOchaGitPullService({
   sourceWatcherLockProvider = acquireSourceWatcherLock,
   runCommand = runGit,
   askPassFactory = createAskPass,
-  drainTimeoutMs = SYNC_DRAIN_TIMEOUT_MS,
+  drainTimeoutMs = SYNC_DRAIN_TIMEOUT_MS
 } = {}) {
   const projectRoot = path.resolve(root);
   let inFlight = false;
@@ -211,11 +192,7 @@ export function createOchaGitPullService({
       if (!token) return { ok: false, reason: 'github_pat_missing' };
 
       runtime = await runtimeProvider();
-      if (
-        !runtime ||
-        typeof runtime.pauseForRemoteUpdate !== 'function' ||
-        typeof runtime.resumeAfterRemoteUpdate !== 'function'
-      ) {
+      if (!runtime || typeof runtime.pauseForRemoteUpdate !== 'function' || typeof runtime.resumeAfterRemoteUpdate !== 'function') {
         return { ok: false, reason: 'auto_push_runtime_not_ready' };
       }
 
@@ -226,11 +203,7 @@ export function createOchaGitPullService({
       // already pending/flushing, abort before touching either Git lane.
       const watcherLock = await sourceWatcherLockProvider('Owner .gitpull');
       if (!watcherLock?.ok || typeof watcherLock.release !== 'function') {
-        return {
-          ok: false,
-          reason: watcherLock?.reason || 'source_watcher_not_ready',
-          pendingSourceFiles: watcherLock?.pendingFiles ?? null,
-        };
+        return { ok: false, reason: watcherLock?.reason || 'source_watcher_not_ready', pendingSourceFiles: watcherLock?.pendingFiles ?? null };
       }
       sourceWatcherLease = watcherLock;
 
@@ -246,7 +219,7 @@ export function createOchaGitPullService({
           ok: false,
           reason: 'dirty_worktree',
           dirtyPathCount: worktree.paths.length,
-          dirtyPaths: worktree.paths.slice(0, 8),
+          dirtyPaths: worktree.paths.slice(0, 8)
         };
       }
 
@@ -257,14 +230,19 @@ export function createOchaGitPullService({
 
       askPass = await askPassFactory(token);
       pullCommandStarted = true;
-      const result = await runCommand(
-        ['-c', 'credential.helper=', 'pull', '--ff-only', '--no-rebase', '--no-autostash', 'origin', branch],
-        {
-          cwd: projectRoot,
-          env: askPass.env,
-          timeoutMs: GIT_PULL_TIMEOUT_MS,
-        },
-      );
+      const result = await runCommand([
+        '-c', 'credential.helper=',
+        'pull',
+        '--ff-only',
+        '--no-rebase',
+        '--no-autostash',
+        'origin',
+        branch
+      ], {
+        cwd: projectRoot,
+        env: askPass.env,
+        timeoutMs: GIT_PULL_TIMEOUT_MS
+      });
       if (result.timedOut) {
         // The Git process has closed (runGit only returns a timedOut result after
         // the close event), so inspect the resulting checkout instead of guessing
@@ -275,7 +253,7 @@ export function createOchaGitPullService({
         try {
           const [afterTimeout, timeoutWorktree] = await Promise.all([
             runCommand(['rev-parse', 'HEAD'], { cwd: projectRoot }),
-            readWorktree(),
+            readWorktree()
           ]);
           if (afterTimeout.code === 0 && /^[a-f0-9]{40,64}$/i.test(afterTimeout.stdout.trim())) {
             currentCommit = afterTimeout.stdout.trim().slice(0, 12);
@@ -288,7 +266,7 @@ export function createOchaGitPullService({
           reason: 'github_remote_timeout',
           remoteUpdated,
           currentCommit,
-          workingTreeClean,
+          workingTreeClean
         };
       }
       if (result.code !== 0) {
@@ -301,21 +279,18 @@ export function createOchaGitPullService({
       }
       const beforeHead = before.stdout.trim();
       const afterHead = after.stdout.trim();
-      const changed =
-        beforeHead === afterHead
-          ? { commitCount: 0, files: [] }
-          : await (async () => {
-              const [count, names] = await Promise.all([
-                runCommand(['rev-list', '--count', `${beforeHead}..${afterHead}`], { cwd: projectRoot }),
-                runCommand(['diff', '--name-only', '--no-renames', `${beforeHead}..${afterHead}`], {
-                  cwd: projectRoot,
-                }),
-              ]);
-              return {
-                commitCount: count.code === 0 ? Number.parseInt(count.stdout.trim(), 10) || 0 : null,
-                files: names.code === 0 ? [...new Set(names.stdout.split(/\r?\n/).filter(Boolean))] : [],
-              };
-            })();
+      const changed = beforeHead === afterHead
+        ? { commitCount: 0, files: [] }
+        : await (async () => {
+            const [count, names] = await Promise.all([
+              runCommand(['rev-list', '--count', `${beforeHead}..${afterHead}`], { cwd: projectRoot }),
+              runCommand(['diff', '--name-only', '--no-renames', `${beforeHead}..${afterHead}`], { cwd: projectRoot })
+            ]);
+            return {
+              commitCount: count.code === 0 ? Number.parseInt(count.stdout.trim(), 10) || 0 : null,
+              files: names.code === 0 ? [...new Set(names.stdout.split(/\r?\n/).filter(Boolean))] : []
+            };
+          })();
 
       const finalWorktree = await readWorktree();
       if (!finalWorktree.ok || finalWorktree.paths.length) {
@@ -323,7 +298,7 @@ export function createOchaGitPullService({
           ok: false,
           reason: 'post_pull_worktree_not_clean',
           remoteUpdated: true,
-          dirtyPathCount: finalWorktree.paths?.length ?? null,
+          dirtyPathCount: finalWorktree.paths?.length ?? null
         };
       }
 
@@ -340,12 +315,8 @@ export function createOchaGitPullService({
         moreChangedFiles: Math.max(0, changed.files.length - 12),
         version,
         upToDate: beforeHead === afterHead,
-        dependenciesChanged: changed.files.some(file =>
-          ['package.json', 'package-lock.json', 'npm-shrinkwrap.json'].includes(file),
-        ),
-        output: String(result.stdout || result.stderr || '')
-          .trim()
-          .slice(0, 1200),
+        dependenciesChanged: changed.files.some(file => ['package.json', 'package-lock.json', 'npm-shrinkwrap.json'].includes(file)),
+        output: String(result.stdout || result.stderr || '').trim().slice(0, 1200)
       };
     } catch (error) {
       preserveMaintenanceLock = Boolean(error?.processMayStillBeRunning);
@@ -361,9 +332,7 @@ export function createOchaGitPullService({
         } catch {}
       }
       if (sourceWatcherLease && !preserveMaintenanceLock) {
-        try {
-          sourceWatcherLease.release();
-        } catch {}
+        try { sourceWatcherLease.release(); } catch {}
       }
       inFlight = false;
     }
@@ -375,9 +344,7 @@ export function createOchaGitPullService({
     const [head, worktree, statuses] = await Promise.all([
       runCommand(['rev-parse', '--short=12', 'HEAD'], { cwd: projectRoot }),
       readWorktree(),
-      Promise.resolve(runtimeProvider())
-        .then(runtime => runtime?.getStatus?.('all') || null)
-        .catch(() => null),
+      Promise.resolve(runtimeProvider()).then(runtime => runtime?.getStatus?.('all') || null).catch(() => null)
     ]);
     return {
       ok: head.code === 0 && worktree.ok,
@@ -386,7 +353,7 @@ export function createOchaGitPullService({
       commit: head.code === 0 ? head.stdout.trim() : null,
       clean: worktree.ok ? worktree.paths.length === 0 : false,
       dirtyPathCount: worktree.paths?.length ?? null,
-      autoPush: statuses,
+      autoPush: statuses
     };
   }
 
@@ -403,8 +370,4 @@ export async function getOchaGitPullStatus() {
   return defaultService.status();
 }
 
-export const OCHA_GIT_PULL_TARGET = Object.freeze({
-  repository: OCHA_REPOSITORY,
-  remote: OCHA_REMOTE,
-  branch: OCHA_BRANCH,
-});
+export const OCHA_GIT_PULL_TARGET = Object.freeze({ repository: OCHA_REPOSITORY, remote: OCHA_REMOTE, branch: OCHA_BRANCH });

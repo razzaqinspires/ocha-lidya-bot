@@ -10,30 +10,19 @@ import {
   quarantineWhatsAppAuthDirectory,
   shouldRecoverRejectedWhatsAppAuth,
   waitForWhatsAppWebSocketOpen,
-  waitForWhatsAppWebSocketStable,
+  waitForWhatsAppWebSocketStable
 } from '../src/core/whatsapp-auth-recovery.js';
 
 test('only explicit logged-out 401 allows one auth-state recovery', () => {
   assert.equal(shouldRecoverRejectedWhatsAppAuth({ code: 401, recoveryUsed: false }), true);
   assert.equal(shouldRecoverRejectedWhatsAppAuth({ code: 401, recoveryUsed: true }), false);
   for (const code of [403, 405, 408, 411, 428, 440, 500, 503]) {
-    assert.equal(
-      shouldRecoverRejectedWhatsAppAuth({ code, recoveryUsed: false }),
-      false,
-      `status ${code} must preserve auth`,
-    );
+    assert.equal(shouldRecoverRejectedWhatsAppAuth({ code, recoveryUsed: false }), false, `status ${code} must preserve auth`);
   }
 });
 
 test('registered state uses creds.registered, not the provisional creds.me set by pairing-code flow', () => {
-  assert.equal(
-    isWhatsAppCredentialsRegistered({
-      registered: false,
-      me: { id: '628123456789@s.whatsapp.net' },
-      pairingCode: 'ABC12345',
-    }),
-    false,
-  );
+  assert.equal(isWhatsAppCredentialsRegistered({ registered: false, me: { id: '628123456789@s.whatsapp.net' }, pairingCode: 'ABC12345' }), false);
   assert.equal(isWhatsAppCredentialsRegistered({ registered: true, me: { id: '628123456789@s.whatsapp.net' } }), true);
   assert.equal(isWhatsAppCredentialsRegistered({ me: { id: '628123456789@s.whatsapp.net' } }), false);
 });
@@ -44,7 +33,7 @@ test('pairing artifacts from a failed unregistered request are cleared without t
     me: { id: '628123456789@s.whatsapp.net', name: '~' },
     pairingCode: 'ABCD1234',
     noiseKey: { public: Buffer.from('public-key') },
-    signedIdentityKey: { public: Buffer.from('identity-key') },
+    signedIdentityKey: { public: Buffer.from('identity-key') }
   };
   assert.equal(clearUncommittedPairingArtifacts(creds, '628123456789'), true);
   assert.equal('me' in creds, false);
@@ -68,26 +57,17 @@ test('pairing waits for actual WebSocket OPEN instead of the early connecting ev
     pollIntervalMs: 10,
     pause: async () => {
       checks += 1;
-      if (checks === 2) {
-        sock.ws.isOpen = true;
-        sock.ws.readyState = 1;
-      }
-    },
+      if (checks === 2) { sock.ws.isOpen = true; sock.ws.readyState = 1; }
+    }
   });
   assert.equal(result.ready, true);
   assert.equal(isWhatsAppWebSocketOpen(sock), true);
 });
 
 test('pairing readiness aborts when socket closes or is replaced', async () => {
-  const closed = await waitForWhatsAppWebSocketOpen(
-    { ws: { isOpen: false, isClosing: true, readyState: 2 } },
-    { timeoutMs: 50 },
-  );
+  const closed = await waitForWhatsAppWebSocketOpen({ ws: { isOpen: false, isClosing: true, readyState: 2 } }, { timeoutMs: 50 });
   assert.deepEqual(closed, { ready: false, reason: 'websocket_closed' });
-  const replaced = await waitForWhatsAppWebSocketOpen(
-    { ws: { isOpen: false, readyState: 0 } },
-    { timeoutMs: 50, isCurrent: () => false },
-  );
+  const replaced = await waitForWhatsAppWebSocketOpen({ ws: { isOpen: false, readyState: 0 } }, { timeoutMs: 50, isCurrent: () => false });
   assert.deepEqual(replaced, { ready: false, reason: 'socket_replaced' });
 });
 
@@ -100,30 +80,14 @@ test('401 quarantines the complete auth directory, preserves backup, and enforce
     await fs.writeFile(path.join(authDir, 'creds.json'), '{"registered":true}');
     await fs.writeFile(path.join(authDir, 'keys', 'sender-key.json'), '{"key":"keep"}');
 
-    const first = await quarantineWhatsAppAuthDirectory({
-      authDir,
-      ledgerPath,
-      allowedRoot: root,
-      statusCode: 401,
-      now: () => 1_800_000_000_000,
-      processId: 7,
-      cooldownMs: 60_000,
-    });
+    const first = await quarantineWhatsAppAuthDirectory({ authDir, ledgerPath, allowedRoot: root, statusCode: 401, now: () => 1_800_000_000_000, processId: 7, cooldownMs: 60_000 });
     assert.equal(first.quarantined, true);
     assert.equal(await fs.readFile(path.join(first.backupDir, 'creds.json'), 'utf8'), '{"registered":true}');
     assert.equal(await fs.readFile(path.join(first.backupDir, 'keys', 'sender-key.json'), 'utf8'), '{"key":"keep"}');
     await assert.rejects(fs.access(path.join(authDir, 'creds.json')));
     assert.equal((await fs.stat(authDir)).isDirectory(), true);
 
-    const second = await quarantineWhatsAppAuthDirectory({
-      authDir,
-      ledgerPath,
-      allowedRoot: root,
-      statusCode: 401,
-      now: () => 1_800_000_030_000,
-      processId: 7,
-      cooldownMs: 60_000,
-    });
+    const second = await quarantineWhatsAppAuthDirectory({ authDir, ledgerPath, allowedRoot: root, statusCode: 401, now: () => 1_800_000_030_000, processId: 7, cooldownMs: 60_000 });
     assert.equal(second.quarantined, false);
     assert.equal(second.reason, 'recovery_cooldown_active');
     assert.equal(await fs.readdir(authDir).then(items => items.length), 0);
@@ -150,19 +114,15 @@ test('405 and 428 never quarantine auth files even with a Connection Failure mes
   }
 });
 
+
 test('pairing requires a stable WebSocket OPEN window and aborts if it closes during settling', async () => {
   let clock = 0;
   let checks = 0;
   const sock = { ws: { isOpen: true, readyState: 1 } };
   const ready = await waitForWhatsAppWebSocketStable(sock, {
-    timeoutMs: 8000,
-    stableMs: 5000,
-    pollIntervalMs: 1000,
+    timeoutMs: 8000, stableMs: 5000, pollIntervalMs: 1000,
     now: () => clock,
-    pause: async ms => {
-      clock += ms;
-      checks += 1;
-    },
+    pause: async ms => { clock += ms; checks += 1; }
   });
   assert.equal(ready.ready, true);
   assert.equal(ready.stableForMs, 5000);
@@ -171,22 +131,15 @@ test('pairing requires a stable WebSocket OPEN window and aborts if it closes du
   clock = 0;
   checks = 0;
   const unstable = await waitForWhatsAppWebSocketStable(sock, {
-    timeoutMs: 8000,
-    stableMs: 5000,
-    pollIntervalMs: 1000,
+    timeoutMs: 8000, stableMs: 5000, pollIntervalMs: 1000,
     now: () => clock,
     pause: async ms => {
-      clock += ms;
-      checks += 1;
-      if (checks === 2) {
-        sock.ws.isOpen = false;
-        sock.ws.readyState = 3;
-      }
-    },
+      clock += ms; checks += 1;
+      if (checks === 2) { sock.ws.isOpen = false; sock.ws.readyState = 3; }
+    }
   });
   assert.deepEqual(unstable, { ready: false, reason: 'websocket_closed' });
-  sock.ws.isOpen = true;
-  sock.ws.readyState = 1;
+  sock.ws.isOpen = true; sock.ws.readyState = 1;
 });
 
 test('auth quarantine rejects paths outside the configured application root', async () => {
@@ -195,19 +148,15 @@ test('auth quarantine rejects paths outside the configured application root', as
   try {
     await fs.mkdir(path.join(outside, 'session'), { recursive: true });
     await assert.rejects(
-      quarantineWhatsAppAuthDirectory({
-        authDir: path.join(outside, 'session'),
-        ledgerPath: path.join(root, 'ledger.json'),
-        allowedRoot: root,
-        statusCode: 401,
-      }),
-      /outside the allowed application directory/,
+      quarantineWhatsAppAuthDirectory({ authDir: path.join(outside, 'session'), ledgerPath: path.join(root, 'ledger.json'), allowedRoot: root, statusCode: 401 }),
+      /outside the allowed application directory/
     );
   } finally {
     await fs.rm(root, { recursive: true, force: true });
     await fs.rm(outside, { recursive: true, force: true });
   }
 });
+
 
 test('auth quarantine rejects parent-directory symlinks that escape the application root', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-auth-symlink-root-'));
@@ -220,9 +169,9 @@ test('auth quarantine rejects parent-directory symlinks that escape the applicat
         authDir: path.join(root, 'linked', 'session'),
         ledgerPath: path.join(root, 'data', 'ledger.json'),
         allowedRoot: root,
-        statusCode: 401,
+        statusCode: 401
       }),
-      /parent symlink outside/,
+      /parent symlink outside/
     );
   } finally {
     await fs.rm(root, { recursive: true, force: true });

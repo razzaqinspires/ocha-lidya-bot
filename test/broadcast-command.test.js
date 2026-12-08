@@ -9,18 +9,7 @@ test('broadcast remains registered but fails closed until explicit recipient opt
   assert.deepEqual(plugin.aliases, ['bc']);
   assert.equal(plugin.privateOnly, true);
   assert.equal(plugin.premiumOnly, true);
-  await plugin.execute({
-    m: {
-      reply: async text => {
-        replyText = text;
-      },
-    },
-    sock: {
-      sendMessage: async () => {
-        sent += 1;
-      },
-    },
-  });
+  await plugin.execute({ m: { reply: async text => { replyText = text; } }, sock: { sendMessage: async () => { sent += 1; } } });
   assert.match(replyText, /opt-in/i);
   assert.equal(sent, 0);
 });

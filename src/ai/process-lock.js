@@ -7,10 +7,7 @@ const LOCK_SCHEMA_VERSION = 1;
 function parseProcStat(value) {
   const close = value.lastIndexOf(')');
   if (close < 0) return null;
-  const fields = value
-    .slice(close + 1)
-    .trim()
-    .split(/\s+/);
+  const fields = value.slice(close + 1).trim().split(/\s+/);
   const startTicks = Number(fields[19]); // /proc/<pid>/stat field 22 (starttime).
   return Number.isSafeInteger(startTicks) && startTicks >= 0 ? startTicks : null;
 }
@@ -21,7 +18,7 @@ export async function readProcessIdentity(pid = process.pid) {
   try {
     const [stat, commandLine] = await Promise.all([
       fs.readFile(`/proc/${normalizedPid}/stat`, 'utf8'),
-      fs.readFile(`/proc/${normalizedPid}/cmdline`, 'utf8'),
+      fs.readFile(`/proc/${normalizedPid}/cmdline`, 'utf8')
     ]);
     const startTicks = parseProcStat(stat);
     const args = commandLine.split('\0').filter(Boolean);
@@ -51,27 +48,18 @@ async function inspectOwner(record) {
     // Legacy lock records cannot distinguish a reused PID. Be conservative.
     return { alive: true, identity: actual, verified: false };
   }
-  const verified = Boolean(
-    actual &&
-    actual.startTicks === expected.startTicks &&
+  const verified = Boolean(actual && actual.startTicks === expected.startTicks &&
     (!expected.commandHash || actual.commandHash === expected.commandHash) &&
-    (!expected.entrypoint || actual.entrypoint === expected.entrypoint),
-  );
+    (!expected.entrypoint || actual.entrypoint === expected.entrypoint));
   return { alive: verified, identity: actual, verified };
 }
 
 async function readRecord(filePath) {
   let raw;
-  try {
-    raw = await fs.readFile(filePath, 'utf8');
-  } catch {
-    return { record: null, raw: null };
-  }
-  try {
-    return { record: JSON.parse(raw), raw };
-  } catch {
-    return { record: null, raw };
-  }
+  try { raw = await fs.readFile(filePath, 'utf8'); }
+  catch { return { record: null, raw: null }; }
+  try { return { record: JSON.parse(raw), raw }; }
+  catch { return { record: null, raw }; }
 }
 
 async function restoreQuarantinedLock(quarantinePath, lockPath) {
@@ -95,12 +83,11 @@ async function acquireRecoveryGuard(lockPath) {
     pid: process.pid,
     token,
     startedAt: new Date().toISOString(),
-    processIdentity: await readProcessIdentity(process.pid),
+    processIdentity: await readProcessIdentity(process.pid)
   };
   let handle;
-  try {
-    handle = await fs.open(guardPath, 'wx', 0o600);
-  } catch (error) {
+  try { handle = await fs.open(guardPath, 'wx', 0o600); }
+  catch (error) {
     if (error.code === 'EEXIST') return null;
     throw error;
   }
@@ -118,7 +105,7 @@ async function acquireRecoveryGuard(lockPath) {
       if (current.record?.token !== token || current.record?.pid !== process.pid) return false;
       await fs.unlink(guardPath);
       return true;
-    },
+    }
   };
 }
 
@@ -139,9 +126,8 @@ async function reclaimStaleLock(lockPath, staleAfterMs) {
     }
 
     const quarantinePath = `${lockPath}.stale.${process.pid}.${crypto.randomUUID()}`;
-    try {
-      await fs.rename(lockPath, quarantinePath);
-    } catch (error) {
+    try { await fs.rename(lockPath, quarantinePath); }
+    catch (error) {
       if (error.code === 'ENOENT') return 'retry';
       throw error;
     }
@@ -174,14 +160,11 @@ export async function acquireProcessLock(lockPath, { owner = 'unknown', staleAft
     token,
     owner,
     startedAt: new Date().toISOString(),
-    processIdentity,
+    processIdentity
   };
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const recoveryGuardExists = await fs.access(`${lockPath}.recovery`).then(
-      () => true,
-      () => false,
-    );
+    const recoveryGuardExists = await fs.access(`${lockPath}.recovery`).then(() => true, () => false);
     if (recoveryGuardExists) return null;
     try {
       const handle = await fs.open(lockPath, 'wx', 0o600);
@@ -224,7 +207,7 @@ export async function acquireProcessLock(lockPath, { owner = 'unknown', staleAft
           await fs.unlink(quarantinePath);
           released = true;
           return true;
-        },
+        }
       };
     } catch (error) {
       if (error.code !== 'EEXIST') throw error;

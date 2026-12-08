@@ -29,7 +29,7 @@ test('project structure and changelog are under documentation domains', async ()
   for (const relative of [
     'docs/architecture/PROJECT_STRUCTURE.md',
     'docs/releases/CHANGELOG.md',
-    'docs/CHANGE_LOG.md',
+    'docs/CHANGE_LOG.md'
   ]) {
     await assert.doesNotReject(fs.access(path.join(root, relative)), `${relative} must exist`);
   }
@@ -45,12 +45,13 @@ test('operator bundle manifest is generated under .release, not at archive root'
 test('.release is Git-ignored and root README points to moved documentation', async () => {
   const [gitignore, readme] = await Promise.all([
     fs.readFile(path.join(root, '.gitignore'), 'utf8'),
-    fs.readFile(path.join(root, 'README.md'), 'utf8'),
+    fs.readFile(path.join(root, 'README.md'), 'utf8')
   ]);
   assert.match(gitignore, /^\.release\/$/m);
   assert.match(readme, /docs\/architecture\/PROJECT_STRUCTURE\.md/);
   assert.match(readme, /docs\/releases\/CHANGELOG\.md/);
 });
+
 
 test('release inventory includes docs/releases but excludes local .release metadata from the source walk', () => {
   assert.equal(shouldIncludeOchaFile('docs/releases/CHANGELOG.md'), true);

@@ -23,7 +23,6 @@ Source scan: 49 actual plugin descriptors across 50 JavaScript files (one helper
 ## Verification
 
 Targeted suites:
-
 - Menu model/renderer/serializer, Native Flow adapter contract, public text fallback, WorkloadTracker, menu settings, Message Test Lab, registry and config tests: **37 passed, 0 failed, 0 skipped** (includes action-count and independent CTA merchant-URL validation).
 - Plugin execution integration: **1 passed**; verifies successful opted-in commands are tracked only after success, while failed plugin executions do not alter recommendations.
 - Private-runtime/security/Native Flow policy suite: **24 passed, 0 failed, 1 skipped**; the one skip is the live private package import test requiring the Baileys peer dependency.

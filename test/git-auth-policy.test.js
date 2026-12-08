@@ -1,16 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  classifyGitAccessFailure,
-  getGitSyncRetryDelayMs,
-  isGitCredentialFailure,
-} from '../src/core/git-auth-policy.js';
+import { classifyGitAccessFailure, getGitSyncRetryDelayMs, isGitCredentialFailure } from '../src/core/git-auth-policy.js';
 
 test('classifies rejected GitHub credentials without exposing credential content', () => {
-  assert.equal(
-    classifyGitAccessFailure('remote: Invalid username or token.\nfatal: Authentication failed'),
-    'github_pat_rejected',
-  );
+  assert.equal(classifyGitAccessFailure('remote: Invalid username or token.\nfatal: Authentication failed'), 'github_pat_rejected');
   assert.equal(classifyGitAccessFailure('remote: HTTP 403 Forbidden'), 'github_pat_rejected');
   assert.equal(isGitCredentialFailure('github_pat_missing'), true);
   assert.equal(isGitCredentialFailure('github_pat_rejected'), true);
@@ -19,10 +12,7 @@ test('classifies rejected GitHub credentials without exposing credential content
 
 test('classifies GitHub network failures separately from authentication failures', () => {
   assert.equal(classifyGitAccessFailure('Could not resolve host: github.com'), 'github_remote_unreachable');
-  assert.equal(
-    classifyGitAccessFailure('', Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })),
-    'github_remote_timeout',
-  );
+  assert.equal(classifyGitAccessFailure('', Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })), 'github_remote_timeout');
 });
 
 test('Git retry backoff is exponential and bounded', () => {

@@ -28,16 +28,16 @@ Runtime tests demonstrate bounded software behavior only. They do not establish 
 
 ## Mandatory maintenance cycle and subsystem research
 
-| Subsystem        | Review focus in this cycle                                                              | Change decision                                                                                                          |
-| ---------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| NADI heartbeat   | Sidecar startup, readiness timeout, heartbeat ownership, restart and shutdown lifecycle | Keep Python oscillator and cadence unchanged; defer sidecar initialization until after the first WhatsApp socket attempt |
-| INTEROCEPTION    | Bounded internal regulation state and interaction with the kernel tick                  | No safe formula change required for this transport reliability patch; preserve current equations and state schema        |
-| RASA             | Synthetic appraisal and affect-state integration                                        | No change; keep affect telemetry separate from WhatsApp connection state                                                 |
-| NEURO            | Neuromodulatory state update integration                                                | No change; no parameter sweep or formula update was part of this source-only maintenance                                 |
-| KEHENDAK         | Deliberation/policy output and safety gate boundary                                     | No change; command governance and transport reconnect decisions remain separate concerns                                 |
-| MIMPI            | Sleep consolidation call boundary and memory ledger integrity                           | No change; no historical memory ledger or consolidation behavior was altered                                             |
-| DIRI / PANGGUNG  | State coherence, self-model and workspace orchestration                                 | No change; no new consciousness-state claim or synthetic self-report field was introduced                                |
-| METRICS / MEMORY | Heartbeat telemetry, metric persistence and hash-chain integrity                        | No change to metric formula or memory digest; only startup dependency ordering was changed                               |
+| Subsystem | Review focus in this cycle | Change decision |
+|---|---|---|
+| NADI heartbeat | Sidecar startup, readiness timeout, heartbeat ownership, restart and shutdown lifecycle | Keep Python oscillator and cadence unchanged; defer sidecar initialization until after the first WhatsApp socket attempt |
+| INTEROCEPTION | Bounded internal regulation state and interaction with the kernel tick | No safe formula change required for this transport reliability patch; preserve current equations and state schema |
+| RASA | Synthetic appraisal and affect-state integration | No change; keep affect telemetry separate from WhatsApp connection state |
+| NEURO | Neuromodulatory state update integration | No change; no parameter sweep or formula update was part of this source-only maintenance |
+| KEHENDAK | Deliberation/policy output and safety gate boundary | No change; command governance and transport reconnect decisions remain separate concerns |
+| MIMPI | Sleep consolidation call boundary and memory ledger integrity | No change; no historical memory ledger or consolidation behavior was altered |
+| DIRI / PANGGUNG | State coherence, self-model and workspace orchestration | No change; no new consciousness-state claim or synthetic self-report field was introduced |
+| METRICS / MEMORY | Heartbeat telemetry, metric persistence and hash-chain integrity | No change to metric formula or memory digest; only startup dependency ordering was changed |
 
 ### Finding, implementation and expected impact
 

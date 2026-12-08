@@ -8,19 +8,19 @@ Ocha now presents aggregate WhatsApp transport counters and NADI operational sta
 
 ## AC subsystem review
 
-| Subsystem      | Review focus                                                                   | Change decision                                                                                |
-| -------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Subsystem | Review focus | Change decision |
+|---|---|---|
 | NADI heartbeat | Sidecar readiness, status polling, restart lifecycle, tick count and last beat | Preserve AC heartbeat implementation; expose readiness/tick/last-beat in owner operations view |
-| INTERO         | Resource/homeostatic state and coupling to tick                                | No formula/state-schema change; retain current computational model                             |
-| RASA           | OCC appraisal and derived affect/mood profile                                  | No algorithm change; keep synthetic affect separate from WhatsApp abuse classification         |
-| NEURO          | Neuromodulatory state update                                                   | No parameter change                                                                            |
-| KEHENDAK       | Policy deliberation and selected background policy                             | No behavior change; platform compliance remains an external governance boundary                |
-| MIMPI          | Sleep/consolidation and memory persistence                                     | No consolidation or ledger change                                                              |
-| DIRI           | Self-model and continuity indices                                              | No state change; no sentience inference                                                        |
-| PANGGUNG       | Attention/workspace orchestration                                              | No workspace change                                                                            |
-| METRICS        | Heartbeat and system metric collection                                         | Existing metrics preserved; Node-side aggregate transport telemetry remains in Ocha            |
-| INGAT / memory | Scoped memory and hash-chain integrity                                         | No cross-user memory transfer or source change                                                 |
-| KERNEL         | Tick orchestration, process lock, API contracts                                | NADI HTTP API v1 remains unchanged                                                             |
+| INTERO | Resource/homeostatic state and coupling to tick | No formula/state-schema change; retain current computational model |
+| RASA | OCC appraisal and derived affect/mood profile | No algorithm change; keep synthetic affect separate from WhatsApp abuse classification |
+| NEURO | Neuromodulatory state update | No parameter change |
+| KEHENDAK | Policy deliberation and selected background policy | No behavior change; platform compliance remains an external governance boundary |
+| MIMPI | Sleep/consolidation and memory persistence | No consolidation or ledger change |
+| DIRI | Self-model and continuity indices | No state change; no sentience inference |
+| PANGGUNG | Attention/workspace orchestration | No workspace change |
+| METRICS | Heartbeat and system metric collection | Existing metrics preserved; Node-side aggregate transport telemetry remains in Ocha |
+| INGAT / memory | Scoped memory and hash-chain integrity | No cross-user memory transfer or source change |
+| KERNEL | Tick orchestration, process lock, API contracts | NADI HTTP API v1 remains unchanged |
 
 ## Ocha-to-AC observability bridge
 
@@ -40,6 +40,7 @@ Ocha now presents aggregate WhatsApp transport counters and NADI operational sta
 - Live WhatsApp session and VPS deployment: **NOT_VERIFIED**.
 
 The component models computational state and operational telemetry. This maintenance does not establish subjective experience, awareness, or sentience.
+
 
 ## Maintenance findings and next experiment
 

@@ -53,16 +53,14 @@ Start Ocha normally with `npm start`. The host dependency manager checks or prov
 
 Direct execution is also available:
 
-````text
+```text
 .run python ```python
 print("Hello from Ocha")
-````
+```
 
 .run node ```javascript
 console.log("Hello from Node")
-
 ```
-
 ```
 
 ## Owner capability management
@@ -117,6 +115,8 @@ codeLab: {
 ## Website Builder projects (v1.9.0)
 
 Nexora Website Builder publishes multi-file static frontend projects through the same shared gateway. Each website session has its own tokenized URL, but does not spawn its own tunnel, terminal, or container. Project files are stored in bounded memory and removed when the session expires. See `docs/NEXORA_WEBSITE_BUILDER.md` for format limits, CSP, iframe isolation, owner controls, and backend limitations.
+
+
 
 ## Automatic host dependency manager (v1.9.2)
 

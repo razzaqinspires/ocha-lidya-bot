@@ -3,13 +3,7 @@ import { runWithOutboundContext } from './whatsapp-traffic-guard.js';
 import { getConfig } from './config.js';
 import { logger } from './logger.js';
 import { isVerifiedOwnerMessage } from './identity.js';
-import {
-  evaluateCooldown,
-  shouldNotifyCooldown,
-  inspectAntiSpam,
-  isUserTemporarilyBanned,
-  formatDuration,
-} from './command-governor.js';
+import { evaluateCooldown, shouldNotifyCooldown, inspectAntiSpam, isUserTemporarilyBanned, formatDuration } from './command-governor.js';
 import { BILLING_EXEMPT_COMMANDS } from '../rental/catalog.js';
 import { consumeTenantQuota } from '../rental/service.js';
 import { withCommandButtons } from './ui.js';
@@ -35,13 +29,12 @@ function shortCountdown(ms) {
 }
 
 async function deny(message, reason, plugin) {
-  if (reason === 'mute' && ['mute', 'groupmute'].includes(plugin.name))
-    return { handled: true, allowed: false, reason };
+  if (reason === 'mute' && ['mute', 'groupmute'].includes(plugin.name)) return { handled: true, allowed: false, reason };
   const copy = {
     group: 'Perintah ini hanya dapat digunakan di dalam grup.',
     private: 'Perintah ini hanya dapat digunakan di chat pribadi.',
     owner: 'Perintah ini khusus owner.',
-    self: 'Bot sedang dalam mode self.',
+    self: 'Bot sedang dalam mode self.'
   }[reason];
   if (copy) await message.reply(copy);
   return { handled: true, allowed: false, reason };
@@ -56,14 +49,7 @@ export function resolvePluginExecutionCommand(plugin, parsed = {}) {
 }
 
 /** Shared policy gate for direct commands and explicit AI-requested commands. */
-export async function executeRegisteredPlugin({
-  sock,
-  message,
-  plugin,
-  parsed,
-  config = getConfig(),
-  source = 'dispatcher',
-} = {}) {
+export async function executeRegisteredPlugin({ sock, message, plugin, parsed, config = getConfig(), source = 'dispatcher' } = {}) {
   if (!plugin || typeof plugin.execute !== 'function') return { handled: false, reason: 'plugin_missing' };
   const command = String(parsed?.command || plugin.name || '').toLowerCase();
   const executionCommand = resolvePluginExecutionCommand(plugin, parsed);
@@ -78,11 +64,7 @@ export async function executeRegisteredPlugin({
 
   const auth = authorize(message, plugin);
   if (!auth.ok) return deny(message, auth.reason, plugin);
-  if (
-    String(plugin.name || '').toLowerCase() === 'master' &&
-    message.isGroup &&
-    !config.security?.allowMasterInGroups
-  ) {
+  if (String(plugin.name || '').toLowerCase() === 'master' && message.isGroup && !config.security?.allowMasterInGroups) {
     await message.reply('Master console dinonaktifkan di grup. Aktifkan dari DM owner dengan .master group on.');
     return { handled: true, allowed: false, reason: 'master_group_disabled' };
   }
@@ -90,11 +72,9 @@ export async function executeRegisteredPlugin({
   if (message.isGroup && !ownerVerified) {
     const access = await isTenantCommandAllowed(message.chat, plugin.name);
     if (!access.allowed) {
-      await message.reply(
-        access.policy.mode === 'allowlist'
-          ? `Command .${plugin.name} belum diaktifkan oleh admin grup.`
-          : `Command .${plugin.name} dinonaktifkan oleh admin grup.`,
-      );
+      await message.reply(access.policy.mode === 'allowlist'
+        ? `Command .${plugin.name} belum diaktifkan oleh admin grup.`
+        : `Command .${plugin.name} dinonaktifkan oleh admin grup.`);
       return { handled: true, allowed: false, reason: 'tenant_command_policy' };
     }
   }
@@ -105,17 +85,11 @@ export async function executeRegisteredPlugin({
       const noticeKey = `${message.chat}:${quota.reason}:${quota.resetAt || quota.tenant?.expiresAt || ''}`;
       if (notifyRentalBlockOnce(noticeKey)) {
         if (quota.reason === 'quota') {
-          await message.reply(
-            `Kuota harian grup telah habis (${quota.used}/${quota.limit} unit). Reset dalam ${shortCountdown(quota.remainingMs)}. Semua command tersedia kembali setelah kuota 24 jam diperbarui. Periksa .sewa status atau perpanjang melalui .sewa.`,
-          );
+          await message.reply(`Kuota harian grup telah habis (${quota.used}/${quota.limit} unit). Reset dalam ${shortCountdown(quota.remainingMs)}. Semua command tersedia kembali setelah kuota 24 jam diperbarui. Periksa .sewa status atau perpanjang melalui .sewa.`);
         } else if (quota.reason === 'grace') {
-          await message.reply(
-            `Masa aktif sewa grup telah berakhir. Masa tenggang masih tersisa ${shortCountdown(quota.graceRemainingMs)}. Selama masa tenggang, command berbayar ditangguhkan; perpanjang melalui .sewa.`,
-          );
+          await message.reply(`Masa aktif sewa grup telah berakhir. Masa tenggang masih tersisa ${shortCountdown(quota.graceRemainingMs)}. Selama masa tenggang, command berbayar ditangguhkan; perpanjang melalui .sewa.`);
         } else {
-          await message.reply(
-            'Langganan grup sedang tidak aktif. Gunakan .sewa untuk membuat atau memperpanjang invoice.',
-          );
+          await message.reply('Langganan grup sedang tidak aktif. Gunakan .sewa untuk membuat atau memperpanjang invoice.');
         }
       }
       return { handled: true, allowed: false, reason: quota.reason };
@@ -127,20 +101,11 @@ export async function executeRegisteredPlugin({
     const spam = await inspectAntiSpam({ sender: message.sender, command });
     if (!spam.allowed) {
       if (spam.banned) {
-        if (spam.durationMs)
-          await message.reply(
-            `Akses command ditangguhkan sementara selama ${formatDuration(spam.durationMs)} karena pelanggaran anti-spam berulang. Bot dapat digunakan kembali setelah masa penangguhan berakhir.`,
-          );
+        if (spam.durationMs) await message.reply(`Akses command ditangguhkan sementara selama ${formatDuration(spam.durationMs)} karena pelanggaran anti-spam berulang. Bot dapat digunakan kembali setelah masa penangguhan berakhir.`);
         return { handled: true, allowed: false, reason: 'anti_spam_ban' };
       }
-      if (spam.initialWarning)
-        await message.reply(
-          'Peringatan: pola command terlalu cepat/berulang. Kurangi frekuensi penggunaan. Pelanggaran berikutnya akan tercatat dalam limit anti-spam harian.',
-        );
-      else if (spam.warnings)
-        await message.reply(
-          `Peringatan anti-spam ${spam.warnings}/5. Jika mencapai 5 peringatan dalam sehari, akses command akan ditangguhkan sementara.`,
-        );
+      if (spam.initialWarning) await message.reply('Peringatan: pola command terlalu cepat/berulang. Kurangi frekuensi penggunaan. Pelanggaran berikutnya akan tercatat dalam limit anti-spam harian.');
+      else if (spam.warnings) await message.reply(`Peringatan anti-spam ${spam.warnings}/5. Jika mencapai 5 peringatan dalam sehari, akses command akan ditangguhkan sementara.`);
       return { handled: true, allowed: false, reason: 'anti_spam' };
     }
   }
@@ -148,12 +113,8 @@ export async function executeRegisteredPlugin({
   if (guardConfig.cooldown?.enabled && !isGuardControl) {
     const cooldown = evaluateCooldown({ sender: message.sender, chat: message.chat, command, plugin });
     if (!cooldown.allowed) {
-      if (
-        shouldNotifyCooldown({ sender: message.sender, chat: message.chat, command, cooldownMs: cooldown.remainingMs })
-      ) {
-        await message.reply(
-          `Command ini masih dalam cooldown. Coba lagi sekitar ${formatDuration(cooldown.remainingMs)}.`,
-        );
+      if (shouldNotifyCooldown({ sender: message.sender, chat: message.chat, command, cooldownMs: cooldown.remainingMs })) {
+        await message.reply(`Command ini masih dalam cooldown. Coba lagi sekitar ${formatDuration(cooldown.remainingMs)}.`);
       }
       return { handled: true, allowed: false, reason: 'cooldown', remainingMs: cooldown.remainingMs };
     }
@@ -164,50 +125,32 @@ export async function executeRegisteredPlugin({
     command,
     args: parsed?.args || [],
     prefix: parsed?.prefix || '',
-    config,
+    config
   });
   let premiumTokenCost = 0;
   try {
-    const premiumGate = await authorizePremiumCommand({
-      plugin,
-      userId: message.senderPn || message.sender,
-      isOwner: auth.owner,
-    });
+    const premiumGate = await authorizePremiumCommand({ plugin, userId: message.senderPn || message.sender, isOwner: auth.owner });
     if (!premiumGate.allowed) {
-      await message.reply(
-        premiumGate.reason === 'premium_tokens'
-          ? `Kredit fitur Premium tidak cukup. Saldo: ${premiumGate.status?.tokens || 0}. Periksa .premium status atau upgrade paket.`
-          : 'Command ini membutuhkan Premium aktif. Ketik .premium untuk melihat paket.',
-      );
+      await message.reply(premiumGate.reason === 'premium_tokens'
+        ? `Kredit fitur Premium tidak cukup. Saldo: ${premiumGate.status?.tokens || 0}. Periksa .premium status atau upgrade paket.`
+        : 'Command ini membutuhkan Premium aktif. Ketik .premium untuk melihat paket.');
       return { handled: true, allowed: false, reason: premiumGate.reason };
     }
     premiumTokenCost = premiumGate.cost;
-    const result = await runWithOutboundContext(
-      {
-        kind: 'command',
-        source: `command:${String(plugin.name || executionCommand).toLowerCase()}`,
-        command: String(plugin.name || executionCommand).toLowerCase(),
-        owner: auth.owner,
-        inbound: true,
-      },
-      () =>
-        plugin.execute({
-          sock,
-          m: message,
-          args: parsed?.args || [],
-          text: parsed?.text || '',
-          command: executionCommand,
-          config,
-          isOwner: auth.owner,
-        }),
-    );
+    const result = await runWithOutboundContext({
+      kind: 'command', source: `command:${String(plugin.name || executionCommand).toLowerCase()}`,
+      command: String(plugin.name || executionCommand).toLowerCase(), owner: auth.owner, inbound: true
+    }, () => plugin.execute({
+      sock, m: message, args: parsed?.args || [], text: parsed?.text || '', command: executionCommand,
+      config, isOwner: auth.owner
+    }));
     if (plugin.menu !== false) {
       try {
         await recordMenuCommandUsage({
           sender: message.sender,
           command: String(plugin.name || executionCommand).toLowerCase(),
           category: String(plugin.menuCategory || plugin.category || 'other').toLowerCase(),
-          menu: config?.menu?.analytics?.enabled !== false,
+          menu: config?.menu?.analytics?.enabled !== false
         });
       } catch (error) {
         logger.warn({ err: error, plugin: plugin.name }, 'Menu workload event could not be recorded');
@@ -215,21 +158,12 @@ export async function executeRegisteredPlugin({
     }
     return { handled: true, allowed: true, result, source };
   } catch (error) {
-    if (premiumTokenCost > 0)
-      await refundPremiumCommandCost(
-        message.senderPn || message.sender,
-        premiumTokenCost,
-        `plugin ${plugin.name} execution failed`,
-      ).catch(() => {});
+    if (premiumTokenCost > 0) await refundPremiumCommandCost(message.senderPn || message.sender, premiumTokenCost, `plugin ${plugin.name} execution failed`).catch(() => {});
     logger.error({ err: error, plugin: plugin.name, chat: message.chat, source }, 'Plugin execution error');
-    await message.reply(
-      `Terjadi kesalahan saat menjalankan ${plugin.name}.\n${String(error.message || error).slice(0, 1200)}`,
-    );
+    await message.reply(`Terjadi kesalahan saat menjalankan ${plugin.name}.\n${String(error.message || error).slice(0, 1200)}`);
     return { handled: true, allowed: false, reason: 'plugin_error', error };
   } finally {
-    try {
-      restoreCommandButtons();
-    } catch (error) {
+    try { restoreCommandButtons(); } catch (error) {
       logger.warn({ err: error, plugin: plugin.name }, 'Command-button adapter restore failed');
     }
   }

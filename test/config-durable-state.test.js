@@ -24,9 +24,7 @@ test('setmenu and group mute updates are serialized and survive a fresh process 
       chat: '6283193905842@s.whatsapp.net',
       fromMe: false,
       isGroup: false,
-      reply: async text => {
-        replies.push(String(text));
-      },
+      reply: async text => { replies.push(String(text)); }
     };
 
     // These updates deliberately overlap. Before the config mutation queue,
@@ -35,8 +33,8 @@ test('setmenu and group mute updates are serialized and survive a fresh process 
       setmenu.execute({ sock: {}, m: ownerMessage, args: ['template', 'sakura'] }),
       groupControl.setGroupInteractionMuted(GROUP_ID, false, {
         actor: ownerMessage.sender,
-        reason: 'regression: preserve group activation beside setmenu write',
-      }),
+        reason: 'regression: preserve group activation beside setmenu write'
+      })
     ]);
 
     assert.equal(menuResult, undefined);
@@ -56,7 +54,7 @@ test('setmenu and group mute updates are serialized and survive a fresh process 
       cwd: temporary,
       encoding: 'utf8',
       env: { ...process.env, NODE_TEST_CONTEXT: 'child-v8' },
-      timeout: 15000,
+      timeout: 15000
     });
     assert.equal(child.status, 0, child.stderr || child.stdout);
     const line = child.stdout.split(/\r?\n/).find(value => value.startsWith('DURABLE_STATE:'));
@@ -86,17 +84,14 @@ test('runtime storage root is project-anchored outside tests, independent of she
       cwd: temporary,
       encoding: 'utf8',
       env: { ...process.env, NODE_TEST_CONTEXT: '' },
-      timeout: 10000,
+      timeout: 10000
     });
     assert.equal(child.status, 0, child.stderr || child.stdout);
     const line = child.stdout.split(/\r?\n/).find(value => value.startsWith('DATA_ROOT:'));
     assert.ok(line, child.stdout);
     assert.equal(path.resolve(line.slice('DATA_ROOT:'.length)), path.join(projectRoot, 'data'));
     const projectRelative = child.stdout.split(/\r?\n/).find(value => value.startsWith('PROJECT_RELATIVE:'));
-    assert.equal(
-      path.resolve(projectRelative.slice('PROJECT_RELATIVE:'.length)),
-      path.join(projectRoot, 'data', 'roo'),
-    );
+    assert.equal(path.resolve(projectRelative.slice('PROJECT_RELATIVE:'.length)), path.join(projectRoot, 'data', 'roo'));
   } finally {
     await fs.rm(temporary, { recursive: true, force: true });
   }

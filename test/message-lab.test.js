@@ -29,13 +29,8 @@ test('private message test lab remains owner-only and private-only', { skip: !ha
 
 test('message test lab fixtures exist locally and cover the predefined media pack', () => {
   const names = [
-    'sample-image.png',
-    'sample-video.mp4',
-    'sample-audio.wav',
-    'sample-document.pdf',
-    'sample-sticker.webp',
-    'carousel-01.png',
-    'carousel-02.png',
+    'sample-image.png', 'sample-video.mp4', 'sample-audio.wav',
+    'sample-document.pdf', 'sample-sticker.webp', 'carousel-01.png', 'carousel-02.png'
   ];
   for (const name of names) {
     const fullPath = path.join(fixtureDir, name);
@@ -53,11 +48,7 @@ test('message test lab source is preserved byte-for-byte but excluded from publi
   assert.equal(fs.existsSync(publicSource), false, 'private plugin source must not be duplicated into the public tree');
   assert.equal(fs.existsSync(privateOriginal), true, 'private runtime implementation must remain preserved');
   assert.equal(fs.existsSync(immutableOriginal), true, 'immutable original source receipt must remain preserved');
-  assert.deepEqual(
-    fs.readFileSync(immutableOriginal),
-    fs.readFileSync(privateOriginal),
-    'private source bytes must remain identical',
-  );
+  assert.deepEqual(fs.readFileSync(immutableOriginal), fs.readFileSync(privateOriginal), 'private source bytes must remain identical');
   assert.equal(isPrivatePluginSourcePath(sourcePath), true, 'runtime plugin loader must classify the path as private');
   assert.equal(shouldIncludeOchaFile(sourcePath), false, 'operator release must exclude the private plugin source');
 });

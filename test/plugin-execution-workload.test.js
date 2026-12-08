@@ -29,7 +29,7 @@ test('successful plugin execution is tracked only after execution succeeds and u
       plugin: { name: 'profile', category: 'general', execute: async () => ({ ok: true }) },
       parsed: { command: 'profile', args: [], text: '', prefix: '.' },
       config,
-      source: 'test',
+      source: 'test'
     });
     assert.equal(success.allowed, true);
     assert.equal((await tracker.getMenuAnalyticsSnapshot(sender)).userCommandUses, 1);
@@ -37,23 +37,13 @@ test('successful plugin execution is tracked only after execution succeeds and u
     const failed = await executionModule.executeRegisteredPlugin({
       sock,
       message,
-      plugin: {
-        name: 'website',
-        category: 'general',
-        execute: async () => {
-          throw new Error('expected test failure');
-        },
-      },
+      plugin: { name: 'website', category: 'general', execute: async () => { throw new Error('expected test failure'); } },
       parsed: { command: 'website', args: [], text: '', prefix: '.' },
       config,
-      source: 'test',
+      source: 'test'
     });
     assert.equal(failed.allowed, false);
-    assert.equal(
-      (await tracker.getMenuAnalyticsSnapshot(sender)).userCommandUses,
-      1,
-      'failed command execution must not affect recommendations',
-    );
+    assert.equal((await tracker.getMenuAnalyticsSnapshot(sender)).userCommandUses, 1, 'failed command execution must not affect recommendations');
   } finally {
     await tracker?.shutdownMenuRecommendationWorker().catch(() => {});
     process.chdir(original);

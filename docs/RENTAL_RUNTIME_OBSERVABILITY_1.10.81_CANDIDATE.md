@@ -16,13 +16,13 @@ This evidence proves that the task callback was executing at those timestamps. B
 
 `src/rental/runtime.js::summarizeWhatsAppRuntime(snapshot, now)` projects the existing `currentWhatsAppRuntimeSnapshot()` in `src/index.js`. It does not create another socket, read auth files, or infer availability from inbound-message activity.
 
-| Status       | Evidence                                                                                                   | Meaning                                        |
-| ------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `ACTIVE`     | Application connection is `open`, active socket exists, and native WebSocket is open                       | WhatsApp transport is currently reported open  |
-| `CONNECTING` | Connecting state, native transport connecting, reconnect scheduled, start in flight, or recovery in flight | Connection attempt/recovery is underway        |
-| `INACTIVE`   | Closed/disconnected state or no socket without a pending transition                                        | No active WhatsApp socket is reported          |
-| `DEGRADED`   | Application says open but transport is not verifiably open, or Owner intervention is required              | Do not perform WhatsApp-dependent side effects |
-| `UNKNOWN`    | Runtime snapshot is absent or cannot be read                                                               | No positive liveness claim is made             |
+| Status | Evidence | Meaning |
+|---|---|---|
+| `ACTIVE` | Application connection is `open`, active socket exists, and native WebSocket is open | WhatsApp transport is currently reported open |
+| `CONNECTING` | Connecting state, native transport connecting, reconnect scheduled, start in flight, or recovery in flight | Connection attempt/recovery is underway |
+| `INACTIVE` | Closed/disconnected state or no socket without a pending transition | No active WhatsApp socket is reported |
+| `DEGRADED` | Application says open but transport is not verifiably open, or Owner intervention is required | Do not perform WhatsApp-dependent side effects |
+| `UNKNOWN` | Runtime snapshot is absent or cannot be read | No positive liveness claim is made |
 
 `ACTIVE` is deliberately stricter than the application state alone. In the Owner output, bot status is labelled as the last scheduler-cycle observation rather than a live push query. Empty inbound-message activity is not used as an offline signal. `lastInboundAt` is reported only as telemetry and can naturally remain old in a quiet chat.
 
@@ -72,12 +72,12 @@ flowchart TD
 
 ## Source index
 
-| Component                   | Source                            | Functions                                                                      | Tests                                           |
-| --------------------------- | --------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
-| WhatsApp snapshot source    | `src/index.js`                    | `currentWhatsAppRuntimeSnapshot`, scheduler registration                       | Existing WhatsApp runtime status/policy tests   |
-| Rental runtime projection   | `src/rental/runtime.js`           | `summarizeWhatsAppRuntime`, `startRentalScheduler`, `getRentalSchedulerStatus` | `test/rental-runtime-observability.test.js`     |
-| Membership side-effect gate | `src/rental/dashboard-actions.js` | `getRentalMembershipSkipReason`, `processRentalMembershipActions`              | `test/rental-runtime-observability.test.js`     |
-| Owner view                  | `src/plugins/owner/rentals.js`    | existing `execute` / `status` branch                                           | Existing command registry; no descriptor change |
+| Component | Source | Functions | Tests |
+|---|---|---|---|
+| WhatsApp snapshot source | `src/index.js` | `currentWhatsAppRuntimeSnapshot`, scheduler registration | Existing WhatsApp runtime status/policy tests |
+| Rental runtime projection | `src/rental/runtime.js` | `summarizeWhatsAppRuntime`, `startRentalScheduler`, `getRentalSchedulerStatus` | `test/rental-runtime-observability.test.js` |
+| Membership side-effect gate | `src/rental/dashboard-actions.js` | `getRentalMembershipSkipReason`, `processRentalMembershipActions` | `test/rental-runtime-observability.test.js` |
+| Owner view | `src/plugins/owner/rentals.js` | existing `execute` / `status` branch | Existing command registry; no descriptor change |
 
 ## Compatibility, registry and security
 

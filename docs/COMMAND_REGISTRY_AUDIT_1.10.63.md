@@ -15,57 +15,57 @@ This is a static source scan of `src/plugins/**/*.js`, not proof that every desc
 
 ## Canonical descriptors and aliases
 
-| Command         | Aliases                                                            | Category    | Access flags           | Hidden | Source                                |
-| --------------- | ------------------------------------------------------------------ | ----------- | ---------------------- | ------ | ------------------------------------- |
-| `.about`        | `botinfo`                                                          | `general`   | public                 | no     | `src/plugins/general/about.js`        |
-| `.groupadmin`   | `gadmin`, `grupadmin`                                              | `general`   | public                 | no     | `src/plugins/general/groupadmin.js`   |
-| `.groupinfo`    | `gcinfo`, `grouplist`                                              | `general`   | public                 | no     | `src/plugins/general/groupinfo.js`    |
-| `.kernel`       | `kernelstatus`, `nadiweb`                                          | `general`   | public                 | no     | `src/plugins/general/kernel.js`       |
-| `.memori`       | `memory`, `ingatan`, `arsipchat`                                   | `general`   | public                 | no     | `src/plugins/general/memori.js`       |
-| `.menu`         | `help`, `commands`                                                 | `general`   | public                 | no     | `src/plugins/general/menu.js`         |
-| `.order_lumora` | —                                                                  | `general`   | public                 | no     | `src/plugins/general/order-lumora.js` |
-| `.owner`        | `creator`                                                          | `general`   | public                 | no     | `src/plugins/general/owner.js`        |
-| `.ping`         | `speed`, `latency`                                                 | `general`   | public                 | no     | `src/plugins/general/ping.js`         |
-| `.profile`      | `me`, `level`, `xp`                                                | `general`   | public                 | no     | `src/plugins/general/profile.js`      |
-| `.project`      | `projects`, `repo`, `repository`                                   | `developer` | public                 | no     | `src/plugins/general/project.js`      |
-| `.run`          | `execute`, `previewcode`                                           | `developer` | public                 | no     | `src/plugins/general/run.js`          |
-| `.runtime`      | `system`, `sysinfo`                                                | `developer` | public                 | no     | `src/plugins/general/runtime.js`      |
-| `.sewa`         | `rent`, `paketsewa`                                                | `general`   | public                 | no     | `src/plugins/general/sewa.js`         |
-| `.sewaapi`      | `dashboardkey`, `webkey`                                           | `general`   | public                 | no     | `src/plugins/general/sewaapi.js`      |
-| `.website`      | `buatwebsite`, `webprofile`                                        | `general`   | public                 | no     | `src/plugins/general/website.js`      |
-| `.yts`          | `ytsearch`, `ytmp3`, `ytmp4`, `ytm`, `ytmusic`, `ytplay`           | `general`   | public                 | no     | `src/plugins/general/youtube.js`      |
-| `.acie`         | `contribengine`                                                    | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/acie.js`           |
-| `.aimodels`     | `modelcatalog`, `modelcheck`                                       | `owner`     | ownerOnly              | no     | `src/plugins/owner/aimodels.js`       |
-| `.aiset`        | `aiconfig`                                                         | `owner`     | ownerOnly              | no     | `src/plugins/owner/aiset.js`          |
-| `.aistatus`     | `aihealth`                                                         | `owner`     | ownerOnly              | no     | `src/plugins/owner/aistatus.js`       |
-| `.apikey`       | `keys`, `keymanager`                                               | `owner`     | ownerOnly              | no     | `src/plugins/owner/apikey.js`         |
-| `.autopush`     | `gitpush`, `autogit`                                               | `owner`     | ownerOnly, privateOnly | yes    | `src/plugins/owner/autopush.js`       |
-| `.buttons`      | `buttonmode`, `uibuttons`, `button`, `fullbutton`, `commandbutton` | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/buttons.js`        |
-| `.chatnivo`     | —                                                                  | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/chatnivo.js`       |
-| `.commandaudit` | `aliasaudit`, `commandconflicts`                                   | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/commandaudit.js`   |
-| `.config`       | `configuration`, `settings`                                        | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/config.js`         |
-| `.createcmd`    | `makecmd`, `commandcreate`                                         | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/createcmd.js`      |
-| `.dbsearch`     | `archivefind`                                                      | `owner`     | ownerOnly              | no     | `src/plugins/owner/dbsearch.js`       |
-| `.dbstatus`     | `database`, `dbhealth`                                             | `owner`     | ownerOnly              | no     | `src/plugins/owner/dbstatus.js`       |
-| `.features`     | `featurerequests`, `fiturreq`                                      | `owner`     | ownerOnly, privateOnly | yes    | `src/plugins/owner/features.js`       |
-| `.guard`        | `commandguard`, `antispam`                                         | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/guard.js`          |
-| `.jid`          | `jidinfo`, `liddebug`                                              | `developer` | ownerOnly              | no     | `src/plugins/owner/jid.js`            |
-| `.joingc`       | `joingroup`, `join-group`                                          | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/joingc.js`         |
-| `.master`       | `masterconfig`                                                     | `owner`     | ownerOnly              | no     | `src/plugins/owner/master.js`         |
-| `.mute`         | `groupmute`                                                        | `owner`     | ownerOnly              | no     | `src/plugins/owner/mute.js`           |
-| `.nadi`         | `heartbeat`, `selfstate`                                           | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/nadi.js`           |
-| `.nexora`       | `capability`, `aitools`                                            | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/nexora.js`         |
-| `.plugins`      | `pluginlist`                                                       | `owner`     | ownerOnly              | no     | `src/plugins/owner/plugins.js`        |
-| `.setprefix`    | `prefix`                                                           | `owner`     | ownerOnly              | no     | `src/plugins/owner/prefix.js`         |
-| `.react`        | `autoreact`, `reactions`                                           | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/reactions.js`      |
-| `.reload`       | `reloadplugins`                                                    | `owner`     | ownerOnly              | no     | `src/plugins/owner/reload.js`         |
-| `.rentals`      | `rentaladmin`, `sewaadmin`                                         | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/rentals.js`        |
-| `.setbotname`   | `botname`                                                          | `owner`     | ownerOnly              | no     | `src/plugins/owner/setbotname.js`     |
-| `.setmenu`      | `menuset`, `menuconfig`                                            | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/setmenu.js`        |
-| `.setmode`      | `mode`                                                             | `owner`     | ownerOnly              | no     | `src/plugins/owner/setmode.js`        |
-| `.webverify`    | `websiteverify`                                                    | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/webverify.js`      |
-| `.ytconfig`     | `youtubeconfig`                                                    | `owner`     | ownerOnly, privateOnly | no     | `src/plugins/owner/ytconfig.js`       |
-| `.tictactoe`    | `ttt`, `xo`                                                        | `games`     | privateOnly            | no     | `src/plugins/tictactoe.js`            |
+| Command | Aliases | Category | Access flags | Hidden | Source |
+|---|---|---|---|---|---|
+| `.about` | `botinfo` | `general` | public | no | `src/plugins/general/about.js` |
+| `.groupadmin` | `gadmin`, `grupadmin` | `general` | public | no | `src/plugins/general/groupadmin.js` |
+| `.groupinfo` | `gcinfo`, `grouplist` | `general` | public | no | `src/plugins/general/groupinfo.js` |
+| `.kernel` | `kernelstatus`, `nadiweb` | `general` | public | no | `src/plugins/general/kernel.js` |
+| `.memori` | `memory`, `ingatan`, `arsipchat` | `general` | public | no | `src/plugins/general/memori.js` |
+| `.menu` | `help`, `commands` | `general` | public | no | `src/plugins/general/menu.js` |
+| `.order_lumora` | — | `general` | public | no | `src/plugins/general/order-lumora.js` |
+| `.owner` | `creator` | `general` | public | no | `src/plugins/general/owner.js` |
+| `.ping` | `speed`, `latency` | `general` | public | no | `src/plugins/general/ping.js` |
+| `.profile` | `me`, `level`, `xp` | `general` | public | no | `src/plugins/general/profile.js` |
+| `.project` | `projects`, `repo`, `repository` | `developer` | public | no | `src/plugins/general/project.js` |
+| `.run` | `execute`, `previewcode` | `developer` | public | no | `src/plugins/general/run.js` |
+| `.runtime` | `system`, `sysinfo` | `developer` | public | no | `src/plugins/general/runtime.js` |
+| `.sewa` | `rent`, `paketsewa` | `general` | public | no | `src/plugins/general/sewa.js` |
+| `.sewaapi` | `dashboardkey`, `webkey` | `general` | public | no | `src/plugins/general/sewaapi.js` |
+| `.website` | `buatwebsite`, `webprofile` | `general` | public | no | `src/plugins/general/website.js` |
+| `.yts` | `ytsearch`, `ytmp3`, `ytmp4`, `ytm`, `ytmusic`, `ytplay` | `general` | public | no | `src/plugins/general/youtube.js` |
+| `.acie` | `contribengine` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/acie.js` |
+| `.aimodels` | `modelcatalog`, `modelcheck` | `owner` | ownerOnly | no | `src/plugins/owner/aimodels.js` |
+| `.aiset` | `aiconfig` | `owner` | ownerOnly | no | `src/plugins/owner/aiset.js` |
+| `.aistatus` | `aihealth` | `owner` | ownerOnly | no | `src/plugins/owner/aistatus.js` |
+| `.apikey` | `keys`, `keymanager` | `owner` | ownerOnly | no | `src/plugins/owner/apikey.js` |
+| `.autopush` | `gitpush`, `autogit` | `owner` | ownerOnly, privateOnly | yes | `src/plugins/owner/autopush.js` |
+| `.buttons` | `buttonmode`, `uibuttons`, `button`, `fullbutton`, `commandbutton` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/buttons.js` |
+| `.chatnivo` | — | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/chatnivo.js` |
+| `.commandaudit` | `aliasaudit`, `commandconflicts` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/commandaudit.js` |
+| `.config` | `configuration`, `settings` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/config.js` |
+| `.createcmd` | `makecmd`, `commandcreate` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/createcmd.js` |
+| `.dbsearch` | `archivefind` | `owner` | ownerOnly | no | `src/plugins/owner/dbsearch.js` |
+| `.dbstatus` | `database`, `dbhealth` | `owner` | ownerOnly | no | `src/plugins/owner/dbstatus.js` |
+| `.features` | `featurerequests`, `fiturreq` | `owner` | ownerOnly, privateOnly | yes | `src/plugins/owner/features.js` |
+| `.guard` | `commandguard`, `antispam` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/guard.js` |
+| `.jid` | `jidinfo`, `liddebug` | `developer` | ownerOnly | no | `src/plugins/owner/jid.js` |
+| `.joingc` | `joingroup`, `join-group` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/joingc.js` |
+| `.master` | `masterconfig` | `owner` | ownerOnly | no | `src/plugins/owner/master.js` |
+| `.mute` | `groupmute` | `owner` | ownerOnly | no | `src/plugins/owner/mute.js` |
+| `.nadi` | `heartbeat`, `selfstate` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/nadi.js` |
+| `.nexora` | `capability`, `aitools` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/nexora.js` |
+| `.plugins` | `pluginlist` | `owner` | ownerOnly | no | `src/plugins/owner/plugins.js` |
+| `.setprefix` | `prefix` | `owner` | ownerOnly | no | `src/plugins/owner/prefix.js` |
+| `.react` | `autoreact`, `reactions` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/reactions.js` |
+| `.reload` | `reloadplugins` | `owner` | ownerOnly | no | `src/plugins/owner/reload.js` |
+| `.rentals` | `rentaladmin`, `sewaadmin` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/rentals.js` |
+| `.setbotname` | `botname` | `owner` | ownerOnly | no | `src/plugins/owner/setbotname.js` |
+| `.setmenu` | `menuset`, `menuconfig` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/setmenu.js` |
+| `.setmode` | `mode` | `owner` | ownerOnly | no | `src/plugins/owner/setmode.js` |
+| `.webverify` | `websiteverify` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/webverify.js` |
+| `.ytconfig` | `youtubeconfig` | `owner` | ownerOnly, privateOnly | no | `src/plugins/owner/ytconfig.js` |
+| `.tictactoe` | `ttt`, `xo` | `games` | privateOnly | no | `src/plugins/tictactoe.js` |
 
 ## v1.10.63 menu delta
 

@@ -13,12 +13,7 @@ test('duplicate inbound text with different WhatsApp IDs is suppressed during th
 
 test('same text from another sender or with a different quoted parent remains a new turn', () => {
   const guard = new AIInboundTurnGuard();
-  const first = {
-    chat: 'chat@g.us',
-    sender: 'one@s.whatsapp.net',
-    body: 'Jelaskan ini',
-    quoted: { key: { id: 'quote-1' } },
-  };
+  const first = { chat: 'chat@g.us', sender: 'one@s.whatsapp.net', body: 'Jelaskan ini', quoted: { key: { id: 'quote-1' } } };
   assert.equal(guard.inspect(first).allowed, true);
   assert.equal(guard.inspect({ ...first, sender: 'two@s.whatsapp.net' }).allowed, true);
   assert.equal(guard.inspect({ ...first, quoted: { key: { id: 'quote-2' } } }).allowed, true);

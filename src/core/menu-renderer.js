@@ -1,10 +1,5 @@
 const CATEGORY_ORDER = ['general', 'developer', 'games', 'owner'];
-const CATEGORY_LABELS = {
-  general: 'GENERAL',
-  developer: 'DEVELOPER',
-  games: 'GAMES · TRENDING',
-  owner: 'OWNER / SYSTEM',
-};
+const CATEGORY_LABELS = { general: 'GENERAL', developer: 'DEVELOPER', games: 'GAMES · TRENDING', owner: 'OWNER / SYSTEM' };
 
 export const MENU_TEMPLATES = Object.freeze({
   corporate: { top: '╭━━━〔', mid: '┃', bottom: '╰━━━━━━━━━━━━━━━━' },
@@ -22,17 +17,16 @@ export const MENU_TEMPLATES = Object.freeze({
   emerald: { top: '❖ ╭〔', mid: '◆', bottom: '╰━━━━━━━━❖' },
   sakura: { top: '🌸 ╭〔', mid: '✿', bottom: '╰━━━━━━━━🌸' },
   monochrome: { top: '▰▰〔', mid: '│', bottom: '▰▰▰▰▰▰▰' },
-  royal: { top: '♛ ╔〔', mid: '♜', bottom: '╚════════♛' },
+  royal: { top: '♛ ╔〔', mid: '♜', bottom: '╚════════♛' }
 });
 
-const mapChars = (text, upper, lower, digits = null) =>
-  String(text).replace(/[A-Za-z0-9]/g, char => {
-    const code = char.charCodeAt(0);
-    if (code >= 65 && code <= 90) return upper ? String.fromCodePoint(upper + code - 65) : char;
-    if (code >= 97 && code <= 122) return lower ? String.fromCodePoint(lower + code - 97) : char;
-    if (code >= 48 && code <= 57) return digits ? String.fromCodePoint(digits + code - 48) : char;
-    return char;
-  });
+const mapChars = (text, upper, lower, digits = null) => String(text).replace(/[A-Za-z0-9]/g, char => {
+  const code = char.charCodeAt(0);
+  if (code >= 65 && code <= 90) return upper ? String.fromCodePoint(upper + code - 65) : char;
+  if (code >= 97 && code <= 122) return lower ? String.fromCodePoint(lower + code - 97) : char;
+  if (code >= 48 && code <= 57) return digits ? String.fromCodePoint(digits + code - 48) : char;
+  return char;
+});
 
 const replaceMap = (value, source, target) => {
   const mapping = new Map([...source].map((char, index) => [char, target[index] || char]));
@@ -49,30 +43,21 @@ export const MENU_FONTS = Object.freeze({
   bold: value => mapChars(value, 0x1d400, 0x1d41a, 0x1d7ce),
   sans: value => mapChars(value, 0x1d5d4, 0x1d5ee, 0x1d7f6),
   mono: value => mapChars(value, 0x1d670, 0x1d68a, 0x1d7f6),
-  superscript: value =>
-    [...String(value)]
-      .map(char => {
-        const index = superscriptSource.indexOf(char.toLowerCase());
-        return index >= 0 ? [...superscriptTarget][index] || char : char;
-      })
-      .join(''),
+  superscript: value => [...String(value)].map(char => {
+    const index = superscriptSource.indexOf(char.toLowerCase());
+    return index >= 0 ? [...superscriptTarget][index] || char : char;
+  }).join(''),
   double: value => mapChars(value, 0x1d538, 0x1d552, 0x1d7d8),
-  smallcaps: value =>
-    [...String(value)]
-      .map(char => {
-        const index = superscriptSource.indexOf(char.toLowerCase());
-        return index >= 0 ? [...smallCapsTarget][index] || char : char;
-      })
-      .join(''),
+  smallcaps: value => [...String(value)].map(char => {
+    const index = superscriptSource.indexOf(char.toLowerCase());
+    return index >= 0 ? [...smallCapsTarget][index] || char : char;
+  }).join(''),
   fraktur: value => mapChars(value, 0x1d56c, 0x1d586),
   italic: value => mapChars(value, 0x1d434, 0x1d44e),
   script: value => mapChars(value, 0x1d49c, 0x1d4b6),
-  circled: value =>
-    replaceMap(
-      value,
-      'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
-      'ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓂⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ',
-    ),
+  circled: value => replaceMap(value,
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+    'ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓂⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ')
 });
 
 export function applyMenuFont(value, font = 'normal') {
@@ -86,11 +71,7 @@ export function getMenuTemplate(config = {}) {
 }
 
 function normalizeCategory(plugin) {
-  return (
-    String(plugin?.menuCategory || plugin?.category || 'other')
-      .trim()
-      .toLowerCase() || 'other'
-  );
+  return String(plugin?.menuCategory || plugin?.category || 'other').trim().toLowerCase() || 'other';
 }
 
 function formatUsage(plugin) {
@@ -111,15 +92,13 @@ function commandInventory(plugins = []) {
       description: String(plugin.description || '').trim(),
       category: normalizeCategory(plugin),
       canonical: name,
-      alias: false,
+      alias: false
     });
   }
   for (const plugin of source) {
     const canonical = String(plugin.name).trim().toLowerCase();
     for (const rawAlias of Array.isArray(plugin.aliases) ? plugin.aliases : []) {
-      const alias = String(rawAlias || '')
-        .trim()
-        .toLowerCase();
+      const alias = String(rawAlias || '').trim().toLowerCase();
       if (!/^[a-z0-9][a-z0-9_-]*$/.test(alias) || canonicalNames.has(alias) || unique.has(alias)) continue;
       const description = String(plugin.description || '').trim();
       unique.set(alias, {
@@ -128,7 +107,7 @@ function commandInventory(plugins = []) {
         description: `Alias dari .${canonical}. ${description}`.trim(),
         category: normalizeCategory(plugin),
         canonical,
-        alias: true,
+        alias: true
       });
     }
   }
@@ -151,15 +130,7 @@ function sortCommands(commands, order = 'category') {
   });
 }
 
-export function buildMenuText({
-  plugins = [],
-  config = {},
-  prefixes = [],
-  masterEnabled = true,
-  page = 1,
-  pageSize,
-  showDescriptions,
-} = {}) {
+export function buildMenuText({ plugins = [], config = {}, prefixes = [], masterEnabled = true, page = 1, pageSize, showDescriptions } = {}) {
   const settings = config.menu || {};
   const commands = sortCommands(commandInventory(plugins), settings.order || 'category');
   const categories = [...new Set(commands.map(command => command.category))];
@@ -170,14 +141,11 @@ export function buildMenuText({
   const currentPage = paginated ? Math.max(1, Math.min(totalPages, Math.floor(Number(page) || 1))) : 1;
   const start = paginated ? (currentPage - 1) * limit : 0;
   const end = paginated ? start + limit : Infinity;
-  const includeDescriptions =
-    typeof showDescriptions === 'boolean' ? showDescriptions : Boolean(settings.showDescriptions);
+  const includeDescriptions = typeof showDescriptions === 'boolean' ? showDescriptions : Boolean(settings.showDescriptions);
   const prefixLabel = prefixes.length ? prefixes.join(' ') : '(tanpa prefix)';
   const commandPrefix = prefixes[0] || '';
   const mode = String(config.mode || 'public').toUpperCase();
-  const botName = String(config.bot?.name || 'Ocha Lidya')
-    .trim()
-    .toUpperCase();
+  const botName = String(config.bot?.name || 'Ocha Lidya').trim().toUpperCase();
   const template = getMenuTemplate(config);
   const font = settings.font || 'normal';
   const decorate = value => applyMenuFont(value, font);
@@ -188,12 +156,7 @@ export function buildMenuText({
   lines.push(decorate(`COMMAND DIRECTORY · ${totalCommands} COMMANDS`));
   lines.push(`${decorate(`PLUGINS ${commands.length} · CATEGORIES ${categories.length}`)}`);
   lines.push(`${decorate(`PREFIX ${prefixLabel} · MODE ${mode}`)}`);
-  if (paginated)
-    lines.push(
-      decorate(
-        `PAGE ${currentPage}/${totalPages} · COMMANDS ${Math.min(start + 1, totalCommands)}–${Math.min(end, totalCommands)} OF ${totalCommands}`,
-      ),
-    );
+  if (paginated) lines.push(decorate(`PAGE ${currentPage}/${totalPages} · COMMANDS ${Math.min(start + 1, totalCommands)}–${Math.min(end, totalCommands)} OF ${totalCommands}`));
   lines.push('');
 
   const appendCommand = (command, index) => {
@@ -222,9 +185,7 @@ export function buildMenuText({
       });
       if (!visible.length) continue;
       if (lines.at(-1) !== '') lines.push('');
-      lines.push(
-        `${template.mid} *${decorate(CATEGORY_LABELS[category] || category.replace(/[_-]+/g, ' ').toUpperCase())}*`,
-      );
+      lines.push(`${template.mid} *${decorate(CATEGORY_LABELS[category] || category.replace(/[_-]+/g, ' ').toUpperCase())}*`);
       visible.forEach(command => appendCommand(command, commands.indexOf(command)));
     }
   }
@@ -244,10 +205,7 @@ export function buildMenuText({
   }
   if (settings.bottomBorder !== false) lines.push(template.bottom);
   lines.push(decorate('RAZZAQ VENTURES · OCHA LIDYA / NEXORA'));
-  return lines
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 export function getMenuStats(plugins = []) {

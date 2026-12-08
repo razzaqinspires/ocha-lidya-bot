@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "lastRecoveryAt": "2026-12-04T12:13:01.466Z",
+  "cooldownUntilMs": 1796387281466,
+  "recoveries": 3,
+  "statusCode": 401,
+  "backupDirectory": "ocha-lidya.invalid-2026-12-04T12-13-01-466Z-19985",
+  "state": "quarantined"
+}

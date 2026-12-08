@@ -32,77 +32,42 @@ function readCommandMetadata(file) {
   const aliasesSource = pluginSource.match(/\baliases\s*:\s*\[([^\]]*)\]/m)?.[1] || '';
   const aliases = [...aliasesSource.matchAll(/['"]([^'"]+)['"]/g)].map(match => match[1]);
   const menuFalse = /\bmenu\s*:\s*false/.test(pluginSource);
-  return {
-    name,
-    category,
-    usage,
-    aliases,
-    menu: menuFalse ? false : undefined,
-    menuFalse,
-    ownerOnly: /\bownerOnly\s*:\s*true/.test(pluginSource),
-    privateOnly: /\bprivateOnly\s*:\s*true/.test(pluginSource),
-  };
+  return { name, category, usage, aliases, menu: menuFalse ? false : undefined, menuFalse, ownerOnly: /\bownerOnly\s*:\s*true/.test(pluginSource), privateOnly: /\bprivateOnly\s*:\s*true/.test(pluginSource) };
 }
 
 test('public source plugins contribute canonical commands while private .test stays outside the public menu', () => {
   const plugins = walk(pluginRoot)
     .filter(file => !isPrivatePluginSourcePath(path.relative(root, file)))
-    .map(readCommandMetadata)
-    .filter(Boolean);
+    .map(readCommandMetadata).filter(Boolean);
   const body = buildMenuText({ plugins, config: { mode: 'public', bot: { name: 'Ocha Lidya' } }, prefixes: ['.'] });
   const stats = getMenuStats(plugins);
   assert.ok(plugins.length >= 25, `expected broad public plugin set, found ${plugins.length}`);
-  assert.ok(
-    !plugins.some(plugin => plugin.name === 'test'),
-    'private message lab must not be part of the public source registry',
-  );
-  assert.doesNotMatch(
-    body,
-    /\.test \[pilihan dari daftar\]/,
-    'private message lab must stay hidden in public compatibility mode',
-  );
+  assert.ok(!plugins.some(plugin => plugin.name === 'test'), 'private message lab must not be part of the public source registry');
+  assert.doesNotMatch(body, /\.test \[pilihan dari daftar\]/, 'private message lab must stay hidden in public compatibility mode');
   assert.match(body, /\.react \[menu\|on\|off\|status\]/);
   assert.match(body, /\.apikey <add\|delete\|list\|get> <provider> \[value\]/);
-  const expectedCommands = plugins
-    .filter(plugin => !plugin.menuFalse)
-    .reduce((total, plugin) => total + 1 + (plugin.aliases || []).length, 0);
+  const expectedCommands = plugins.filter(plugin => !plugin.menuFalse).reduce((total, plugin) => total + 1 + (plugin.aliases || []).length, 0);
   assert.equal(stats.commands, expectedCommands);
   assert.match(body, /\.ytmp3/);
-  assert.doesNotMatch(
-    body,
-    /daftar perintah|Kelola API key|laboratorium uji/i,
-    'menu lists command syntax without descriptions',
-  );
+  assert.doesNotMatch(body, /daftar perintah|Kelola API key|laboratorium uji/i, 'menu lists command syntax without descriptions');
 });
 
 test('private message lab source retains ownerOnly and privateOnly descriptor flags', async t => {
-  const privatePlugin = path.join(
-    root,
-    '.private',
-    'ocha-private-runtime',
-    'src',
-    'plugins',
-    'owner',
-    'message-lab.js',
-  );
+  const privatePlugin = path.join(root, '.private', 'ocha-private-runtime', 'src', 'plugins', 'owner', 'message-lab.js');
   let source;
-  try {
-    source = await fsPromises.readFile(privatePlugin, 'utf8');
-  } catch {
-    t.skip('private runtime source is not included in a public-only checkout');
-    return;
-  }
+  try { source = await fsPromises.readFile(privatePlugin, 'utf8'); }
+  catch { t.skip('private runtime source is not included in a public-only checkout'); return; }
   const descriptor = source.slice(source.lastIndexOf('export default {'));
   assert.match(descriptor, /ownerOnly\s*:\s*true/);
   assert.match(descriptor, /privateOnly\s*:\s*true/);
   assert.match(descriptor, /name\s*:\s*['"]test['"]/);
 });
 
+
 test('two-repository auto-push control remains owner-private, hidden and collision-free', () => {
   const plugins = walk(pluginRoot)
     .filter(file => !isPrivatePluginSourcePath(path.relative(root, file)))
-    .map(readCommandMetadata)
-    .filter(Boolean);
+    .map(readCommandMetadata).filter(Boolean);
   const autopush = plugins.find(plugin => plugin.name === 'autopush');
   assert.ok(autopush, 'autopush plugin must be registered');
   assert.deepEqual(autopush.aliases, ['gitpush', 'autogit']);
@@ -123,11 +88,11 @@ test('two-repository auto-push control remains owner-private, hidden and collisi
   assert.doesNotMatch(ownerMenu, /\.autopush|\.gitpush|\.autogit/i, 'push controls must not appear in any menu');
 });
 
+
 test('gitpull is a hidden Owner/private command with a single compatibility alias', () => {
   const plugins = walk(pluginRoot)
     .filter(file => !isPrivatePluginSourcePath(path.relative(root, file)))
-    .map(readCommandMetadata)
-    .filter(Boolean);
+    .map(readCommandMetadata).filter(Boolean);
   const gitpull = plugins.find(plugin => plugin.name === 'gitpull');
   assert.ok(gitpull, 'gitpull plugin must be registered');
   assert.deepEqual(gitpull.aliases, ['gitupdate']);
@@ -142,11 +107,7 @@ test('gitpull is a hidden Owner/private command with a single compatibility alia
       identifiers.set(key, plugin.name);
     }
   }
-  const publicMenu = buildMenuText({
-    plugins,
-    config: { mode: 'public', bot: { name: 'Ocha Lidya' } },
-    prefixes: ['.'],
-  });
+  const publicMenu = buildMenuText({ plugins, config: { mode: 'public', bot: { name: 'Ocha Lidya' } }, prefixes: ['.'] });
   assert.doesNotMatch(publicMenu, /\.gitpull|\.gitupdate/i);
 });
 
@@ -162,10 +123,7 @@ test('traffic diagnostics stay nested under the existing Owner-private guard com
   assert.match(guard.usage, /history/);
   const plugins = walk(pluginRoot).map(readCommandMetadata).filter(Boolean);
   for (const name of ['diagnose', 'doctor', 'history']) {
-    assert.equal(
-      plugins.some(plugin => plugin.name === name || plugin.aliases.includes(name)),
-      false,
-      `${name} must not be registered as a standalone command`,
-    );
+    assert.equal(plugins.some(plugin => plugin.name === name || plugin.aliases.includes(name)), false,
+      `${name} must not be registered as a standalone command`);
   }
 });

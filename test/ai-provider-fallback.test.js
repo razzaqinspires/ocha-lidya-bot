@@ -31,21 +31,14 @@ test('provider account quota stops sibling-key fanout and falls back to Gemini w
     console.log('RESULT:' + JSON.stringify({ provider: result.provider, text: result.text, fallback: result.providerFallback, requests, checkpoints }));
   `;
   try {
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: temp,
-      encoding: 'utf8',
-      timeout: 20000,
-    });
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: temp, encoding: 'utf8', timeout: 20000 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('RESULT:'));
     assert.ok(line, result.stdout);
     const output = JSON.parse(line.slice('RESULT:'.length));
     assert.equal(output.provider, 'gemini');
     assert.equal(output.text, 'Fallback respondeu.');
-    assert.deepEqual(
-      output.requests.map(item => item.provider),
-      ['groq', 'gemini'],
-    );
+    assert.deepEqual(output.requests.map(item => item.provider), ['groq', 'gemini']);
     assert.deepEqual(output.requests[0].key, 'Bearer groq-limit-one');
     assert.equal(output.fallback.fallbackUsed, true);
     assert.deepEqual(output.fallback.attemptedProviders, ['groq', 'gemini']);
@@ -73,11 +66,7 @@ test('provider router skips providers with no keys and continues in configured o
     console.log('RESULT:' + JSON.stringify({ provider: result.provider, events }));
   `;
   try {
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: temp,
-      encoding: 'utf8',
-      timeout: 20000,
-    });
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: temp, encoding: 'utf8', timeout: 20000 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('RESULT:'));
     assert.ok(line, result.stdout);
@@ -89,6 +78,7 @@ test('provider router skips providers with no keys and continues in configured o
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
 
 test('provider network outage stops sibling-key fanout and advances to next provider', async () => {
   const original = process.cwd();
@@ -110,21 +100,16 @@ test('provider network outage stops sibling-key fanout and advances to next prov
     console.log('NETWORK_RESULT:' + JSON.stringify({ provider: result.provider, seen }));
   `;
   try {
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: temp,
-      encoding: 'utf8',
-      timeout: 20000,
-    });
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: temp, encoding: 'utf8', timeout: 20000 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('NETWORK_RESULT:'));
     assert.ok(line, result.stdout);
     const output = JSON.parse(line.slice('NETWORK_RESULT:'.length));
     assert.equal(output.provider, 'gemini');
     assert.deepEqual(output.seen, ['groq', 'gemini']);
-  } finally {
-    await fs.rm(temp, { recursive: true, force: true });
-  }
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
 });
+
 
 test('provider router respects a shared total generation deadline', async () => {
   const original = process.cwd();
@@ -142,21 +127,16 @@ test('provider router respects a shared total generation deadline', async () => 
     console.log('BUDGET_RESULT:' + JSON.stringify({ requests, errorCode }));
   `;
   try {
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: temp,
-      encoding: 'utf8',
-      timeout: 20000,
-    });
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: temp, encoding: 'utf8', timeout: 20000 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('BUDGET_RESULT:'));
     assert.ok(line, result.stdout);
     const output = JSON.parse(line.slice('BUDGET_RESULT:'.length));
     assert.equal(output.requests, 0);
     assert.equal(output.errorCode, 'ALL_PROVIDERS_EXHAUSTED');
-  } finally {
-    await fs.rm(temp, { recursive: true, force: true });
-  }
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
 });
+
 
 test('ChatNivo is invoked only as the final fallback after every Ocha provider is unavailable', async () => {
   const original = process.cwd();
@@ -186,11 +166,7 @@ test('ChatNivo is invoked only as the final fallback after every Ocha provider i
     console.log('CHATNIVO_RESULT:' + JSON.stringify({ provider: result.provider, text: result.text, fallback: result.providerFallback, requests, checkpoints }));
   `;
   try {
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: temp,
-      encoding: 'utf8',
-      timeout: 20000,
-    });
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: temp, encoding: 'utf8', timeout: 20000 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('CHATNIVO_RESULT:'));
     assert.ok(line, result.stdout);
@@ -200,10 +176,9 @@ test('ChatNivo is invoked only as the final fallback after every Ocha provider i
     assert.equal(output.fallback.fallbackUsed, true);
     assert.equal(output.fallback.fallbackReason, 'all_primary_providers_exhausted');
     assert.deepEqual(output.fallback.attemptedProviders, ['groq', 'gemini', 'deepseek', 'openai', 'chatnivo']);
-    assert.deepEqual(
-      output.requests.map(item => item.path),
-      ['/api/v1/auths/signin', '/api/v1/models', '/api/chat/completions'],
-    );
+    assert.deepEqual(output.requests.map(item => item.path), [
+      '/api/v1/auths/signin', '/api/v1/models', '/api/chat/completions'
+    ]);
     assert.ok(output.requests.every(item => item.hasBearer || item.path === '/api/v1/auths/signin'));
     assert.ok(output.checkpoints.includes('provider_attempt:chatnivo'));
     assert.ok(output.checkpoints.includes('provider_succeeded:chatnivo'));
@@ -212,6 +187,7 @@ test('ChatNivo is invoked only as the final fallback after every Ocha provider i
     await fs.rm(temp, { recursive: true, force: true });
   }
 });
+
 
 test('ChatNivo catches the final route after cross-provider quota exhaustion', async () => {
   const original = process.cwd();
@@ -242,11 +218,7 @@ test('ChatNivo catches the final route after cross-provider quota exhaustion', a
     console.log('QUOTA_RESULT:' + JSON.stringify({ provider: result.provider, fallback: result.providerFallback, requests, checkpoints }));
   `;
   try {
-    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], {
-      cwd: temp,
-      encoding: 'utf8',
-      timeout: 20000,
-    });
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: temp, encoding: 'utf8', timeout: 20000 });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('QUOTA_RESULT:'));
     assert.ok(line, result.stdout);

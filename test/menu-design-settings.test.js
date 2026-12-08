@@ -6,7 +6,7 @@ import {
   applyMenuFont,
   buildMenuText,
   getMenuTemplate,
-  getMenuPageCount,
+  getMenuPageCount
 } from '../src/core/menu-renderer.js';
 import setmenu, { setMenuTestHooks } from '../src/plugins/owner/setmenu.js';
 import { menuButtonTestHooks } from '../src/plugins/general/menu.js';
@@ -17,7 +17,7 @@ const plugins = [
   { name: 'zeta', category: 'general', description: 'Last command' },
   { name: 'alpha', category: 'general', description: 'First command' },
   { name: 'profile', category: 'general', aliases: ['me'], usage: '[show]', description: 'User profile' },
-  { name: 'kernel', category: 'developer', description: 'Kernel telemetry' },
+  { name: 'kernel', category: 'developer', description: 'Kernel telemetry' }
 ];
 
 function config(menu = {}) {
@@ -27,8 +27,8 @@ function config(menu = {}) {
     menu: {
       ...structuredClone(configDefaults.menu),
       ...menu,
-      pagination: { ...configDefaults.menu.pagination, ...(menu.pagination || {}) },
-    },
+      pagination: { ...configDefaults.menu.pagination, ...(menu.pagination || {}) }
+    }
   };
 }
 
@@ -42,19 +42,7 @@ test('menu design presets and safe font transforms are exposed and deterministic
 });
 
 test('menu renderer honors theme, font, ordering, spacing, descriptions and borders', () => {
-  const body = buildMenuText({
-    plugins,
-    config: config({
-      template: 'terminal',
-      font: 'bold',
-      order: 'az',
-      spacing: 1,
-      showDescriptions: true,
-      topBorder: false,
-      bottomBorder: false,
-    }),
-    prefixes: ['.'],
-  });
+  const body = buildMenuText({ plugins, config: config({ template: 'terminal', font: 'bold', order: 'az', spacing: 1, showDescriptions: true, topBorder: false, bottomBorder: false }), prefixes: ['.'] });
   assert.ok(body.includes(applyMenuFont('COMMAND DIRECTORY', 'bold')));
   assert.ok(body.includes(applyMenuFont('ALL COMMANDS', 'bold')));
   assert.ok(body.indexOf('.alpha') < body.indexOf('.kernel'));
@@ -66,24 +54,9 @@ test('menu renderer honors theme, font, ordering, spacing, descriptions and bord
 
 test('menu renderer supports reverse ordering and bounded pagination', () => {
   const menuConfig = config({ order: 'za', pagination: { enabled: true, pageSize: 10 } });
-  const manyPlugins = [
-    ...plugins,
-    ...Array.from({ length: 14 }, (_, i) => ({ name: `cmd${String(i).padStart(2, '0')}`, category: 'general' })),
-  ];
-  const body = buildMenuText({
-    plugins: manyPlugins,
-    config: menuConfig,
-    prefixes: ['.'],
-    masterEnabled: false,
-    page: 99,
-  });
-  const firstPage = buildMenuText({
-    plugins: manyPlugins,
-    config: menuConfig,
-    prefixes: ['.'],
-    masterEnabled: false,
-    page: 1,
-  });
+  const manyPlugins = [...plugins, ...Array.from({ length: 14 }, (_, i) => ({ name: `cmd${String(i).padStart(2, '0')}`, category: 'general' }))];
+  const body = buildMenuText({ plugins: manyPlugins, config: menuConfig, prefixes: ['.'], masterEnabled: false, page: 99 });
+  const firstPage = buildMenuText({ plugins: manyPlugins, config: menuConfig, prefixes: ['.'], masterEnabled: false, page: 1 });
   assert.equal(getMenuPageCount(manyPlugins, menuConfig, false), 2);
   assert.match(body, /PAGE 2\/2/);
   assert.ok(firstPage.indexOf('.zeta') < firstPage.indexOf('.profile'));
@@ -104,18 +77,19 @@ test('setmenu remains owner-private and its interactive directory reflects actua
   assert.ok(sections.every(section => section.rows.length <= 10));
 });
 
+
 test('native-flow menu follows description visibility and keeps executable IDs unchanged', () => {
   const hidden = menuButtonTestHooks.buildMenuButtonModel({
     plugins,
     prefixes: ['.'],
     category: 'general',
-    config: config({ showDescriptions: false }),
+    config: config({ showDescriptions: false })
   });
   const visible = menuButtonTestHooks.buildMenuButtonModel({
     plugins,
     prefixes: ['.'],
     category: 'general',
-    config: config({ showDescriptions: true }),
+    config: config({ showDescriptions: true })
   });
   const hiddenAlpha = hidden.buttons[0].buttonParamsJson;
   const visibleAlpha = visible.buttons[0].buttonParamsJson;
@@ -124,27 +98,17 @@ test('native-flow menu follows description visibility and keeps executable IDs u
   assert.match(visibleAlpha, /\"id\":\"\.alpha\"/);
 });
 
+
 test('setmenu does not mistake the public text compatibility adapter for Native Flow support', async () => {
   resetPrivateRuntimeLoaderForTests();
   let interactiveCalled = false;
   const replies = [];
-  const result = await setMenuTestHooks.sendPicker(
-    {
-      sendInteractive: async () => {
-        interactiveCalled = true;
-      },
-    },
-    {
-      chat: '6283193905842@s.whatsapp.net',
-      reply: async text => {
-        replies.push(text);
-        return true;
-      },
-    },
-    { title: 'test' },
-    'fallback instructions',
-    'test',
-  );
+  const result = await setMenuTestHooks.sendPicker({
+    sendInteractive: async () => { interactiveCalled = true; }
+  }, {
+    chat: '6283193905842@s.whatsapp.net',
+    reply: async text => { replies.push(text); return true; }
+  }, { title: 'test' }, 'fallback instructions', 'test');
   assert.equal(interactiveCalled, false);
   assert.deepEqual(replies, ['fallback instructions']);
   assert.equal(result, true);

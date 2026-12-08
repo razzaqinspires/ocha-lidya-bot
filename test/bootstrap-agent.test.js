@@ -21,7 +21,7 @@ test('Nexora host bootstrap dry-run lists Docker images and Cloudflare without m
     cwd: root,
     encoding: 'utf8',
     env: { ...process.env, NEXORA_BOOTSTRAP_DRY_RUN: '1' },
-    timeout: 15_000,
+    timeout: 15_000
   });
   assert.equal(result.status, 0, result.stderr);
   const output = `${result.stdout}\n${result.stderr}`;
@@ -43,22 +43,13 @@ test('WhatsApp socket startup is not blocked by optional host bootstrap or Code 
   const rentalApi = source.indexOf('startRentalApiServer({ logger })', backgroundTasks);
   const hostPreflight = source.indexOf("process.env.OCHA_HOST_PREFLIGHT_COMPLETED = '1'");
   assert.ok(firstSocketAttempt > 0, 'main WhatsApp socket attempt must remain wired');
-  assert.ok(
-    hostPreflight > 0 && hostPreflight < firstSocketAttempt,
-    'host preflight guard must be set before WhatsApp socket startup',
-  );
-  assert.ok(
-    backgroundTasks > firstSocketAttempt,
-    'optional startup tasks must be launched only after the first socket attempt',
-  );
+  assert.ok(hostPreflight > 0 && hostPreflight < firstSocketAttempt, 'host preflight guard must be set before WhatsApp socket startup');
+  assert.ok(backgroundTasks > firstSocketAttempt, 'optional startup tasks must be launched only after the first socket attempt');
   assert.ok(bootstrap > backgroundTasks, 'host provisioning must not block the WhatsApp socket');
   assert.ok(codeLab > backgroundTasks, 'Code Lab must not block the WhatsApp socket');
   assert.ok(gitSync > backgroundTasks, 'GitHub remote authentication checks must not block the WhatsApp socket');
   assert.ok(rentalApi > backgroundTasks, 'optional rental HTTP server must not block the WhatsApp socket');
-  assert.doesNotMatch(
-    source.slice(0, firstSocketAttempt),
-    /await startAutoPushRuntime\(\)|await startRentalApiServer\(/,
-  );
+  assert.doesNotMatch(source.slice(0, firstSocketAttempt), /await startAutoPushRuntime\(\)|await startRentalApiServer\(/);
   assert.match(source, /startConsciousnessRuntime\(\{ logger \}\)/, 'NADI is initialized as an optional sidecar');
   const adapter = fs.readFileSync(path.join(root, 'src', 'runtime', 'bootstrap-agent.js'), 'utf8');
   assert.match(adapter, /configuredRuntime = String\(codeLabConfig\.containerRuntime \|\| 'auto'\)/);
@@ -70,7 +61,7 @@ test('npm prestart dependency checker supports a non-mutating dry-run', () => {
     cwd: root,
     encoding: 'utf8',
     env: { ...process.env, NEXORA_BOOTSTRAP_DRY_RUN: '1' },
-    timeout: 15_000,
+    timeout: 15_000
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /NEXORA NPM PREFLIGHT/);
@@ -107,7 +98,7 @@ test('auto bootstrap selects a working Podman fallback without invoking sudo', a
       cwd: root,
       encoding: 'utf8',
       env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH || ''}` },
-      timeout: 15_000,
+      timeout: 15_000
     });
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const output = `${result.stdout}\n${result.stderr}`;
@@ -144,6 +135,7 @@ test('Code Lab handoff transfers healthy tunnel ownership and adopts only protoc
   assert.match(codeLab, /Existing healthy TryCloudflare tunnel adopted; no replacement process started/);
   assert.match(codeLab, /watchdogPreserved/);
 });
+
 
 test('bootstrap implementation changes force one host preflight during controlled handoff', () => {
   const index = fs.readFileSync(path.join(root, 'src', 'index.js'), 'utf8');

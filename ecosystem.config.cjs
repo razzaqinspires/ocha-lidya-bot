@@ -20,8 +20,8 @@ module.exports = {
       out_file: './logs/pm2-out.log',
       error_file: './logs/pm2-error.log',
       env: {
-        NODE_ENV: 'production',
-      },
-    },
-  ],
+        NODE_ENV: 'production'
+      }
+    }
+  ]
 };

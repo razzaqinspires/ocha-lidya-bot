@@ -1,36 +1,18 @@
 import path from 'node:path';
 
-const PRIVATE_WATCH_PATHS = new Set(['src/plugins/owner/message-lab.js']);
+const PRIVATE_WATCH_PATHS = new Set([
+  'src/plugins/owner/message-lab.js'
+]);
 
 const IGNORED_SEGMENTS = new Set([
-  '.git',
-  '.private',
-  '.release',
-  'node_modules',
-  'sessions',
-  'data',
-  'logs',
-  '.cache',
-  '.next',
-  '.turbo',
-  '.vercel',
-  '.parcel-cache',
-  'coverage',
-  'dist',
-  'build',
-  'tmp',
-  'temp',
-  'backups',
-  'artifacts',
-  'private-runtime-package',
-  'private-packages',
+  '.git', '.private', '.release', 'node_modules', 'sessions', 'data', 'logs', '.cache', '.next', '.turbo',
+  '.vercel', '.parcel-cache', 'coverage', 'dist', 'build', 'tmp', 'temp', 'backups',
+  'artifacts', 'private-runtime-package', 'private-packages'
 ]);
 
 /** True for runtime/private directories that must never be recursively watched. */
 export function isRuntimeWatchIgnored(relativePath) {
-  const normalized = String(relativePath || '')
-    .replaceAll('\\', '/')
-    .replace(/^\.\//, '');
+  const normalized = String(relativePath || '').replaceAll('\\', '/').replace(/^\.\//, '');
   if (!normalized || normalized === '.') return false;
   if (normalized === 'private-runtime' || normalized.startsWith('private-runtime/')) return true;
   if (PRIVATE_WATCH_PATHS.has(normalized)) return true;

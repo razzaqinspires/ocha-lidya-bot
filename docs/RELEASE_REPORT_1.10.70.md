@@ -16,29 +16,29 @@
 
 ## Node validation
 
-| Check                                                     |                                                                                                                      Result |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------: |
-| Full Node test suite (`node --test`)                      |                                                                                  488 total; 487 passed; 0 failed; 1 skipped |
-| Skip reason                                               | Private runtime integration test requires the Baileys peer dependency, which is not installed in this source-only workspace |
-| Focused connection policy + AC watcher + NADI integration |                                                                                                                13/13 passed |
-| JavaScript syntax                                         |                                                                                                            348 files passed |
-| Markdown documentation / local links                      |                                                                                                            154 files passed |
-| Strict environment inventory                              |                                                          Passed; 11 unresolved computed environment reads remain documented |
-| Private runtime integrity                                 |                                                                                       4/4 immutable source modules verified |
-| Publication audit                                         |                                  Passed; 553 filesystem entries inspected, 527 public candidates, 26 private paths excluded |
+| Check | Result |
+|---|---:|
+| Full Node test suite (`node --test`) | 488 total; 487 passed; 0 failed; 1 skipped |
+| Skip reason | Private runtime integration test requires the Baileys peer dependency, which is not installed in this source-only workspace |
+| Focused connection policy + AC watcher + NADI integration | 13/13 passed |
+| JavaScript syntax | 348 files passed |
+| Markdown documentation / local links | 154 files passed |
+| Strict environment inventory | Passed; 11 unresolved computed environment reads remain documented |
+| Private runtime integrity | 4/4 immutable source modules verified |
+| Publication audit | Passed; 553 filesystem entries inspected, 527 public candidates, 26 private paths excluded |
 
 The `acorn` package was temporarily resolved from the existing toolchain only to run the environment inventory/full tests; the temporary symlink and `node_modules` directory were removed before packaging. The bundle does not contain `node_modules`.
 
 ## Artificial Consciousness Component validation
 
-| Check                                  |                                Result |
-| -------------------------------------- | ------------------------------------: |
-| AC self-test                           |                            8/8 passed |
-| Privacy/scope/sidecar checks           |                            5/5 passed |
-| Extended stability/process/auth tests  |                          10/10 passed |
+| Check | Result |
+|---|---:|
+| AC self-test | 8/8 passed |
+| Privacy/scope/sidecar checks | 5/5 passed |
+| Extended stability/process/auth tests | 10/10 passed |
 | NADI HTTP API v1 integration from Ocha | Passed in the focused Node regression |
-| AC Python source modified              |                                    No |
-| Live NADI heartbeat on owner's VPS     |                          NOT_VERIFIED |
+| AC Python source modified | No |
+| Live NADI heartbeat on owner's VPS | NOT_VERIFIED |
 
 ## Release packaging
 

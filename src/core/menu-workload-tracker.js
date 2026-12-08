@@ -43,17 +43,14 @@ async function getSalt() {
       // Another process may have created the first-run key after our ENOENT read.
       if (writeError.code !== 'EEXIST') throw writeError;
       const existing = await fs.readFile(KEY_FILE);
-      if (existing.length !== 32)
-        throw new Error('Menu analytics key has invalid length after concurrent initialization.');
+      if (existing.length !== 32) throw new Error('Menu analytics key has invalid length after concurrent initialization.');
       return existing;
     }
   }
 }
 
 function pseudonym(salt, identity) {
-  const normalized = String(identity || '')
-    .trim()
-    .toLowerCase();
+  const normalized = String(identity || '').trim().toLowerCase();
   if (!normalized) return '';
   return crypto.createHmac('sha256', salt).update(normalized).digest('hex');
 }
@@ -64,7 +61,7 @@ async function readState() {
     return {
       schemaVersion: 1,
       events: Array.isArray(parsed.events) ? parsed.events : [],
-      enabledUsers: Array.isArray(parsed.enabledUsers) ? parsed.enabledUsers : [],
+      enabledUsers: Array.isArray(parsed.enabledUsers) ? parsed.enabledUsers : []
     };
   } catch (error) {
     if (error.code === 'ENOENT') return { schemaVersion: 1, events: [], enabledUsers: [] };
@@ -79,9 +76,7 @@ async function writeState(state) {
   const temp = `${DATA_FILE}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
   await fs.writeFile(temp, `${JSON.stringify(state)}\n`, { flag: 'wx', mode: 0o600 });
   await fs.rename(temp, DATA_FILE);
-  try {
-    await fs.chmod(DATA_FILE, 0o600);
-  } catch {}
+  try { await fs.chmod(DATA_FILE, 0o600); } catch {}
 }
 
 function pruneState(state, now = Date.now()) {
@@ -107,14 +102,10 @@ async function appendUserEvent(identity, event) {
     if (!state.enabledUsers.includes(userKey)) return false;
     state.events.push({
       userKey,
-      command: String(event.command || '')
-        .toLowerCase()
-        .slice(0, 48),
-      category: String(event.category || 'other')
-        .toLowerCase()
-        .slice(0, 32),
+      command: String(event.command || '').toLowerCase().slice(0, 48),
+      category: String(event.category || 'other').toLowerCase().slice(0, 32),
       kind: String(event.kind || 'command').slice(0, 24),
-      at: Date.now(),
+      at: Date.now()
     });
     // Keep a bounded recent window for each pseudonymous user.
     const userEvents = state.events.filter(item => item.userKey === userKey);
@@ -161,10 +152,7 @@ export async function setMenuAnalyticsPrivacy(sender, action) {
       throw new Error('Pilihan privasi harus on, off, status, atau reset.');
     }
     await writeState(pruneState(state));
-    return {
-      enabled: state.enabledUsers.includes(userKey),
-      retainedEvents: state.events.filter(event => event.userKey === userKey).length,
-    };
+    return { enabled: state.enabledUsers.includes(userKey), retainedEvents: state.events.filter(event => event.userKey === userKey).length };
   });
 }
 
@@ -174,8 +162,7 @@ export async function getMenuAnalyticsSnapshot(sender) {
   const state = pruneState(await readState());
   const userEvents = state.events.filter(event => event.userKey === userKey);
   const categories = new Map();
-  for (const event of state.events)
-    if (event.kind === 'category_open') categories.set(event.category, (categories.get(event.category) || 0) + 1);
+  for (const event of state.events) if (event.kind === 'category_open') categories.set(event.category, (categories.get(event.category) || 0) + 1);
   return {
     totalMenuViews: state.events.filter(event => event.kind === 'menu_view').length,
     totalCategoryOpens: state.events.filter(event => event.kind === 'category_open').length,
@@ -184,7 +171,7 @@ export async function getMenuAnalyticsSnapshot(sender) {
     userMenuViews: userEvents.filter(event => event.kind === 'menu_view').length,
     categoryOpens: Object.fromEntries(categories),
     userEnabled: state.enabledUsers.includes(userKey),
-    trackedUsers: new Set(state.events.map(event => event.userKey)).size,
+    trackedUsers: new Set(state.events.map(event => event.userKey)).size
   };
 }
 
@@ -243,20 +230,14 @@ export async function recommendMenuCommands({ sender, candidates = [], limit = 3
   const userEvents = state.events.filter(event => event.userKey === userKey && event.kind === 'command');
   const globalEvents = state.events.filter(event => event.kind === 'command');
   const payload = { candidates, userEvents, globalEvents, limit, now: Date.now() };
-  try {
-    return await rankWithWorker(payload);
-  } catch {
-    return rankMenuRecommendations(payload);
-  }
+  try { return await rankWithWorker(payload); }
+  catch { return rankMenuRecommendations(payload); }
 }
 
 export async function shutdownMenuRecommendationWorker() {
   const current = worker;
   worker = null;
-  for (const pending of workerPending.values()) {
-    clearTimeout(pending.timer);
-    pending.reject(new Error('Menu recommendation worker stopped.'));
-  }
+  for (const pending of workerPending.values()) { clearTimeout(pending.timer); pending.reject(new Error('Menu recommendation worker stopped.')); }
   workerPending.clear();
   if (current) await current.terminate();
 }
@@ -270,13 +251,8 @@ export async function getMenuTrackerDiagnostics() {
     maxEvents: MAX_EVENTS,
     workerActive: Boolean(worker),
     rawMessageContentStored: false,
-    rawJidsStored: false,
+    rawJidsStored: false
   };
 }
 
-export const menuWorkloadTestHooks = Object.freeze({
-  pseudonym,
-  pruneState,
-  rankMenuRecommendations,
-  constants: { RETENTION_MS, MAX_EVENTS, MAX_USERS, MAX_USER_EVENTS },
-});
+export const menuWorkloadTestHooks = Object.freeze({ pseudonym, pruneState, rankMenuRecommendations, constants: { RETENTION_MS, MAX_EVENTS, MAX_USERS, MAX_USER_EVENTS } });

@@ -10,10 +10,8 @@ export const DEPENDENCY_MANIFESTS = new Set(['package.json', 'package-lock.json'
 const isWithin = (parent, child) => child === parent || child.startsWith(`${parent}${path.sep}`);
 
 export function classifySourceBatch(changes = []) {
-  const files = changes.map(change => (typeof change === 'string' ? change : change.file)).filter(Boolean);
-  const requiresInstall = files.some(file =>
-    DEPENDENCY_MANIFESTS.has(path.relative(PROJECT_ROOT, path.resolve(file)).replaceAll(path.sep, '/')),
-  );
+  const files = changes.map(change => typeof change === 'string' ? change : change.file).filter(Boolean);
+  const requiresInstall = files.some(file => DEPENDENCY_MANIFESTS.has(path.relative(PROJECT_ROOT, path.resolve(file)).replaceAll(path.sep, '/')));
   const coreFiles = files.filter(file => {
     const absolute = path.resolve(file);
     if (DEPENDENCY_MANIFESTS.has(path.relative(PROJECT_ROOT, absolute).replaceAll(path.sep, '/'))) return true;
@@ -30,17 +28,11 @@ export function classifySourceBatch(changes = []) {
   return { files: [...new Set(files)], requiresInstall, requiresRestart: coreFiles.length > 0, coreFiles };
 }
 
-export function canCommitSourceBatch({
-  capturedRevision,
-  currentRevision,
-  firstSnapshot,
-  secondSnapshot,
-  elapsedMs = 0,
-  maxWindowMs = 0,
-}) {
+export function canCommitSourceBatch({ capturedRevision, currentRevision, firstSnapshot, secondSnapshot, elapsedMs = 0, maxWindowMs = 0 }) {
   if (Number(capturedRevision) !== Number(currentRevision)) return false;
   return firstSnapshot === secondSnapshot || Number(elapsedMs) >= Number(maxWindowMs);
 }
+
 
 export async function validateJsonFile(file) {
   try {

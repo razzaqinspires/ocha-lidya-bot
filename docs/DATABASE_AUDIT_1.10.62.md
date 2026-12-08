@@ -8,11 +8,11 @@ The inspected data is the local database snapshot present in the supplied Ocha w
 
 ## Integrity results
 
-| File                                 |         Size | SHA-256                                                            | Result                                     |
-| ------------------------------------ | -----------: | ------------------------------------------------------------------ | ------------------------------------------ |
-| `data/journal/active.jsonl`          | 29,149 bytes | `3ba774d016cf698f5e02a0b55f502bd90a884e14436d7569afbfe04c04b66b4b` | Valid 9-event SHA-256 chain                |
-| `data/replica/active.jsonl`          | 29,149 bytes | Same as primary                                                    | Byte-identical                             |
-| `data/control/config.snapshot.jsonl` |  3,253 bytes | `fa9a9642cfcd9492a8383194574f3f906828dd3bc5931c7d923d3435bda539dd` | Checkpoint hash matches last journal event |
+| File | Size | SHA-256 | Result |
+|---|---:|---|---|
+| `data/journal/active.jsonl` | 29,149 bytes | `3ba774d016cf698f5e02a0b55f502bd90a884e14436d7569afbfe04c04b66b4b` | Valid 9-event SHA-256 chain |
+| `data/replica/active.jsonl` | 29,149 bytes | Same as primary | Byte-identical |
+| `data/control/config.snapshot.jsonl` | 3,253 bytes | `fa9a9642cfcd9492a8383194574f3f906828dd3bc5931c7d923d3435bda539dd` | Checkpoint hash matches last journal event |
 
 The 9 primary/replica records have consecutive sequence numbers 1–9 and all have type `config.replace`. The first timestamp is `2026-11-26T09:15:38.595Z`; the last is `2026-11-28T13:09:23.254Z`. All record hashes, previous-hash links and sequence numbers validate.
 

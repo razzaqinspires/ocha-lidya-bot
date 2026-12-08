@@ -29,12 +29,7 @@ export const MODEL_ACCESS_POLICY = Object.freeze({
     freeModels: ['openai/gpt-oss-120b'],
     preferredFree: ['openai/gpt-oss-120b'],
     preferredPaid: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
-    docs: [
-      'https://console.groq.com/docs/models',
-      'https://console.groq.com/docs/rate-limits',
-      'https://console.groq.com/docs/billing-faqs',
-      'https://console.groq.com/docs/deprecations',
-    ],
+    docs: ['https://console.groq.com/docs/models', 'https://console.groq.com/docs/rate-limits', 'https://console.groq.com/docs/billing-faqs', 'https://console.groq.com/docs/deprecations']
   }),
   gemini: Object.freeze({
     // Google documents Gemini 3.8 Flash as having a free API tier. A 503 from
@@ -44,37 +39,29 @@ export const MODEL_ACCESS_POLICY = Object.freeze({
     freeModels: ['gemini-3.8-flash'],
     preferredFree: ['gemini-3.8-flash'],
     preferredPaid: ['gemini-3.1-pro-preview', 'gemini-3.8-flash'],
-    docs: ['https://ai.google.dev/gemini-api/docs/models', 'https://ai.google.dev/gemini-api/docs/pricing'],
+    docs: ['https://ai.google.dev/gemini-api/docs/models', 'https://ai.google.dev/gemini-api/docs/pricing']
   }),
   deepseek: Object.freeze({
     tier: 'no-documented-no-cost-inference-tier',
     freeModels: [],
     preferredFree: [],
     preferredPaid: ['deepseek-flash', 'deepseek-v4-pro'],
-    docs: [
-      'https://api-docs.deepseek.com/api/list-models/',
-      'https://api-docs.deepseek.com/quick_start/pricing/',
-      'https://api-docs.deepseek.com/quick_start/error_codes/',
-    ],
+    docs: ['https://api-docs.deepseek.com/api/list-models/', 'https://api-docs.deepseek.com/quick_start/pricing/', 'https://api-docs.deepseek.com/quick_start/error_codes/']
   }),
   openai: Object.freeze({
     tier: 'paid-api-no-guaranteed-free-model-access',
     freeModels: [],
     preferredFree: [],
     preferredPaid: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra', 'gpt-6-luna'],
-    docs: [
-      'https://developers.openai.com/api/docs/models',
-      'https://developers.openai.com/api/docs/models/gpt-6.2-sol',
-      'https://developers.openai.com/api/docs/guides/rate-limits',
-    ],
-  }),
+    docs: ['https://developers.openai.com/api/docs/models', 'https://developers.openai.com/api/docs/models/gpt-6.2-sol', 'https://developers.openai.com/api/docs/guides/rate-limits']
+  })
 });
 
 const SAFE_DEFAULT_MODELS = Object.freeze({
   groq: 'openai/gpt-oss-120b',
   gemini: 'gemini-3.8-flash',
   deepseek: 'deepseek-flash',
-  openai: 'gpt-6.2-sol',
+  openai: 'gpt-6.2-sol'
 });
 
 let cachedSnapshot = null;
@@ -124,14 +111,14 @@ export function buildProviderCatalogEntry(provider, listing, previousEntry = nul
       status: listing.status,
       error: listing.error || null,
       modelCount: keepLastKnown ? (prev.models || []).length : 0,
-      models: keepLastKnown ? prev.models || [] : [],
+      models: keepLastKnown ? (prev.models || []) : [],
       freeTier: policy.tier,
-      freeEligibleModels: keepLastKnown ? prev.freeEligibleModels || [] : [],
-      unclassifiedChatModels: keepLastKnown ? prev.unclassifiedChatModels || [] : [],
-      recommendedFreeModel: keepLastKnown ? prev.recommendedFreeModel || null : null,
-      recommendedPaidModel: keepLastKnown ? prev.recommendedPaidModel || null : null,
+      freeEligibleModels: keepLastKnown ? (prev.freeEligibleModels || []) : [],
+      unclassifiedChatModels: keepLastKnown ? (prev.unclassifiedChatModels || []) : [],
+      recommendedFreeModel: keepLastKnown ? (prev.recommendedFreeModel || null) : null,
+      recommendedPaidModel: keepLastKnown ? (prev.recommendedPaidModel || null) : null,
       lastSuccessfulAt,
-      stale: keepLastKnown,
+      stale: keepLastKnown
     };
   }
 
@@ -142,8 +129,7 @@ export function buildProviderCatalogEntry(provider, listing, previousEntry = nul
   const policyManagedIds = new Set([...policy.freeModels, ...policy.preferredPaid]);
   const unclassifiedChatModels = models
     .filter(model => model.supportsChat !== false && !policyManagedIds.has(model.id))
-    .map(model => model.id)
-    .slice(0, 50);
+    .map(model => model.id).slice(0, 50);
   return {
     provider,
     status: 'ok',
@@ -154,13 +140,10 @@ export function buildProviderCatalogEntry(provider, listing, previousEntry = nul
     freeTier: policy.tier,
     freeEligibleModels,
     unclassifiedChatModels,
-    recommendedFreeModel: choosePreferred(
-      models.filter(model => policy.freeModels.includes(model.id)),
-      policy.preferredFree,
-    ),
+    recommendedFreeModel: choosePreferred(models.filter(model => policy.freeModels.includes(model.id)), policy.preferredFree),
     recommendedPaidModel: choosePreferred(models, policy.preferredPaid),
     lastSuccessfulAt: listing.listedAt || new Date().toISOString(),
-    stale: false,
+    stale: false
   };
 }
 
@@ -180,50 +163,26 @@ async function loadCache({ reload = false } = {}) {
 async function acquireCatalogLock() {
   return acquireProcessLock(LOCK_FILE, {
     owner: 'ai-model-catalog-refresh',
-    staleAfterMs: LOCK_STALE_MS,
+    staleAfterMs: LOCK_STALE_MS
   });
 }
 
 async function persistCatalogSnapshot(snapshot) {
   let previous = null;
-  try {
-    previous = JSON.parse(await fs.readFile(CATALOG_FILE, 'utf8'));
-  } catch {}
+  try { previous = JSON.parse(await fs.readFile(CATALOG_FILE, 'utf8')); } catch {}
   const current = previous?.current || (previous?.checkedAt ? previous : null);
   const history = Array.isArray(previous?.history) ? previous.history : [];
   if (current?.checkedAt && current.checkedAt !== snapshot.checkedAt) {
-    history.push({
-      checkedAt: current.checkedAt,
-      providers: Object.fromEntries(
-        providerNames.map(name => {
-          const state = current.providers?.[name] || {};
-          return [
-            name,
-            {
-              status: state.status,
-              modelCount: state.modelCount,
-              recommendedFreeModel: state.recommendedFreeModel,
-              recommendedPaidModel: state.recommendedPaidModel,
-            },
-          ];
-        }),
-      ),
-    });
+    history.push({ checkedAt: current.checkedAt, providers: Object.fromEntries(providerNames.map(name => {
+      const state = current.providers?.[name] || {};
+      return [name, { status: state.status, modelCount: state.modelCount, recommendedFreeModel: state.recommendedFreeModel, recommendedPaidModel: state.recommendedPaidModel }];
+    })) });
   }
-  const envelope = {
-    schemaVersion: 1,
-    current: snapshot,
-    history: history.slice(-30),
-    updatedAt: new Date().toISOString(),
-  };
+  const envelope = { schemaVersion: 1, current: snapshot, history: history.slice(-30), updatedAt: new Date().toISOString() };
   const temp = `${CATALOG_FILE}.${process.pid}.${crypto.randomUUID()}.tmp`;
   const handle = await fs.open(temp, 'wx', 0o600);
-  try {
-    await handle.writeFile(`${JSON.stringify(envelope, null, 2)}\n`);
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
+  try { await handle.writeFile(`${JSON.stringify(envelope, null, 2)}\n`); await handle.sync(); }
+  finally { await handle.close(); }
   await fs.rename(temp, CATALOG_FILE);
   await fs.chmod(CATALOG_FILE, 0o600);
 }
@@ -240,32 +199,21 @@ export async function refreshModelCatalog({ force = false, timeoutMs = 10000 } =
       if (!force && previous && !isModelCatalogDue(previous.checkedAt)) return previous;
       await reloadProviderKeyVault();
       const previousProviders = previous?.providers || {};
-      const results = await Promise.all(
-        providerNames.map(async provider => {
-          try {
-            return await listProviderModels(provider, { timeoutMs });
-          } catch (error) {
-            return {
-              provider,
-              status: 'unreachable',
-              models: [],
-              error: {
-                code: String(error?.code || 'MODEL_CATALOG_FAILED'),
-                httpStatus: Number(error?.status) || null,
-                message: String(error?.message || 'catalog lookup failed').slice(0, 300),
-              },
-            };
-          }
-        }),
-      );
+      const results = await Promise.all(providerNames.map(async provider => {
+        try { return await listProviderModels(provider, { timeoutMs }); }
+        catch (error) {
+          return {
+            provider,
+            status: 'unreachable',
+            models: [],
+            error: { code: String(error?.code || 'MODEL_CATALOG_FAILED'), httpStatus: Number(error?.status) || null, message: String(error?.message || 'catalog lookup failed').slice(0, 300) }
+          };
+        }
+      }));
 
       const providers = {};
       for (const listing of results) {
-        providers[listing.provider] = buildProviderCatalogEntry(
-          listing.provider,
-          listing,
-          previousProviders[listing.provider],
-        );
+        providers[listing.provider] = buildProviderCatalogEntry(listing.provider, listing, previousProviders[listing.provider]);
       }
       const checkedAt = new Date().toISOString();
       const snapshot = {
@@ -277,7 +225,7 @@ export async function refreshModelCatalog({ force = false, timeoutMs = 10000 } =
         policyVersion: MODEL_POLICY_VERSION,
         policyResearchedAt: MODEL_POLICY_RESEARCHED_AT,
         sources: Object.fromEntries(providerNames.map(name => [name, MODEL_ACCESS_POLICY[name].docs])),
-        providers,
+        providers
       };
       if (!(await catalogLock.isOwned())) {
         const error = new Error('AI model catalog refresh lost its process lock before persistence');
@@ -288,24 +236,15 @@ export async function refreshModelCatalog({ force = false, timeoutMs = 10000 } =
       cachedSnapshot = snapshot;
       cacheLoaded = true;
       if (schedulerActive) scheduleModelCatalogTimer(getNextModelCatalogDelay(snapshot));
-      const summary = Object.fromEntries(
-        providerNames.map(name => [
-          name,
-          {
-            status: providers[name].status,
-            models: providers[name].modelCount,
-            recommendedFreeModel: providers[name].recommendedFreeModel,
-          },
-        ]),
-      );
+      const summary = Object.fromEntries(providerNames.map(name => [name, {
+        status: providers[name].status,
+        models: providers[name].modelCount,
+        recommendedFreeModel: providers[name].recommendedFreeModel
+      }]));
       logger.info({ checkedAt, intervalHours: 24, providers: summary }, 'AI model catalog refreshed and persisted');
       return snapshot;
-    } finally {
-      await catalogLock.release();
-    }
-  })().finally(() => {
-    refreshPromise = null;
-  });
+    } finally { await catalogLock.release(); }
+  })().finally(() => { refreshPromise = null; });
   return refreshPromise;
 }
 
@@ -313,46 +252,15 @@ async function readDetachedWorkerStatus() {
   try {
     const status = JSON.parse(await fs.readFile(WORKER_STATUS_FILE, 'utf8'));
     const pid = Number(status?.pid);
-    const processAlive = Boolean(
-      status.processIdentity?.startTicks !== undefined &&
-      (await isProcessIdentityVerifiedAlive({ pid, processIdentity: status.processIdentity })),
-    );
+    const processAlive = Boolean(status.processIdentity?.startTicks !== undefined &&
+      await isProcessIdentityVerifiedAlive({ pid, processIdentity: status.processIdentity }));
     const heartbeatAt = Date.parse(status?.heartbeatAt || '');
     const heartbeatFresh = Number.isFinite(heartbeatAt) && Date.now() - heartbeatAt < 90_000;
-    const healthy = Boolean(
-      status?.lifecycle === 'HEALTHY' &&
-      status?.healthy === true &&
-      status?.schedulerActive === true &&
-      processAlive &&
-      heartbeatFresh,
-    );
-    const effectiveLifecycle = !processAlive
-      ? 'STALE_PROCESS_GONE'
-      : !heartbeatFresh
-        ? 'STALE_HEARTBEAT'
-        : healthy
-          ? 'HEALTHY'
-          : 'DEGRADED';
-    return {
-      ...status,
-      recordedLifecycle: status.lifecycle || 'UNKNOWN',
-      lifecycle: effectiveLifecycle,
-      processAlive,
-      heartbeatFresh,
-      healthy,
-      active: healthy,
-    };
+    const healthy = Boolean(status?.lifecycle === 'HEALTHY' && status?.healthy === true && status?.schedulerActive === true && processAlive && heartbeatFresh);
+    const effectiveLifecycle = !processAlive ? 'STALE_PROCESS_GONE' : !heartbeatFresh ? 'STALE_HEARTBEAT' : healthy ? 'HEALTHY' : 'DEGRADED';
+    return { ...status, recordedLifecycle: status.lifecycle || 'UNKNOWN', lifecycle: effectiveLifecycle, processAlive, heartbeatFresh, healthy, active: healthy };
   } catch {
-    return {
-      active: false,
-      healthy: false,
-      processAlive: false,
-      pid: null,
-      heartbeatAt: null,
-      nextRunAt: null,
-      lifecycle: 'NOT_STARTED',
-      recordedLifecycle: 'NOT_STARTED',
-    };
+    return { active: false, healthy: false, processAlive: false, pid: null, heartbeatAt: null, nextRunAt: null, lifecycle: 'NOT_STARTED', recordedLifecycle: 'NOT_STARTED' };
   }
 }
 
@@ -373,8 +281,8 @@ export async function getModelCatalogStatus() {
       workerPid: worker.active ? worker.pid : null,
       workerHeartbeatAt: worker.heartbeatAt || null,
       nextRunAt: schedulerNextRunAt || worker.nextRunAt || null,
-      retryMinutes: SCHEDULER_RETRY_MS / 60_000,
-    },
+      retryMinutes: SCHEDULER_RETRY_MS / 60_000
+    }
   };
 }
 
@@ -447,16 +355,13 @@ async function runScheduledCatalogRefresh(reason, { force = false } = {}) {
       }
       const delay = getNextModelCatalogDelay(snapshot);
       scheduleModelCatalogTimer(delay);
-      logger.info(
-        {
-          reason,
-          checkedAt: snapshot?.checkedAt || null,
-          nextRunAt: schedulerNextRunAt,
-          retryingProviderOutage,
-          intervalHours: snapshot?.intervalHours || 24,
-        },
-        'Autonomous AI model catalogue scheduler planned its next run',
-      );
+      logger.info({
+        reason,
+        checkedAt: snapshot?.checkedAt || null,
+        nextRunAt: schedulerNextRunAt,
+        retryingProviderOutage,
+        intervalHours: snapshot?.intervalHours || 24
+      }, 'Autonomous AI model catalogue scheduler planned its next run');
       break;
     } while (schedulerActive);
   } catch (error) {
@@ -468,19 +373,10 @@ async function runScheduledCatalogRefresh(reason, { force = false } = {}) {
   }
 }
 
-export async function startModelCatalogScheduler({
-  refreshAtStartup = true,
-  keepAlive = false,
-  awaitInitialRefresh = false,
-} = {}) {
+export async function startModelCatalogScheduler({ refreshAtStartup = true, keepAlive = false, awaitInitialRefresh = false } = {}) {
   await loadCache();
   if (schedulerActive) {
-    return {
-      active: true,
-      checkedAt: cachedSnapshot?.checkedAt || null,
-      nextRunAt: schedulerNextRunAt,
-      mode: 'in-process',
-    };
+    return { active: true, checkedAt: cachedSnapshot?.checkedAt || null, nextRunAt: schedulerNextRunAt, mode: 'in-process' };
   }
   schedulerActive = true;
   schedulerKeepAlive = Boolean(keepAlive);
@@ -498,17 +394,14 @@ export async function startModelCatalogScheduler({
     checkedAt: cachedSnapshot?.checkedAt || null,
     nextRunAt: schedulerNextRunAt,
     intervalHours: 24,
-    mode: 'in-process',
+    mode: 'in-process'
   };
 }
 
 /** Trigger an immediate metadata-only refresh after owner key changes. */
 export function triggerModelCatalogRefresh(reason = 'credentials-changed') {
-  if (!schedulerActive)
-    return runMonitoredBackgroundTask('ai-model-catalog-refresh', () => refreshModelCatalog({ force: true }));
-  return runMonitoredBackgroundTask('ai-model-catalog-refresh', () =>
-    runScheduledCatalogRefresh(reason, { force: true }),
-  );
+  if (!schedulerActive) return runMonitoredBackgroundTask('ai-model-catalog-refresh', () => refreshModelCatalog({ force: true }));
+  return runMonitoredBackgroundTask('ai-model-catalog-refresh', () => runScheduledCatalogRefresh(reason, { force: true }));
 }
 
 export function stopModelCatalogScheduler() {
@@ -518,3 +411,4 @@ export function stopModelCatalogScheduler() {
   schedulerNextRunAt = null;
   schedulerKeepAlive = false;
 }
+

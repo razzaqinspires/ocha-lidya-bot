@@ -51,9 +51,11 @@ For the local Linux sidecar only, `src/runtime/consciousness-runtime.js` now lau
 
 Source status: `IMPLEMENTED` / `TESTED` in the release workspace. VPS installation, PM2 host startup hook, live WhatsApp socket, host-reboot recovery and real NADI sidecar behavior remain `NOT_VERIFIED` until applied and observed on the operator host.
 
+
 ## Watchdog close confirmation regression fix
 
 Baileys `sock.end()` is event-driven and its return value is not treated as a Promise for socket closure. Before asking Baileys to end an unhealthy socket, the watchdog registers a temporary `connection.update` listener and waits up to five seconds for the actual `close` event. If the event is observed, the existing close handler owns detachment and reconnect policy. If it is not observed, the runtime enters Owner intervention and does not create a second socket. Regression tests cover both an `undefined` return from `sock.end()` followed by `close`, and a missing close event.
+
 
 ## Watchdog closed-state precedence correction — candidate v1.10.78
 
@@ -62,6 +64,7 @@ A regression review found that the policy previously evaluated a stale applicati
 The disconnect-status projection now retains the existing sanitized Baileys diagnostic fields (`disconnectReason`, `location`, `errorName`, and `payloadMessage`) in addition to the status code and bounded message. Null status codes remain null rather than being coerced to zero. These fields do not include credentials, JIDs or message bodies.
 
 Focused regression validation on the source snapshot: `node --test test/whatsapp-runtime-policy.test.js test/whatsapp-runtime-status.test.js test/whatsapp-auth-recovery.test.js test/connection-policy.test.js` — 34 tests expected after this candidate patch. Live VPS transport, PM2 and WhatsApp account state remain NOT_VERIFIED.
+
 
 ## Rental scheduler observability correction — candidate v1.10.81
 

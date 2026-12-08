@@ -16,21 +16,21 @@ No command, alias, provider, serializer, database schema, or outbound traffic-gu
 
 ## Verification results
 
-| Check                                    |                                                                                                           Result |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------: |
-| Full Node test suite                     |                                                                **498 passed / 0 failed / 7 skipped** (505 total) |
-| Focused pairing/auth/handoff suite       |                                                                                                 **24/24 passed** |
-| JavaScript syntax                        |                                                                                             **352 files passed** |
-| Markdown/local links                     |                                                                                             **160 files passed** |
-| Private runtime integrity                |                                                                        **4/4 immutable source modules verified** |
-| Publication audit                        |                     **567 scanned; 541 public candidates; 26 private excluded; no credential/source leak found** |
-| AC Python compile                        |                                                                                                       **Passed** |
-| AC self-test                             |                                                                                                   **8/8 passed** |
-| AC privacy/scope/sidecar tests           |                                                                                                   **5/5 passed** |
-| AC extended stability/process/auth tests |                                                                                                 **10/10 passed** |
-| Ocha-to-NADI HTTP API v1 integration     |                                                                                    **Passed in full Node suite** |
-| Two-base ZIP integrity                   | **Passed; 583 Ocha entries and 35 AC entries; no .env, sessions, live data, logs, node_modules or .git entries** |
-| Two-base ZIP integrity                   |                                                              **See generated manifest/checksum after packaging** |
+| Check | Result |
+|---|---:|
+| Full Node test suite | **498 passed / 0 failed / 7 skipped** (505 total) |
+| Focused pairing/auth/handoff suite | **24/24 passed** |
+| JavaScript syntax | **352 files passed** |
+| Markdown/local links | **160 files passed** |
+| Private runtime integrity | **4/4 immutable source modules verified** |
+| Publication audit | **567 scanned; 541 public candidates; 26 private excluded; no credential/source leak found** |
+| AC Python compile | **Passed** |
+| AC self-test | **8/8 passed** |
+| AC privacy/scope/sidecar tests | **5/5 passed** |
+| AC extended stability/process/auth tests | **10/10 passed** |
+| Ocha-to-NADI HTTP API v1 integration | **Passed in full Node suite** |
+| Two-base ZIP integrity | **Passed; 583 Ocha entries and 35 AC entries; no .env, sessions, live data, logs, node_modules or .git entries** |
+| Two-base ZIP integrity | **See generated manifest/checksum after packaging** |
 
 Seven Node tests were skipped because this source-only workspace has no installed `node_modules`: six environment-inventory tests require `acorn` (declared in `package.json`) and one private-runtime integration test requires the Baileys peer package. The rest of the Node suite completed successfully. The strict AST environment inventory was therefore NOT_RUN in this workspace; the pre-existing generated inventory was not modified by this release.
 

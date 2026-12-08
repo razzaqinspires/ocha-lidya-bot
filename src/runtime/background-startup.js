@@ -27,10 +27,7 @@ export function launchBackgroundStartupTasks(tasks, { logger = console } = {}) {
         const errorCode = error?.code == null ? null : String(error.code).slice(0, 80);
         // Error messages may embed tokens or environment values. Keep logs to
         // stable error class/code metadata; detailed secrets must stay local.
-        logger?.warn?.(
-          { task: name, errorName, errorCode },
-          'Optional runtime startup task failed; WhatsApp core remains available',
-        );
+        logger?.warn?.({ task: name, errorName, errorCode }, 'Optional runtime startup task failed; WhatsApp core remains available');
         return { name, status: 'failed', errorName, errorCode };
       });
 

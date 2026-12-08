@@ -63,13 +63,13 @@ For Ocha, preserve the existing `.git` history by running the source from a clon
 
 The command descriptor is `src/plugins/owner/autopush.js`:
 
-| Command                        | Effect                                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `.autopush status`             | Shows both lanes, token availability (boolean only), branch, readiness and pending-change count |
-| `.autopush on ocha\|ac\|all`   | Enables selected lane(s) and persists the setting                                               |
-| `.autopush off ocha\|ac\|all`  | Pauses selected lane(s); local source and commits remain                                        |
-| `.autopush push ocha\|ac\|all` | Requests an immediate audited push for selected lane(s)                                         |
-| `.autopush setup`              | Prints one-time setup instructions                                                              |
+| Command | Effect |
+|---|---|
+| `.autopush status` | Shows both lanes, token availability (boolean only), branch, readiness and pending-change count |
+| `.autopush on ocha\|ac\|all` | Enables selected lane(s) and persists the setting |
+| `.autopush off ocha\|ac\|all` | Pauses selected lane(s); local source and commits remain |
+| `.autopush push ocha\|ac\|all` | Requests an immediate audited push for selected lane(s) |
+| `.autopush setup` | Prints one-time setup instructions |
 
 Aliases `gitpush` and `autogit` remain available for compatibility. The descriptor has `ownerOnly: true`, `privateOnly: true` and `menu: false`: it is not shown in `.menu`, cannot be called by non-owners, and cannot be called from a group. The v1.10.60 static source audit found 48 command descriptors, 89 aliases, 137 normalized identifiers and zero collisions (49 JavaScript plugin files scanned).
 

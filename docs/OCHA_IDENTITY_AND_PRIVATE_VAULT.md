@@ -82,6 +82,7 @@ AI provider context windows, output-token limits, request timeouts, WhatsApp mes
 
 The current persona contract is based on the owner's written description: reserved with new contacts; warm and affectionate with the verified owner in private chat; professional in public/group contexts. Exact phrase cadence, vocabulary, humor, conflict style, and affectionate patterns must be calibrated from a user-provided export. The export has not yet been provided to this release, so no exact private dialogue traits are asserted here. Future calibration should extract style traits and owner-private interaction rules only; it must not copy private personal facts into a global persona or another user vault.
 
+
 ## Expanded runtime envelope (v1.10.25)
 
 Schema v34 defaults to a 60-second provider timeout, a 180-second shared task deadline, 32,768 requested output tokens, 96 recent prompt turns, and 96,000 input characters. Provider continuation is deadline-driven with a no-progress guard rather than a fixed attempt count. Reply-chain ancestry is not cut off by a fixed depth. The encrypted per-user archive and total fact count have no application-level count ceiling; the active prompt still respects provider context windows, WhatsApp message limits, available memory, CPU, disk, and server deadlines.

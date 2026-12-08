@@ -11,13 +11,9 @@ import {
   compareStableVersions,
   dependencyContractChanged,
   evaluateUpdateGate,
-  normalizeCanonicalRemote,
+  normalizeCanonicalRemote
 } from '../src/runtime/update-policy.js';
-import {
-  inspectOchaHostProcesses,
-  inspectOchaRuntimeLock,
-  readPm2OchaEntries,
-} from '../src/runtime/process-inspection.js';
+import { inspectOchaHostProcesses, inspectOchaRuntimeLock, readPm2OchaEntries } from '../src/runtime/process-inspection.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_OUTPUT = 64_000;
@@ -44,23 +40,15 @@ function run(command, args, { cwd = ROOT, env = process.env, timeoutMs = 120_000
       if (error) reject(error);
       else resolve(result);
     };
-    child.stdout.setEncoding('utf8').on('data', chunk => {
-      stdout = cap(stdout, chunk);
-    });
-    child.stderr.setEncoding('utf8').on('data', chunk => {
-      stderr = cap(stderr, chunk);
-    });
+    child.stdout.setEncoding('utf8').on('data', chunk => { stdout = cap(stdout, chunk); });
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr = cap(stderr, chunk); });
     child.once('error', error => finish(error));
     child.once('close', code => finish(null, { code: code ?? 1, stdout, stderr, timedOut: timeoutTriggered }));
     timer = setTimeout(() => {
       timeoutTriggered = true;
-      try {
-        child.kill('SIGTERM');
-      } catch {}
+      try { child.kill('SIGTERM'); } catch {}
       killTimer = setTimeout(() => {
-        try {
-          child.kill('SIGKILL');
-        } catch {}
+        try { child.kill('SIGKILL'); } catch {}
         unknownTimer = setTimeout(() => {
           const error = new Error('Child process termination could not be confirmed');
           error.code = 'EUPDATEPROCESSUNKNOWN';
@@ -93,43 +81,33 @@ async function readGitFile(ref, file) {
 async function loadPackageFromGit(ref) {
   const content = await readGitFile(ref, 'package.json');
   if (!content) return null;
-  try {
-    return JSON.parse(content);
-  } catch {
-    return null;
-  }
+  try { return JSON.parse(content); } catch { return null; }
 }
 
 function createAskPass(token) {
   const file = path.join(os.tmpdir(), `ocha-update-askpass-${process.pid}-${crypto.randomUUID()}.sh`);
-  return fs
-    .writeFile(
+  return fs.writeFile(file, [
+    '#!/bin/sh',
+    'case "$1" in',
+    '  *Username*) printf "%s\\n" "x-access-token" ;;',
+    '  *Password*) printf "%s\\n" "$GITHUB_PAT" ;;',
+    '  *) exit 1 ;;',
+    'esac',
+    ''
+  ].join('\n'), { mode: 0o700, flag: 'wx' }).then(async () => {
+    await fs.chmod(file, 0o700).catch(() => {});
+    return {
       file,
-      [
-        '#!/bin/sh',
-        'case "$1" in',
-        '  *Username*) printf "%s\\n" "x-access-token" ;;',
-        '  *Password*) printf "%s\\n" "$GITHUB_PAT" ;;',
-        '  *) exit 1 ;;',
-        'esac',
-        '',
-      ].join('\n'),
-      { mode: 0o700, flag: 'wx' },
-    )
-    .then(async () => {
-      await fs.chmod(file, 0o700).catch(() => {});
-      return {
-        file,
-        env: {
-          ...process.env,
-          GITHUB_PAT: token,
-          GIT_ASKPASS: file,
-          GIT_ASKPASS_REQUIRE: 'force',
-          GIT_TERMINAL_PROMPT: '0',
-          GIT_PAGER: 'cat',
-        },
-      };
-    });
+      env: {
+        ...process.env,
+        GITHUB_PAT: token,
+        GIT_ASKPASS: file,
+        GIT_ASKPASS_REQUIRE: 'force',
+        GIT_TERMINAL_PROMPT: '0',
+        GIT_PAGER: 'cat'
+      }
+    };
+  });
 }
 
 async function readRepositoryState() {
@@ -139,7 +117,7 @@ async function readRepositoryState() {
     git(['remote', 'get-url', 'origin']),
     git(['status', '--porcelain=v1', '-z', '--untracked-files=all']),
     git(['rev-parse', 'HEAD']),
-    git(['rev-parse', '--absolute-git-dir']),
+    git(['rev-parse', '--absolute-git-dir'])
   ]);
   return {
     root: path.resolve(root.stdout.trim()),
@@ -147,7 +125,7 @@ async function readRepositoryState() {
     origin: origin.stdout.trim(),
     dirty: status.stdout.length > 0,
     head: head.stdout.trim(),
-    gitDir: path.resolve(gitDir.stdout.trim()),
+    gitDir: path.resolve(gitDir.stdout.trim())
   };
 }
 
@@ -155,29 +133,22 @@ async function inspectRuntimeStopped() {
   const [host, lock, pm2] = await Promise.all([
     inspectOchaHostProcesses({ root: ROOT }),
     inspectOchaRuntimeLock({ root: ROOT }),
-    readPm2OchaEntries(),
+    readPm2OchaEntries()
   ]);
-  const pm2Healthy =
-    !pm2.available || (pm2.ok && !pm2.entries.some(entry => !['stopped', 'errored'].includes(entry.status)));
-  const runtimeStopped =
-    host.supported && host.complete && host.processes.length === 0 && ['absent', 'stale'].includes(lock.state);
+  const pm2Healthy = !pm2.available || (pm2.ok && !pm2.entries.some(entry => !['stopped', 'errored'].includes(entry.status)));
+  const runtimeStopped = host.supported && host.complete && host.processes.length === 0 && ['absent', 'stale'].includes(lock.state);
   return {
     runtimeStopped,
     pm2Stopped: pm2Healthy,
-    reason: !host.supported
-      ? 'host_process_scan_unsupported'
-      : !host.complete
-        ? 'host_process_scan_incomplete'
-        : host.processes.length
-          ? 'ocha_process_still_running'
-          : !['absent', 'stale'].includes(lock.state)
-            ? `runtime_lock_${lock.state}`
-            : !pm2Healthy
-              ? pm2.reason || 'pm2_instance_still_running'
-              : null,
+    reason: !host.supported ? 'host_process_scan_unsupported'
+      : !host.complete ? 'host_process_scan_incomplete'
+      : host.processes.length ? 'ocha_process_still_running'
+      : !['absent', 'stale'].includes(lock.state) ? `runtime_lock_${lock.state}`
+      : !pm2Healthy ? (pm2.reason || 'pm2_instance_still_running')
+      : null,
     hostProcessCount: host.processes.length,
     lock: { state: lock.state, reason: lock.reason || null },
-    pm2: { available: pm2.available, ok: pm2.ok, reason: pm2.reason || null, entries: pm2.entries },
+    pm2: { available: pm2.available, ok: pm2.ok, reason: pm2.reason || null, entries: pm2.entries }
   };
 }
 
@@ -192,7 +163,7 @@ async function validateUpdatedTree() {
     ['tests', process.execPath, ['--test'], 360_000],
     ['documentation', process.execPath, ['scripts/validate-docs.js'], 120_000],
     ['publication-audit', process.execPath, ['scripts/publication-audit.js'], 120_000],
-    ['private-runtime-integrity', process.execPath, ['scripts/install-private-runtime.js', '--verify-only'], 120_000],
+    ['private-runtime-integrity', process.execPath, ['scripts/install-private-runtime.js', '--verify-only'], 120_000]
   ];
   const results = [];
   for (const [name, command, args, timeoutMs] of checks) {
@@ -217,32 +188,26 @@ async function writeUpdateLock(gitDir) {
     lockPath,
     async release() {
       let current;
-      try {
-        current = JSON.parse(await fs.readFile(lockPath, 'utf8'));
-      } catch {
-        return false;
-      }
+      try { current = JSON.parse(await fs.readFile(lockPath, 'utf8')); } catch { return false; }
       if (current?.token !== token || current?.pid !== process.pid) return false;
       await fs.unlink(lockPath);
       return true;
-    },
+    }
   };
 }
 
 function printHelp() {
-  process.stdout.write(
-    [
-      'Ocha safe source update',
-      '  npm run update:check   Fetch and validate update eligibility without merging',
-      '  npm run update         Apply a verified fast-forward update while Ocha is stopped',
-      '',
-      'Required gates: canonical origin/main, clean worktree, GITHUB_PAT, stopped Ocha/PM2 process,',
-      'strictly newer package version, fast-forward ancestry, unchanged dependency contract,',
-      'pre-update Git bundle, and post-update syntax/tests/docs/publication/private-runtime checks.',
-      'No credentials, sessions, data, or private runtime files are reset or deleted.',
-      'The update never starts or restarts Ocha automatically.',
-    ].join('\n') + '\n',
-  );
+  process.stdout.write([
+    'Ocha safe source update',
+    '  npm run update:check   Fetch and validate update eligibility without merging',
+    '  npm run update         Apply a verified fast-forward update while Ocha is stopped',
+    '',
+    'Required gates: canonical origin/main, clean worktree, GITHUB_PAT, stopped Ocha/PM2 process,',
+    'strictly newer package version, fast-forward ancestry, unchanged dependency contract,',
+    'pre-update Git bundle, and post-update syntax/tests/docs/publication/private-runtime checks.',
+    'No credentials, sessions, data, or private runtime files are reset or deleted.',
+    'The update never starts or restarts Ocha automatically.'
+  ].join('\n') + '\n');
 }
 
 if (HELP) {
@@ -258,13 +223,7 @@ if (HELP) {
     const initial = await readRepositoryState();
     if (initial.root !== ROOT) throw new Error('repository_root_mismatch');
     const updateLockPath = path.join(initial.gitDir, 'ocha-terminal-update.lock');
-    if (
-      await fs.lstat(updateLockPath).then(
-        () => true,
-        () => false,
-      )
-    )
-      throw new Error('update_already_running');
+    if (await fs.lstat(updateLockPath).then(() => true, () => false)) throw new Error('update_already_running');
     lockLease = await writeUpdateLock(initial.gitDir);
 
     const runtime = await inspectRuntimeStopped();
@@ -279,7 +238,7 @@ if (HELP) {
     askPass = await createAskPass(token);
     const fetch = await git(['-c', 'credential.helper=', 'fetch', '--no-tags', 'origin', OCHA_CANONICAL_BRANCH], {
       env: askPass.env,
-      timeoutMs: 120_000,
+      timeoutMs: 120_000
     });
     if (fetch.timedOut) throw new Error('github_fetch_timeout');
 
@@ -287,17 +246,14 @@ if (HELP) {
       loadPackageFromGit('HEAD'),
       loadPackageFromGit('FETCH_HEAD'),
       git(['rev-parse', 'FETCH_HEAD']),
-      run('git', ['merge-base', '--is-ancestor', 'HEAD', 'FETCH_HEAD']),
+      run('git', ['merge-base', '--is-ancestor', 'HEAD', 'FETCH_HEAD'])
     ]);
     fetchedHead = headResult.stdout.trim();
     if (!currentPackage?.version || !remotePackage?.version) throw new Error('version_unverifiable');
     if (!/^[a-f0-9]{40,64}$/i.test(fetchedHead)) throw new Error('remote_head_unverifiable');
     const changedFiles = await getChangedFiles(previousHead, fetchedHead);
-    const contractChanged =
-      dependencyContractChanged(currentPackage, remotePackage) ||
-      changedFiles.some(file =>
-        ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock'].includes(file),
-      );
+    const contractChanged = dependencyContractChanged(currentPackage, remotePackage) ||
+      changedFiles.some(file => ['package-lock.json', 'npm-shrinkwrap.json', 'pnpm-lock.yaml', 'yarn.lock'].includes(file));
     const gate = evaluateUpdateGate({
       branch: initial.branch,
       origin: initial.origin,
@@ -308,17 +264,13 @@ if (HELP) {
       remoteVersion: remotePackage.version,
       fastForward: ancestry.code === 0,
       dependencyContractChanged: contractChanged,
-      updateLockAvailable: true,
+      updateLockAvailable: true
     });
     if (!gate.ok) {
-      process.stdout.write(
-        `${JSON.stringify({ eligible: false, reason: gate.reason, currentVersion: currentPackage.version, remoteVersion: remotePackage.version, changedFileCount: changedFiles.length, runtime }, null, 2)}\n`,
-      );
+      process.stdout.write(`${JSON.stringify({ eligible: false, reason: gate.reason, currentVersion: currentPackage.version, remoteVersion: remotePackage.version, changedFileCount: changedFiles.length, runtime }, null, 2)}\n`);
       process.exitCode = 1;
     } else if (CHECK_ONLY) {
-      process.stdout.write(
-        `${JSON.stringify({ eligible: true, currentVersion: currentPackage.version, remoteVersion: remotePackage.version, targetCommit: fetchedHead.slice(0, 12), changedFileCount: changedFiles.length, changedFiles: changedFiles.slice(0, 30), runtime }, null, 2)}\n`,
-      );
+      process.stdout.write(`${JSON.stringify({ eligible: true, currentVersion: currentPackage.version, remoteVersion: remotePackage.version, targetCommit: fetchedHead.slice(0, 12), changedFileCount: changedFiles.length, changedFiles: changedFiles.slice(0, 30), runtime }, null, 2)}\n`);
     } else {
       const backupDirectory = path.join(initial.gitDir, 'ocha-update-backups');
       await fs.mkdir(backupDirectory, { recursive: true, mode: 0o700 });
@@ -346,45 +298,29 @@ if (HELP) {
           preserveLock = true;
           throw new Error('validation_failed_and_head_changed_unexpectedly');
         }
-        process.stderr.write(
-          `${JSON.stringify({ update: 'rolled_back', reason: 'post_update_validation_failed', failedChecks: validation.results.filter(item => item.code !== 0 || item.timedOut).map(({ name, code, timedOut }) => ({ name, code, timedOut })) }, null, 2)}\n`,
-        );
+        process.stderr.write(`${JSON.stringify({ update: 'rolled_back', reason: 'post_update_validation_failed', failedChecks: validation.results.filter(item => item.code !== 0 || item.timedOut).map(({ name, code, timedOut }) => ({ name, code, timedOut })) }, null, 2)}\n`);
         process.exitCode = 1;
       } else {
         const finalPackage = JSON.parse(await fs.readFile(path.join(ROOT, 'package.json'), 'utf8'));
-        process.stdout.write(
-          `${JSON.stringify({ update: 'applied', previousVersion: currentPackage.version, currentVersion: finalPackage.version, previousCommit: previousHead.slice(0, 12), currentCommit: fetchedHead.slice(0, 12), changedFileCount: changedFiles.length, backupBundle: path.relative(ROOT, backupPath), validation: validation.results.map(({ name, code, timedOut }) => ({ name, code, timedOut })) }, null, 2)}\n`,
-        );
-        process.stdout.write(
-          'Source update verified. Ocha was not started; run `npm run runtime:supervisor -- start` after reviewing the report.\n',
-        );
+        process.stdout.write(`${JSON.stringify({ update: 'applied', previousVersion: currentPackage.version, currentVersion: finalPackage.version, previousCommit: previousHead.slice(0, 12), currentCommit: fetchedHead.slice(0, 12), changedFileCount: changedFiles.length, backupBundle: path.relative(ROOT, backupPath), validation: validation.results.map(({ name, code, timedOut }) => ({ name, code, timedOut })) }, null, 2)}\n`);
+        process.stdout.write('Source update verified. Ocha was not started; run `npm run runtime:supervisor -- start` after reviewing the report.\n');
       }
     }
   } catch (error) {
     if (error?.processMayStillBeRunning) preserveLock = true;
-    const reason = String(error?.message || error)
-      .replace(/[^a-zA-Z0-9_.:-]/g, '_')
-      .slice(0, 120);
+    const reason = String(error?.message || error).replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0, 120);
     if (transactionStarted && previousHead && !preserveLock) {
       try {
         const currentHead = (await git(['rev-parse', 'HEAD'])).stdout.trim();
         if (currentHead === fetchedHead) await git(['reset', '--hard', previousHead], { timeoutMs: 60_000 });
-      } catch {
-        preserveLock = true;
-      }
+      } catch { preserveLock = true; }
     }
     process.stderr.write(`Safe update refused/failed: ${reason}\n`);
-    if (reason === 'remote_version_not_newer')
-      process.stderr.write(
-        'The configured GitHub main is older than this local source. Do not pull or downgrade; reconcile the release source first.\n',
-      );
+    if (reason === 'remote_version_not_newer') process.stderr.write('The configured GitHub main is older than this local source. Do not pull or downgrade; reconcile the release source first.\n');
     process.exitCode = 1;
   } finally {
     if (askPass?.file) await fs.rm(askPass.file, { force: true }).catch(() => {});
     if (lockLease && !preserveLock) await lockLease.release().catch(() => {});
-    else if (preserveLock)
-      process.stderr.write(
-        'Update lock retained fail-closed because process/rollback state could not be verified. Inspect Git and remove the lock only after manual verification.\n',
-      );
+    else if (preserveLock) process.stderr.write('Update lock retained fail-closed because process/rollback state could not be verified. Inspect Git and remove the lock only after manual verification.\n');
   }
 }

@@ -5,7 +5,7 @@ import {
   isAcknowledgementOnlyInput,
   isSubstantiveUserTurn,
   isGenericNonAnswerResponse,
-  buildNonAnswerFallback,
+  buildNonAnswerFallback
 } from '../src/ai/response-quality.js';
 
 test('pure greetings remain eligible for the deterministic greeting path', () => {
@@ -29,16 +29,8 @@ test('generic invitation answers are identified as non-answers', () => {
 });
 
 test('a substantive response is not blocked by the generic non-answer guard', () => {
-  assert.equal(
-    isGenericNonAnswerResponse(
-      'Keadaan Gaza perlu dilihat dari laporan kemanusiaan, kondisi akses bantuan, dan perkembangan diplomatik. Saya belum memiliki data real-time untuk memastikan situasi hari ini.',
-    ),
-    false,
-  );
-  assert.equal(
-    isGenericNonAnswerResponse('Berikut tiga penyebab umum koneksi WhatsApp terputus dan cara memeriksanya.'),
-    false,
-  );
+  assert.equal(isGenericNonAnswerResponse('Keadaan Gaza perlu dilihat dari laporan kemanusiaan, kondisi akses bantuan, dan perkembangan diplomatik. Saya belum memiliki data real-time untuk memastikan situasi hari ini.'), false);
+  assert.equal(isGenericNonAnswerResponse('Berikut tiga penyebab umum koneksi WhatsApp terputus dan cara memeriksanya.'), false);
 });
 
 test('time-sensitive Gaza fallback refuses to invent current events and keeps the topic', () => {
@@ -68,10 +60,5 @@ test('generic empty-intent and receipt-style model replies are detected', () => 
   assert.equal(isGenericNonAnswerResponse('Tidak ada permintaan yang terdeteksi.'), true);
   assert.equal(isGenericNonAnswerResponse('Silakan beri pertanyaan atau permintaan Anda.'), true);
   assert.equal(isGenericNonAnswerResponse('Siap membantu. Silakan beri pertanyaan atau permintaan Anda.'), true);
-  assert.equal(
-    isGenericNonAnswerResponse(
-      'Terima kasih, saya mencatat pesan Anda. Jika ada hal yang ingin Anda tanyakan atau butuh bantuan, silakan beri tahu.',
-    ),
-    true,
-  );
+  assert.equal(isGenericNonAnswerResponse('Terima kasih, saya mencatat pesan Anda. Jika ada hal yang ingin Anda tanyakan atau butuh bantuan, silakan beri tahu.'), true);
 });

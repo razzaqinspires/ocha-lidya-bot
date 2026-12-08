@@ -4,29 +4,29 @@
 
 ## Primary Nexora chat providers
 
-| Provider ID | Model default         | Protocol                           | Secret             | Role            |
-| ----------- | --------------------- | ---------------------------------- | ------------------ | --------------- |
-| `groq`      | `openai/gpt-oss-120b` | OpenAI-compatible chat completions | `GROQ_API_KEY`     | Primary order 1 |
-| `gemini`    | `gemini-3.8-flash`    | Gemini `generateContent`           | `GEMINI_API_KEY`   | Primary order 2 |
-| `deepseek`  | `deepseek-flash`      | OpenAI-compatible chat completions | `DEEPSEEK_API_KEY` | Primary order 3 |
-| `openai`    | `gpt-6.2-sol`         | OpenAI-compatible chat completions | `OPENAI_API_KEY`   | Primary order 4 |
+| Provider ID | Model default | Protocol | Secret | Role |
+|---|---|---|---|---|
+| `groq` | `openai/gpt-oss-120b` | OpenAI-compatible chat completions | `GROQ_API_KEY` | Primary order 1 |
+| `gemini` | `gemini-3.8-flash` | Gemini `generateContent` | `GEMINI_API_KEY` | Primary order 2 |
+| `deepseek` | `deepseek-flash` | OpenAI-compatible chat completions | `DEEPSEEK_API_KEY` | Primary order 3 |
+| `openai` | `gpt-6.2-sol` | OpenAI-compatible chat completions | `OPENAI_API_KEY` | Primary order 4 |
 
 Primary provider keys retain existing bounded key rotation, quota classification, cooldown and fallback behavior. No primary model/provider contract was modified for ChatNivo.
 
 ## ChatNivo final fallback adapter
 
-| Field               | Value                                                                                           |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| Adapter             | `src/integrations/chatnivo/inference.js`                                                        |
-| Router integration  | `src/ai/providers.js::generateWithFallback()`                                                   |
-| Inventory identity  | `chatnivo` (separate final-fallback row; not added to primary `providerNames` or API-key vault) |
-| Auth                | Account email/password → `POST /api/v1/auths/signin` → in-memory Bearer session token           |
-| Model discovery     | `GET /api/v1/models`                                                                            |
-| Inference           | `POST /api/chat/completions` with `stream: false`                                               |
-| Credentials         | `CHATNIVO_EMAIL`, `CHATNIVO_PASSWORD` in `.env`                                                 |
-| Non-secret settings | `baseUrl`, `modelId`, `fallbackEnabled` in `config/runtime.json`                                |
-| Fallback position   | After all configured Ocha primary providers have been attempted/skipped/failed                  |
-| Remote status       | `NOT_VERIFIED`                                                                                  |
+| Field | Value |
+|---|---|
+| Adapter | `src/integrations/chatnivo/inference.js` |
+| Router integration | `src/ai/providers.js::generateWithFallback()` |
+| Inventory identity | `chatnivo` (separate final-fallback row; not added to primary `providerNames` or API-key vault) |
+| Auth | Account email/password → `POST /api/v1/auths/signin` → in-memory Bearer session token |
+| Model discovery | `GET /api/v1/models` |
+| Inference | `POST /api/chat/completions` with `stream: false` |
+| Credentials | `CHATNIVO_EMAIL`, `CHATNIVO_PASSWORD` in `.env` |
+| Non-secret settings | `baseUrl`, `modelId`, `fallbackEnabled` in `config/runtime.json` |
+| Fallback position | After all configured Ocha primary providers have been attempted/skipped/failed |
+| Remote status | `NOT_VERIFIED` |
 
 The contribution itself does not implement generation. It contains account login and personal chat-history export routes only. The inference adapter is a separate Ocha integration using an Open WebUI-compatible request/response shape. Official Open WebUI documentation describes an OpenAI-compatible `POST /api/chat/completions` endpoint and Bearer authentication, but that documentation does not establish that the specific ChatNivo deployment exposes or authorizes the same API. The adapter therefore reports only local eligibility until actual login, model discovery and completion succeed.
 

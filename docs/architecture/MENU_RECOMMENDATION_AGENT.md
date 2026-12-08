@@ -41,15 +41,15 @@ flowchart TD
 
 ## Source and tests
 
-| Component                    | Source                                                                     | Tests                                                                   |
-| ---------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Successful command hook      | `src/core/plugin-execution.js` / `executeRegisteredPlugin()`               | `test/plugin-execution-workload.test.js` and menu tracker tests         |
-| Persistence, opt-in and HMAC | `src/core/menu-workload-tracker.js`                                        | `test/menu-workload-tracker.test.js`                                    |
-| Ranking worker               | `src/core/menu-recommendation-worker.js` / `rankMenuRecommendations()`     | `test/menu-workload-tracker.test.js`                                    |
-| Main and category menu       | `src/plugins/general/menu.js` / `buildMenuButtonModel()`, `sendMenuPage()` | `test/menu-buttons.test.js`, `test/menu-serializer-builder.test.js`     |
-| Button adapter               | `src/core/native-flow-ui.js` / `sendNativeFlowCard()`                      | `test/native-flow-ui.test.js`, `test/public-serializer-buttons.test.js` |
-| Text fallback                | `src/private-runtime/public-serializer.js` / `TextButtonBuilder`           | `test/public-serializer-buttons.test.js`                                |
-| Owner analytics switch       | `src/plugins/owner/setmenu.js` / `execute()`                               | `test/menu-settings.test.js`, `test/menu-design-settings.test.js`       |
+| Component | Source | Tests |
+|---|---|---|
+| Successful command hook | `src/core/plugin-execution.js` / `executeRegisteredPlugin()` | `test/plugin-execution-workload.test.js` and menu tracker tests |
+| Persistence, opt-in and HMAC | `src/core/menu-workload-tracker.js` | `test/menu-workload-tracker.test.js` |
+| Ranking worker | `src/core/menu-recommendation-worker.js` / `rankMenuRecommendations()` | `test/menu-workload-tracker.test.js` |
+| Main and category menu | `src/plugins/general/menu.js` / `buildMenuButtonModel()`, `sendMenuPage()` | `test/menu-buttons.test.js`, `test/menu-serializer-builder.test.js` |
+| Button adapter | `src/core/native-flow-ui.js` / `sendNativeFlowCard()` | `test/native-flow-ui.test.js`, `test/public-serializer-buttons.test.js` |
+| Text fallback | `src/private-runtime/public-serializer.js` / `TextButtonBuilder` | `test/public-serializer-buttons.test.js` |
+| Owner analytics switch | `src/plugins/owner/setmenu.js` / `execute()` | `test/menu-settings.test.js`, `test/menu-design-settings.test.js` |
 
 ## Operational status
 
