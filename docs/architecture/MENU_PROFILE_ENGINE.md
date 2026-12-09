@@ -4,7 +4,7 @@
 
 The existing registry-driven `.menu` command now has a personal display editor. It does not register a second plugin or duplicate command IDs. The editor is exposed through existing `.menu` subcommands: `.menu settings`, `.menu profile`, `.menu set <field> <value>`, and `.menu reset`.
 
-Each user profile is stored in its own append-only JSONL file at `data/menu-profiles/<HMAC-SHA256>.jsonl`. The raw WhatsApp JID is never used as a filename or written into the profile journal. A local 32-byte key is stored at `data/private/menu-profile.key` (directory mode 0700, key mode 0600); user profile files and directories are also restricted to 0600/0700. Writes append one JSON record and fsync before returning. A profile file is initialized on the user's first menu view, then receives snapshot/reset events when changed.
+Each user profile is stored in its own append-only JSONL file at `data/menu-profiles/<HMAC-SHA256>.jsonl`. The raw WhatsApp JID is never used as a filename or written into the profile journal. A local 32-byte key is stored at `data/private/menu-profile.key` (directory mode 0700, key mode 0600); user profile files and directories are also restricted to 0600/0700. Each journal uses a sequential SHA-256 hash chain, writes append one JSON record and fsync before returning. A profile file is initialized on the user's first menu view, then receives snapshot/reset events when changed.
 
 The profile stores only presentation preferences. It does not store message text, command arguments, contact names, analytics events, credentials, or conversation history. Menu analytics remains a separate opt-in feature with its existing consent and retention policy.
 
