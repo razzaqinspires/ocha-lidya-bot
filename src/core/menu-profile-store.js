@@ -180,6 +180,11 @@ async function readMasterPolicy() {
 async function readUserProfile(identity) {
   const key = await identityKey(identity);
   const file = path.join(PROFILE_DIR, `${key}.jsonl`);
+  await fs.mkdir(PROFILE_DIR, { recursive: true, mode: 0o700 });
+  await fs.chmod(PROFILE_DIR, 0o700).catch(() => {});
+  const handle = await fs.open(file, 'a', 0o600);
+  await handle.close();
+  await fs.chmod(file, 0o600).catch(() => {});
   const latest = await readLastRecord(file);
   if (!latest) return null;
   if (!['profile.snapshot', 'profile.reset'].includes(latest.type) ||
