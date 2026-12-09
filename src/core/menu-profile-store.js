@@ -64,6 +64,12 @@ async function getKey() {
     return key;
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
+    try {
+      const existingProfiles = (await fs.readdir(PROFILE_DIR)).filter(name => /^[a-f0-9]{64}\\.jsonl$/i.test(name));
+      if (existingProfiles.length) throw new Error('Menu profile HMAC key is missing while user journals exist; restore the original key backup before continuing.');
+    } catch (scanError) {
+      if (scanError.code !== 'ENOENT') throw scanError;
+    }
     const key = crypto.randomBytes(32);
     try {
       await fs.writeFile(KEY_FILE, key, { flag: 'wx', mode: 0o600 });
