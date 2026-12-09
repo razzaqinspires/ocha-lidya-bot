@@ -495,7 +495,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
   }, image);
   if (sent) return sent;
 
-  const pageCount = getMenuPageCount(menuPlugins, config, Boolean(isOwner));
+  const pageCount = getMenuPageCount(menuPlugins, renderConfig, Boolean(isOwner));
   const selected = Math.max(1, Math.min(pageCount, Math.floor(Number(page) || 1)));
   const body = `${summary}\n\n${buildMenuText({ plugins: menuPlugins, config: renderConfig, prefixes, masterEnabled: Boolean(isOwner), page: selected })}\n\nKatalog: ${CATALOG_URL}\nWebsite: ${OFFICIAL_URL}\nKategori: ${categoryLinks.join(' · ')}`;
   let payload = { text: body };
