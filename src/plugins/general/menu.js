@@ -245,7 +245,7 @@ export function buildMenuButtonModel({ plugins = [], prefixes = ['.'], isOwner =
     if (categories.includes('games')) featureRows.push({ header: 'TRENDING', id: `${prefix}menu games 1`, title: 'Games & Mini Games', description: `${commands.filter(command => command.category === 'games').length} command permainan` });
     if (canonicalPlugins.has('order_lumora')) featureRows.push({ header: 'LUMÓRA', id: `${prefix}order_lumora`, title: 'Order LUMÓRA Lavender', description: 'Aromatherapy Candle · katalog resmi' });
     if (isOwner && canonicalPlugins.has('test')) featureRows.push({ header: 'OWNER LAB', id: `${prefix}test`, title: 'Message Test Lab', description: '16 pengujian payload WhatsApp' });
-    featureRows.push({ header: 'PERSONAL', id: `${prefix}menu settings`, title: 'Atur Tampilan Menu', description: 'Tema, ikon, font, layout dan preferensi pribadi' });
+    if (!isGroup) featureRows.push({ header: 'PERSONAL', id: `${prefix}menu settings`, title: 'Atur Tampilan Menu', description: 'Tema, ikon, font, layout dan preferensi pribadi' });
     if (isOwner) featureRows.push({ header: 'OWNER', id: `${prefix}master status`, title: 'Master Console', description: 'Status runner dan kontrol owner' });
     const sections = [];
     if (categoryRows.length) sections.push({ title: 'Direktori Perintah', highlight_label: 'COMMANDS', rows: categoryRows.slice(0, 10) });
