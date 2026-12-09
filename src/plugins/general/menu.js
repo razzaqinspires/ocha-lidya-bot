@@ -147,7 +147,7 @@ function personalMenuHelp(prefix) {
 }
 
 async function showPersonalMenuSettings(sock, m, defaults, isOwner = false) {
-  const status = await getMenuProfileStatus(m.senderPn || m.sender, defaults, Boolean(m.isGroup));
+  const status = await getMenuProfileStatus(m.senderPn || m.sender, defaults, Boolean(m.isGroup), isOwner);
   const profile = status.profile;
   const prefix = getPrefixes()[0] || '';
   const body = [
@@ -207,7 +207,7 @@ async function handlePersonalMenuCommand(sock, m, args, defaults, isOwner = fals
     catch (error) { return m.reply(`Reset profil gagal: ${String(error.message || error).slice(0, 180)}`); }
   }
   if (['profile', 'status'].includes(action)) {
-    try { const state = await getMenuProfileStatus(m.senderPn || m.sender, defaults, false); return m.reply(`MENU PROFILE\nSumber: ${state.source}\nPersonal override: ${state.personalOverride ? 'ACTIVE' : 'NONE'}\nOwner policy: #${state.policyRevision} · ${state.locked ? 'LOCKED' : 'OPEN'}\nSkin: ${state.profile.template} · Font: ${state.profile.font} · Element: ${state.profile.element} · Layout: ${state.profile.layout}`); }
+    try { const state = await getMenuProfileStatus(m.senderPn || m.sender, defaults, false, isOwner); return m.reply(`MENU PROFILE\nSumber: ${state.source}\nPersonal override: ${state.personalOverride ? 'ACTIVE' : 'NONE'}\nOwner policy: #${state.policyRevision} · ${state.locked ? 'LOCKED' : 'OPEN'}\nSkin: ${state.profile.template} · Font: ${state.profile.font} · Element: ${state.profile.element} · Layout: ${state.profile.layout}`); }
     catch (error) { return m.reply(`Status profil gagal: ${String(error.message || error).slice(0, 180)}`); }
   }
   return m.reply(personalMenuHelp(getPrefixes()[0] || ''));
