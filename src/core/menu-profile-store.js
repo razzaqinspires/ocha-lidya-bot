@@ -18,6 +18,8 @@ const SEPARATORS = Object.freeze(['solid', 'double', 'dotted', 'minimal', 'none'
 const LAYOUTS = Object.freeze(['standard', 'compact', 'expanded']);
 const MAX_PROFILE_BYTES = 16 * 1024;
 let mutationQueue = Promise.resolve();
+const canonical = value => JSON.stringify(value);
+const digest = value => crypto.createHash('sha256').update(canonical(value)).digest('hex');
 
 export const MENU_PROFILE_DEFAULTS = Object.freeze({
   template: 'corporate',
@@ -132,14 +134,20 @@ async function readLastRecord(file) {
   if (!complete) return null;
   const lines = complete.split('\n');
   let latest = null;
+  let previousHash = 'GENESIS';
+  let sequence = 0;
   for (const line of lines) {
     if (!line) throw new Error(`Menu JSONL journal contains an empty record: ${path.basename(file)}`);
     let record;
     try { record = JSON.parse(line); }
     catch { throw new Error(`Menu JSONL journal is corrupt: ${path.basename(file)}`); }
-    if (!record || typeof record.type !== 'string' || !Number.isFinite(record.at)) {
-      throw new Error(`Menu JSONL record schema is invalid: ${path.basename(file)}`);
+    const { hash, ...base } = record || {};
+    if (!record || typeof record.type !== 'string' || !Number.isFinite(record.at) ||
+        record.seq !== sequence + 1 || record.prevHash !== previousHash || hash !== digest(base)) {
+      throw new Error(`Menu JSONL integrity validation failed: ${path.basename(file)}`);
     }
+    sequence = record.seq;
+    previousHash = hash;
     latest = record;
   }
   return latest;
@@ -149,7 +157,9 @@ async function appendRecord(file, record) {
   const directory = path.dirname(file);
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
   await fs.chmod(directory, 0o700).catch(() => {});
-  const line = JSON.stringify({ ...record, at: Date.now() });
+  const previous = await readLastRecord(file);
+  const base = { seq: (previous?.seq || 0) + 1, prevHash: previous?.hash || 'GENESIS', ...record, at: Date.now() };
+  const line = canonical({ ...base, hash: digest(base) });
   if (Buffer.byteLength(line) > MAX_PROFILE_BYTES) throw new Error('Menu profile record exceeds the size limit.');
   const handle = await fs.open(file, 'a', 0o600);
   try {
