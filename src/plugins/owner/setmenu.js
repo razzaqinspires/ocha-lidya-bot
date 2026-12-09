@@ -62,7 +62,7 @@ function buildSettingsSections(menu, prefix) {
   return [
     ...makeRows(templateRows, prefix).map((section, index) => ({ ...section, title: `Tema ${index + 1}` })),
     ...makeRows(fontRows, prefix).map((section, index) => ({ ...section, title: `Font ${index + 1}` })),
-    { title: 'Tata letak & konten', rows: layoutRows },
+    ...makeRows(layoutRows, prefix, 8).map((section, index) => ({ ...section, title: index === 0 ? 'Tata letak & konten' : 'Owner Default Policy' })),
     { title: 'Urutan command', rows: orderRows },
     { title: 'Jarak antarbaris', rows: spacingRows },
     { title: 'Batas halaman', rows: limitRows }
