@@ -15,7 +15,7 @@ test('menu profile normalization accepts only supported visual fields and bounde
     layout: 'expanded',
     spacing: 99,
     pagination: { pageSize: 999, enabled: true },
-    customTitle: '  My *Menu*\\n@everyone  ',
+    customTitle: '  My *Menu*\n@everyone  ',
     analytics: { enabled: false },
     arbitraryCommand: 'rm -rf'
   });
