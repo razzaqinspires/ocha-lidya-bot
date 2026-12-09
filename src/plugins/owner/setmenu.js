@@ -4,6 +4,7 @@ import { isVerifiedOwnerMessage } from '../../core/identity.js';
 import { MENU_FONTS, MENU_TEMPLATES, applyMenuFont } from '../../core/menu-renderer.js';
 import { logger } from '../../core/logger.js';
 import { sendNativeFlowCard } from '../../core/native-flow-ui.js';
+import { MENU_PROFILE_DEFAULTS, getMenuMasterPolicy, publishOwnerMenuDefault, setMenuMasterLock, updateMenuUserProfile } from '../../core/menu-profile-store.js';
 
 const TEMPLATE_NAMES = Object.keys(MENU_TEMPLATES);
 const FONT_NAMES = Object.keys(MENU_FONTS);
@@ -50,6 +51,9 @@ function buildSettingsSections(menu, prefix) {
     row(prefix, `Batas halaman teks: ${menu.pagination.pageSize}`, 'Pilih jumlah command per halaman pada fallback teks', 'setmenu limit'),
     row(prefix, `Analytics: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}`, 'Aktif/nonaktifkan statistik dan rekomendasi menu lokal', `setmenu analytics ${menu.analytics?.enabled !== false ? 'off' : 'on'}`),
     row(prefix, 'Ringkasan konfigurasi', 'Lihat pengaturan yang tersimpan', 'setmenu status'),
+    row(prefix, 'Publikasikan default owner', 'Gunakan skin owner untuk semua pengguna dan reset override lama', 'setmenu default publish'),
+    row(prefix, 'Kunci personalisasi', 'Cegah pengguna mengubah desain personal', 'setmenu policy lock'),
+    row(prefix, 'Buka personalisasi', 'Izinkan pengguna mengubah desain masing-masing', 'setmenu policy unlock'),
     row(prefix, 'Reset tampilan menu', 'Kembalikan konfigurasi menu ke default Ocha', 'setmenu reset')
   ];
   const orderRows = ['category', 'az', 'za'].map(order => row(prefix, `${menu.order === order ? '✓ ' : ''}${order.toUpperCase()}`, `Gunakan urutan ${order}`, `setmenu order ${order}`));
@@ -58,7 +62,7 @@ function buildSettingsSections(menu, prefix) {
   return [
     ...makeRows(templateRows, prefix).map((section, index) => ({ ...section, title: `Tema ${index + 1}` })),
     ...makeRows(fontRows, prefix).map((section, index) => ({ ...section, title: `Font ${index + 1}` })),
-    { title: 'Tata letak & konten', rows: layoutRows },
+    ...makeRows(layoutRows, prefix, 8).map((section, index) => ({ ...section, title: index === 0 ? 'Tata letak & konten' : 'Owner Default Policy' })),
     { title: 'Urutan command', rows: orderRows },
     { title: 'Jarak antarbaris', rows: spacingRows },
     { title: 'Batas halaman', rows: limitRows }
@@ -67,7 +71,7 @@ function buildSettingsSections(menu, prefix) {
 
 function settingsSummary(menu) {
   return [
-    'GLOBAL MENU SETTINGS',
+    'OWNER MASTER MENU POLICY',
     `Tema: ${menu.template}`,
     `Font: ${menu.font}`,
     `Urutan: ${menu.order}`,
@@ -79,7 +83,7 @@ function settingsSummary(menu) {
     `Analytics/rekomendasi global: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}`,
     'Flow native: halaman otomatis (7 command per halaman) mengikuti batas baris WhatsApp.',
     '',
-    'Perubahan berlaku global setelah disimpan ke config event store Ocha.'
+    'Default global dapat dipublikasikan dari profil owner. Publikasi menaikkan policy revision sehingga seluruh override personal lama tidak lagi berlaku; JSONL historis tetap disimpan untuk audit.',
   ].join('\n');
 }
 
@@ -121,16 +125,23 @@ function usageText(prefix) {
     `${prefix}setmenu spacing <0-3>`,
     `${prefix}setmenu border <top|bottom> <on|off>`,
     `${prefix}setmenu analytics <on|off|status>`,
+    `${prefix}setmenu default publish`,
+    `${prefix}setmenu policy <lock|unlock|status>`,
     `${prefix}setmenu status`,
     `${prefix}setmenu reset`
   ].join('\n');
 }
 
-async function persistMenuSetting(m, mutate, reason) {
-  await updateConfig(config => {
+async function persistMenuSetting(m, mutate, reason, ownerProfileMode = 'none') {
+  const updated = await updateConfig(config => {
     config.menu ||= structuredClone(configDefaults.menu);
     mutate(config.menu);
   }, { actor: m.sender || 'verified-owner', reason });
+  if (ownerProfileMode !== 'none') {
+    const profilePatch = ownerProfileMode === 'reset' ? { ...MENU_PROFILE_DEFAULTS, ...updated.menu, pagination: { ...MENU_PROFILE_DEFAULTS.pagination, ...(updated.menu.pagination || {}) } } : updated.menu;
+    await updateMenuUserProfile(m.senderPn || m.sender, profilePatch, { isOwner: true, defaults: updated.menu });
+  }
+  return updated;
 }
 
 export default {
@@ -139,7 +150,7 @@ export default {
   category: 'owner',
   ownerOnly: true,
   privateOnly: true,
-  usage: '[template|font|order|descriptions|pages|limit|spacing|border|analytics|status|reset]',
+  usage: '[template|font|order|descriptions|pages|limit|spacing|border|analytics|default|policy|status|reset]',
   description: 'Atur desain dan tata letak menu command Ocha secara global.',
   async execute({ sock, m, args }) {
     const config = getConfig();
@@ -159,6 +170,24 @@ export default {
 
     if (['menu', 'show', 'help'].includes(key)) return showPicker(sock, m, menu);
     if (['status', 'summary'].includes(key)) return m.reply(settingsSummary(menu));
+    if (key === 'default') {
+      if (value !== 'publish') return m.reply(`Gunakan: ${prefix}setmenu default publish\nPerintah ini menerapkan profil menu owner sebagai default seluruh pengguna dan menginvalidasi override personal lama.`);
+      try {
+        const result = await publishOwnerMenuDefault(m.senderPn || m.sender, menu);
+        return m.reply(`OWNER DEFAULT MENU DIPUBLIKASIKAN\nPolicy revision: #${result.revision}\nOverride personal lama: INVALIDATED\nProfil historis: tetap disimpan di JSONL per pengguna.\nMode personalisasi: ${result.locked ? 'LOCKED' : 'OPEN'}`);
+      } catch (error) { return m.reply(`Publikasi default gagal: ${String(error.message || error).slice(0, 200)}`); }
+    }
+    if (key === 'policy') {
+      if (!['lock', 'unlock', 'status'].includes(value)) return m.reply(`Gunakan: ${prefix}setmenu policy lock|unlock|status`);
+      try {
+        if (value === 'status') {
+          const policy = await getMenuMasterPolicy();
+          return m.reply(`OWNER MENU POLICY\nRevision: #${policy.revision}\nPersonalization: ${policy.locked ? 'LOCKED' : 'OPEN'}\nDefault: ${policy.profile ? 'PUBLISHED OWNER PROFILE' : 'LEGACY CONFIG DEFAULT'}`);
+        }
+        const policy = await setMenuMasterLock(value === 'lock');
+        return m.reply(`Personalisasi menu ${policy.locked ? 'DIKUNCI' : 'DIBUKA'}. Policy revision #${policy.revision}. ${policy.locked ? 'Pengguna mengikuti default owner.' : 'Pengguna dapat menyetel profil masing-masing.'}`);
+      } catch (error) { return m.reply(`Perubahan policy gagal: ${String(error.message || error).slice(0, 200)}`); }
+    }
     if (key === 'analytics') {
       if (!['on', 'off', 'status'].includes(value)) return m.reply(`Gunakan: ${prefix}setmenu analytics on|off|status`);
       if (value === 'status') return m.reply(`Menu analytics global: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}\n\n${settingsSummary(menu)}`);
@@ -168,23 +197,23 @@ export default {
 
     if (key === 'template') {
       if (!TEMPLATE_NAMES.includes(value)) return m.reply(`Tema tidak dikenal.\n${usageText(prefix)}`);
-      await persistMenuSetting(m, target => { target.template = value; }, `menu template changed to ${value}`);
+      await persistMenuSetting(m, target => { target.template = value; }, `menu template changed to ${value}`, 'sync');
     } else if (key === 'font') {
       if (!FONT_NAMES.includes(value)) return m.reply(`Font tidak dikenal.\n${usageText(prefix)}`);
-      await persistMenuSetting(m, target => { target.font = value; }, `menu font changed to ${value}`);
+      await persistMenuSetting(m, target => { target.font = value; }, `menu font changed to ${value}`, 'sync');
     } else if (key === 'order') {
       if (!['category', 'az', 'za'].includes(value)) {
         const rows = ['category', 'az', 'za'].map(order => row(prefix, `${menu.order === order ? '✓ ' : ''}${order.toUpperCase()}`, `Urutkan menu: ${order}`, `setmenu order ${order}`));
         const payload = { title: 'Urutan Command', body: `Urutan aktif: ${menu.order}`, footer: 'Pilih pola pengurutan.', buttons: [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Urutan', sections: [{ title: 'Pola', rows }] }) }] };
         return sendPicker(sock, m, payload, `Urutan saat ini: ${menu.order}\nGunakan .setmenu order category|az|za`, 'order');
       }
-      await persistMenuSetting(m, target => { target.order = value; }, `menu order changed to ${value}`);
+      await persistMenuSetting(m, target => { target.order = value; }, `menu order changed to ${value}`, 'sync');
     } else if (key === 'descriptions' || key === 'pages') {
       if (!['on', 'off'].includes(value)) return m.reply(`Gunakan: ${prefix}setmenu ${key} on|off`);
       await persistMenuSetting(m, target => {
         if (key === 'descriptions') target.showDescriptions = value === 'on';
         else target.pagination.enabled = value === 'on';
-      }, `menu ${key} ${value}`);
+      }, `menu ${key} ${value}`, 'sync');
     } else if (key === 'limit') {
       if (!rawValue) {
         const rows = [10, 25, 50, 100, 200].map(limit => row(prefix, `${menu.pagination.pageSize === limit ? '✓ ' : ''}${limit} command`, `Batas per halaman ${limit}`, `setmenu limit ${limit}`));
@@ -193,7 +222,7 @@ export default {
       }
       const limit = Number(rawValue);
       if (!Number.isInteger(limit) || limit < 10 || limit > 200) return m.reply(`Batas halaman harus bilangan bulat 10–200. Contoh: ${prefix}setmenu limit 50`);
-      await persistMenuSetting(m, target => { target.pagination.pageSize = limit; }, `menu page size changed to ${limit}`);
+      await persistMenuSetting(m, target => { target.pagination.pageSize = limit; }, `menu page size changed to ${limit}`, 'sync');
     } else if (key === 'spacing') {
       if (!rawValue) {
         const rows = [0, 1, 2, 3].map(spacing => row(prefix, `${menu.spacing === spacing ? '✓ ' : ''}Jarak ${spacing}`, `Tingkat jarak ${spacing}`, `setmenu spacing ${spacing}`));
@@ -202,14 +231,14 @@ export default {
       }
       const spacing = Number(rawValue);
       if (!Number.isInteger(spacing) || spacing < 0 || spacing > 3) return m.reply(`Jarak harus bilangan bulat 0–3. Contoh: ${prefix}setmenu spacing 1`);
-      await persistMenuSetting(m, target => { target.spacing = spacing; }, `menu spacing changed to ${spacing}`);
+      await persistMenuSetting(m, target => { target.spacing = spacing; }, `menu spacing changed to ${spacing}`, 'sync');
     } else if (key === 'border') {
       if (!['top', 'bottom'].includes(value) || !['on', 'off'].includes(extra)) return m.reply(`Gunakan: ${prefix}setmenu border top|bottom on|off`);
-      await persistMenuSetting(m, target => { target[value === 'top' ? 'topBorder' : 'bottomBorder'] = extra === 'on'; }, `menu ${value} border ${extra}`);
+      await persistMenuSetting(m, target => { target[value === 'top' ? 'topBorder' : 'bottomBorder'] = extra === 'on'; }, `menu ${value} border ${extra}`, 'sync');
     } else if (key === 'reset') {
       await persistMenuSetting(m, target => {
         Object.assign(target, structuredClone(configDefaults.menu));
-      }, 'menu display settings reset to shipped defaults');
+      }, 'menu display settings reset to shipped defaults', 'reset');
     } else {
       return m.reply(usageText(prefix));
     }

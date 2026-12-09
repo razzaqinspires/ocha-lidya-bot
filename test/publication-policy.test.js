@@ -7,7 +7,8 @@ test('private runtime source and operator material are excluded from public publ
   for (const file of [
     'src/plugins/owner/message-lab.js', 'private-runtime/src/lib/helpers.js',
     'private-runtime/package.json', 'ADDITIONAL_INSTRUCTIONS.txt', 'OCHA-LIDYA-PRIVATE-CORE-KEY.txt',
-    '.private/prompt.md', 'secrets/token.json'
+    '.private/prompt.md', 'secrets/token.json', 'data/menu-profiles/abc123.jsonl',
+    'data/private/menu-profile.key', 'data/private/menu-master-policy.jsonl'
   ]) assert.equal(isPrivatePublicationPath(file), true, file);
 });
 

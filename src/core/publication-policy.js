@@ -30,7 +30,7 @@ const PRIVATE_EXACT_PATHS = new Set([
 const PRIVATE_SEGMENTS = new Set([
   '.private', '.release', 'private', 'private-core', 'private-vault', 'private-runtime-package', 'private-packages',
   'secret-vault', 'credentials', 'secrets', 'incoming', 'quarantine', 'runtime-workspaces',
-  'contributions', 'adapters', 'generated-commands'
+  'contributions', 'adapters', 'generated-commands', 'menu-profiles'
 ]);
 
 const PRIVATE_BASENAMES = new Set([

@@ -74,6 +74,9 @@ test('setmenu remains owner-private and its interactive directory reflects actua
   assert.ok(rows.some(item => item.id === '.setmenu order az'));
   assert.ok(rows.some(item => item.id === '.setmenu spacing 3'));
   assert.ok(rows.some(item => item.id === '.setmenu limit 200'));
+  assert.ok(rows.some(item => item.id === '.setmenu default publish'));
+  assert.ok(rows.some(item => item.id === '.setmenu policy lock'));
+  assert.ok(rows.some(item => item.id === '.setmenu policy unlock'));
   assert.ok(sections.every(section => section.rows.length <= 10));
 });
 

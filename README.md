@@ -1089,3 +1089,12 @@ The model server remains dormant during startup. AC mood values are derived oper
 ### v1.10.80 candidate — complete operator package
 
 The complete confidential operator bundle and its per-file SHA-256 manifest are described in [`docs/UPGRADE_TO_1.10.80_CANDIDATE.md`](docs/UPGRADE_TO_1.10.80_CANDIDATE.md) and [`docs/OCHA_OPERATOR_BUNDLE_MANIFEST_1.10.80.json`](docs/OCHA_OPERATOR_BUNDLE_MANIFEST_1.10.80.json). The independent AC v2.1.2 companion is delivered separately. This candidate is not yet approved or deployed.
+
+
+## Personal Menu Profiles — v1.10.78 candidate
+
+The registry-driven `.menu` command includes a personal menu studio. Each user can choose a theme, font, elemental icon, separator, layout density, command ordering, visibility, spacing, and custom menu labels. Personal preferences are stored in a dedicated HMAC-addressed JSONL file per user. Raw WhatsApp JIDs are not used as file names.
+
+The owner can publish their current menu as the default for everyone with `.setmenu default publish`. Publishing increments the owner policy revision and makes all older personal overrides inactive without deleting their JSONL history. Personalization can be locked or unlocked using `.setmenu policy lock|unlock`. Group menus always use the owner default.
+
+See [Menu Profile Engine](docs/architecture/MENU_PROFILE_ENGINE.md) and [Menu / Command Registry](docs/MENU_AND_COMMAND_REGISTRY.md). This is a feature-branch candidate; it is not active in the production `main` branch until reviewed, tested, and merged.
