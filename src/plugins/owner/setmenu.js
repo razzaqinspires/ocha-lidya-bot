@@ -4,6 +4,7 @@ import { isVerifiedOwnerMessage } from '../../core/identity.js';
 import { MENU_FONTS, MENU_TEMPLATES, applyMenuFont } from '../../core/menu-renderer.js';
 import { logger } from '../../core/logger.js';
 import { sendNativeFlowCard } from '../../core/native-flow-ui.js';
+import { getMenuMasterPolicy, publishOwnerMenuDefault, setMenuMasterLock } from '../../core/menu-profile-store.js';
 
 const TEMPLATE_NAMES = Object.keys(MENU_TEMPLATES);
 const FONT_NAMES = Object.keys(MENU_FONTS);
@@ -50,6 +51,9 @@ function buildSettingsSections(menu, prefix) {
     row(prefix, `Batas halaman teks: ${menu.pagination.pageSize}`, 'Pilih jumlah command per halaman pada fallback teks', 'setmenu limit'),
     row(prefix, `Analytics: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}`, 'Aktif/nonaktifkan statistik dan rekomendasi menu lokal', `setmenu analytics ${menu.analytics?.enabled !== false ? 'off' : 'on'}`),
     row(prefix, 'Ringkasan konfigurasi', 'Lihat pengaturan yang tersimpan', 'setmenu status'),
+    row(prefix, 'Publikasikan default owner', 'Gunakan skin owner untuk semua pengguna dan reset override lama', 'setmenu default publish'),
+    row(prefix, 'Kunci personalisasi', 'Cegah pengguna mengubah desain personal', 'setmenu policy lock'),
+    row(prefix, 'Buka personalisasi', 'Izinkan pengguna mengubah desain masing-masing', 'setmenu policy unlock'),
     row(prefix, 'Reset tampilan menu', 'Kembalikan konfigurasi menu ke default Ocha', 'setmenu reset')
   ];
   const orderRows = ['category', 'az', 'za'].map(order => row(prefix, `${menu.order === order ? '✓ ' : ''}${order.toUpperCase()}`, `Gunakan urutan ${order}`, `setmenu order ${order}`));
@@ -67,7 +71,7 @@ function buildSettingsSections(menu, prefix) {
 
 function settingsSummary(menu) {
   return [
-    'GLOBAL MENU SETTINGS',
+    'OWNER MASTER MENU POLICY',
     `Tema: ${menu.template}`,
     `Font: ${menu.font}`,
     `Urutan: ${menu.order}`,
@@ -79,7 +83,7 @@ function settingsSummary(menu) {
     `Analytics/rekomendasi global: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}`,
     'Flow native: halaman otomatis (7 command per halaman) mengikuti batas baris WhatsApp.',
     '',
-    'Perubahan berlaku global setelah disimpan ke config event store Ocha.'
+    'Default global dapat dipublikasikan dari profil owner. Publikasi menaikkan policy revision sehingga seluruh override personal lama tidak lagi berlaku; JSONL historis tetap disimpan untuk audit.',
   ].join('\n');
 }
 
@@ -121,6 +125,8 @@ function usageText(prefix) {
     `${prefix}setmenu spacing <0-3>`,
     `${prefix}setmenu border <top|bottom> <on|off>`,
     `${prefix}setmenu analytics <on|off|status>`,
+    `${prefix}setmenu default publish`,
+    `${prefix}setmenu policy <lock|unlock|status>`,
     `${prefix}setmenu status`,
     `${prefix}setmenu reset`
   ].join('\n');
@@ -139,7 +145,7 @@ export default {
   category: 'owner',
   ownerOnly: true,
   privateOnly: true,
-  usage: '[template|font|order|descriptions|pages|limit|spacing|border|analytics|status|reset]',
+  usage: '[template|font|order|descriptions|pages|limit|spacing|border|analytics|default|policy|status|reset]',
   description: 'Atur desain dan tata letak menu command Ocha secara global.',
   async execute({ sock, m, args }) {
     const config = getConfig();
@@ -159,6 +165,24 @@ export default {
 
     if (['menu', 'show', 'help'].includes(key)) return showPicker(sock, m, menu);
     if (['status', 'summary'].includes(key)) return m.reply(settingsSummary(menu));
+    if (key === 'default') {
+      if (value !== 'publish') return m.reply(`Gunakan: ${prefix}setmenu default publish\\nPerintah ini menerapkan profil menu owner sebagai default seluruh pengguna dan menginvalidasi override personal lama.`);
+      try {
+        const result = await publishOwnerMenuDefault(m.senderPn || m.sender, menu);
+        return m.reply(`OWNER DEFAULT MENU DIPUBLIKASIKAN\\nPolicy revision: #${result.revision}\\nOverride personal lama: INVALIDATED\\nProfil historis: tetap disimpan di JSONL per pengguna.\\nMode personalisasi: ${result.locked ? 'LOCKED' : 'OPEN'}`);
+      } catch (error) { return m.reply(`Publikasi default gagal: ${String(error.message || error).slice(0, 200)}`); }
+    }
+    if (key === 'policy') {
+      if (!['lock', 'unlock', 'status'].includes(value)) return m.reply(`Gunakan: ${prefix}setmenu policy lock|unlock|status`);
+      try {
+        if (value === 'status') {
+          const policy = await getMenuMasterPolicy();
+          return m.reply(`OWNER MENU POLICY\\nRevision: #${policy.revision}\\nPersonalization: ${policy.locked ? 'LOCKED' : 'OPEN'}\\nDefault: ${policy.profile ? 'PUBLISHED OWNER PROFILE' : 'LEGACY CONFIG DEFAULT'}`);
+        }
+        const policy = await setMenuMasterLock(value === 'lock');
+        return m.reply(`Personalisasi menu ${policy.locked ? 'DIKUNCI' : 'DIBUKA'}. Policy revision #${policy.revision}. ${policy.locked ? 'Pengguna mengikuti default owner.' : 'Pengguna dapat menyetel profil masing-masing.'}`);
+      } catch (error) { return m.reply(`Perubahan policy gagal: ${String(error.message || error).slice(0, 200)}`); }
+    }
     if (key === 'analytics') {
       if (!['on', 'off', 'status'].includes(value)) return m.reply(`Gunakan: ${prefix}setmenu analytics on|off|status`);
       if (value === 'status') return m.reply(`Menu analytics global: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}\n\n${settingsSummary(menu)}`);
