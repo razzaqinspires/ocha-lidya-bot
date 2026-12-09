@@ -57,3 +57,14 @@ test('personal menu editor exposes no new command registry entries', () => {
   assert.equal(menuButtonTestHooks.personalMenuHelp('.').includes('.menu settings'), true);
   assert.equal(menuButtonTestHooks.personalMenuHelp('.').includes('.menu set'), true);
 });
+
+
+test('group menu does not expose a per-user editor shortcut', () => {
+  const model = menuButtonTestHooks.buildMenuButtonModel({
+    plugins: [{ name: 'menu', category: 'general' }, { name: 'ping', category: 'general' }],
+    prefixes: ['.'],
+    isGroup: true
+  });
+  const rows = model.sections.flatMap(section => section.rows);
+  assert.equal(rows.some(row => row.id === '.menu settings'), false);
+});
