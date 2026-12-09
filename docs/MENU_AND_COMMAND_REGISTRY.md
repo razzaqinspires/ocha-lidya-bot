@@ -84,3 +84,14 @@ The existing owner-only/private `.guard` command supports traffic subcommands `s
 ## Owner-private Git pull — v1.10.76
 
 `src/plugins/owner/gitpull.js` registers `.gitpull` with alias `.gitupdate`, `ownerOnly: true`, `privateOnly: true`, and `menu: false`. It supports `.gitpull` and read-only `.gitpull status`; it does not accept arbitrary repository URLs, branches, or Git arguments. While updating the fixed Ocha `main` branch it locks both in-process auto-push lanes and never schedules remote-downloaded files for push-back. See [`GIT_PULL_OWNER_UPDATE.md`](GIT_PULL_OWNER_UPDATE.md) and [`COMMAND_REGISTRY_AUDIT_1.10.76.md`](COMMAND_REGISTRY_AUDIT_1.10.76.md).
+
+
+## Personal Menu Profiles and Owner Master Policy — candidate v1.10.78
+
+The existing `.menu` plugin now exposes `.menu settings`, `.menu profile`, `.menu set <field> <value>`, and `.menu reset`. These are subcommands on the existing `menu` descriptor; no new canonical command or alias is registered. The personal picker exposes theme, font, elemental icon, separator, layout density, ordering, visibility, spacing, custom title/subtitle/footer, and text-fallback pagination. Executable command IDs remain plain ASCII.
+
+Each user gets a dedicated JSONL profile journal under `data/menu-profiles/`, addressed by a local HMAC-SHA-256 pseudonym rather than a raw WhatsApp JID. The HMAC key is private under `data/private/`. The profile store persists presentation preferences only; menu analytics remains separate and opt-in. Personal editing is private-chat-only. Group menus always use the owner master default.
+
+The owner-private `.setmenu` plugin adds `.setmenu default publish` and `.setmenu policy lock|unlock|status`. Publishing snapshots the owner's effective profile into `data/private/menu-master-policy.jsonl` and increments the policy revision. Existing personal profile records are not deleted; snapshots from older revisions become inactive. New user changes are stored against the new revision. Locking disables personal overrides for non-owners without deleting profile data. See [MENU_PROFILE_ENGINE.md](architecture/MENU_PROFILE_ENGINE.md).
+
+Command collision audit: unchanged canonical plugin names and aliases; only existing plugin subcommands were extended. Candidate branch is not merged or deployed.
