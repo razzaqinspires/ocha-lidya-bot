@@ -445,7 +445,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
     && (!message.isGroup || !plugin.privateOnly));
   const model = buildMenuButtonModel({ plugins: menuPlugins, prefixes, isOwner, isGroup: Boolean(message.isGroup), order: menuConfig.order, config: renderConfig, recommendations, analytics });
   const stats = { commands: model.stats.commands, categories: model.stats.categories };
-  const quickLinks = [];
+  const quickLinks = [`${prefix}menu settings`];
   const availableCategories = [...new Set(menuPlugins.map(plugin => String(plugin.menuCategory || plugin.category || 'other').toLowerCase()))];
   const categoryLinks = [...CATEGORY_ORDER.filter(category => availableCategories.includes(category)), ...availableCategories.filter(category => !CATEGORY_ORDER.includes(category)).sort()]
     .map(category => `${prefix}menu ${category}`);
@@ -511,9 +511,9 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
 export const menuButtonTestHooks = Object.freeze({ sendInteractiveMenu, buildMenuButtonModel, visibleCommands, parseMenuArgs, safeRecommendations, personalMenuSections, personalMenuHelp, updatePersonalMenuSetting, handlePersonalMenuCommand });
 
 export default {
-  name: 'menu', aliases: ['help', 'commands'], category: 'general', usage: '[kategori|privacy] [halaman|on|off|status|reset]',
+  name: 'menu', aliases: ['help', 'commands'], category: 'general', usage: '[kategori|privacy|settings|profile|set|reset] [halaman|aksi]',
   fullButton: false,
-  description: 'Command directory Native Flow bertingkat, katalog, statistik, dan rekomendasi dinamis',
+  description: 'Command directory Native Flow bertingkat, personal menu studio, katalog, statistik, dan rekomendasi dinamis',
   async execute({ sock, m, args, isOwner }) {
     const prefix = getPrefixes()[0] || '';
     if (!isOwner && !(await isUserRegistered(m.senderPn || m.sender).catch(() => false))) {
