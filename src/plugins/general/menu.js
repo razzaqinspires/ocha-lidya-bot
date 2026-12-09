@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { listPlugins } from '../../core/plugin-loader.js';
 import { getPrefixes } from '../../core/prefix.js';
 import { getConfig } from '../../core/config.js';
-import { applyMenuFont, buildMenuText, getMenuPageCount, getMenuTemplate } from '../../core/menu-renderer.js';
+import { applyMenuFont, buildMenuText, getMenuPageCount, getMenuTemplate, MENU_FONTS, MENU_TEMPLATES } from '../../core/menu-renderer.js';
+import { ELEMENT_ICONS, getEffectiveMenuProfile, getMenuProfileStatus, resetMenuUserProfile, updateMenuUserProfile } from '../../core/menu-profile-store.js';
 import { registerReplySession } from '../../core/reply-sessions.js';
 import { sendNativeFlowCard } from '../../core/native-flow-ui.js';
 import { getMenuAnalyticsSnapshot, recordMenuCategoryOpen, recordMenuView, recommendMenuCommands, setMenuAnalyticsPrivacy } from '../../core/menu-workload-tracker.js';
@@ -29,6 +30,7 @@ const CATEGORY_ORDER = ['general', 'developer', 'games', 'owner'];
 const PAGE_SIZE = 7;
 const MAX_ROW_TEXT = 24;
 const MAX_ROW_DESCRIPTION = 72;
+const MENU_ELEMENT_NAMES = Object.keys(ELEMENT_ICONS);
 
 function truncate(value, max) {
   const text = String(value || '').replace(/\s+/g, ' ').trim();
@@ -92,6 +94,116 @@ function urlButton(displayText, url) {
   return { name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text: displayText, url, merchant_url: url, webview_interaction: true }) };
 }
 
+function chunkMenuRows(title, rows, size = 8) {
+  const sections = [];
+  for (let index = 0; index < rows.length; index += size) sections.push({ title: rows.length > size ? `${title} ${Math.floor(index / size) + 1}` : title, rows: rows.slice(index, index + size) });
+  return sections;
+}
+
+function personalMenuSections(profile, prefix) {
+  const row = (label, description, command) => ({ id: `${prefix}${command}`, title: truncate(label, 24), description: truncate(description, 72) });
+  const themes = Object.keys(MENU_TEMPLATES).map(name => row(`${profile.template === name ? '✓ ' : ''}${name}`, `Gunakan skin ${name}`, `menu set template ${name}`));
+  const fonts = Object.keys(MENU_FONTS).map(name => row(`${profile.font === name ? '✓ ' : ''}${name}`, `Gunakan font ${name}`, `menu set font ${name}`));
+  const elements = MENU_ELEMENT_NAMES.map(name => row(`${profile.element === name ? '✓ ' : ''}${ELEMENT_ICONS[name] || '·'} ${name}`, `Ikon elemen ${name}`, `menu set element ${name}`));
+  const layout = [
+    ...['standard', 'compact', 'expanded'].map(name => row(`${profile.layout === name ? '✓ ' : ''}${name}`, `Tata letak ${name}`, `menu set layout ${name}`)),
+    ...['solid', 'double', 'dotted', 'minimal', 'none'].map(name => row(`${profile.separator === name ? '✓ ' : ''}${name}`, `Pemisah ${name}`, `menu set separator ${name}`)),
+    ...['category', 'az', 'za'].map(name => row(`${profile.order === name ? '✓ ' : ''}${name.toUpperCase()}`, `Urutan command ${name}`, `menu set order ${name}`)),
+    ...[0, 1, 2, 3].map(value => row(`${profile.spacing === value ? '✓ ' : ''}Jarak ${value}`, `Kerapatan ${value}`, `menu set spacing ${value}`))
+  ];
+  const visibility = [
+    ['descriptions', profile.showDescriptions], ['banner', profile.showBanner], ['stats', profile.showStats],
+    ['recommendations', profile.showRecommendations], ['quicklinks', profile.showQuickLinks],
+    ['top-border', profile.topBorder], ['bottom-border', profile.bottomBorder]
+  ].map(([name, enabled]) => row(`${enabled ? '✓ ' : ''}${name} ${enabled ? 'ON' : 'OFF'}`, `Tampilkan/sembunyikan ${name}`, `menu set ${name} ${enabled ? 'off' : 'on'}`));
+  return [
+    ...chunkMenuRows('Skin', themes),
+    ...chunkMenuRows('Typography', fonts),
+    ...chunkMenuRows('Element Icon', elements),
+    ...chunkMenuRows('Layout & Separator', layout),
+    ...chunkMenuRows('Visibilitas', visibility),
+    { title: 'Akun & profil', rows: [row('Status profil', 'Lihat sumber tema dan policy owner', 'menu profile'), row('Reset personal', 'Kembali mengikuti default owner', 'menu reset')] }
+  ];
+}
+
+function personalMenuHelp(prefix) {
+  return [
+    'NEXORA · PERSONAL MENU STUDIO',
+    `${prefix}menu settings — buka editor tombol`,
+    `${prefix}menu profile — status profil aktif`,
+    `${prefix}menu set template <nama>`,
+    `${prefix}menu set font <nama>`,
+    `${prefix}menu set element <none|spark|leaf|fire|water|moon|crown|circuit|star|flower|bolt|diamond|wave|sun>`,
+    `${prefix}menu set layout <standard|compact|expanded>`,
+    `${prefix}menu set separator <solid|double|dotted|minimal|none>`,
+    `${prefix}menu set order <category|az|za>`,
+    `${prefix}menu set descriptions|banner|stats|recommendations|quicklinks <on|off>`,
+    `${prefix}menu set title|subtitle|footer <teks>`,
+    `${prefix}menu reset — hapus override personal`
+  ].join('\n');
+}
+
+async function showPersonalMenuSettings(sock, m, defaults, isOwner = false) {
+  const status = await getMenuProfileStatus(m.senderPn || m.sender, defaults, Boolean(m.isGroup));
+  const profile = status.profile;
+  const prefix = getPrefixes()[0] || '';
+  const body = [
+    `Sumber profil: ${status.source.toUpperCase()}`,
+    `Policy owner: #${status.policyRevision} · ${status.locked ? 'LOCKED' : 'OPEN'}`,
+    `Skin: ${profile.template} · Font: ${profile.font}`,
+    `Element: ${ELEMENT_ICONS[profile.element] || 'none'} ${profile.element} · Layout: ${profile.layout}`,
+    `Separator: ${profile.separator} · Order: ${profile.order}`,
+    'Pengaturan disimpan pada JSONL privat khusus akun ini. Isi pesan dan argumen tidak disimpan.'
+  ].join('\n');
+  const payload = { title: 'NEXORA · PERSONAL MENU STUDIO', subtitle: 'YOUR MENU PROFILE · JSONL PERSISTENCE', body, footer: status.locked && !isOwner ? 'OWNER POLICY LOCKED' : 'Pilih elemen yang ingin diubah', buttons: [singleSelect('Edit Tampilan Menu', personalMenuSections(profile, prefix))] };
+  const result = await sendNativeFlowCard(sock, m, payload);
+  if (result.sent) return result.result;
+  return m.reply(`${body}\n\n${personalMenuHelp(prefix)}`);
+}
+
+async function updatePersonalMenuSetting(m, args, defaults, isOwner = false) {
+  const prefix = getPrefixes()[0] || '';
+  const field = String(args[1] || '').toLowerCase();
+  const raw = args.slice(2).join(' ').trim();
+  const value = raw.toLowerCase();
+  const booleanFields = { descriptions: 'showDescriptions', banner: 'showBanner', stats: 'showStats', recommendations: 'showRecommendations', quicklinks: 'showQuickLinks', 'top-border': 'topBorder', 'bottom-border': 'bottomBorder' };
+  let patch;
+  if (field === 'template' && Object.hasOwn(MENU_TEMPLATES, value)) patch = { template: value };
+  else if (field === 'font' && Object.hasOwn(MENU_FONTS, value)) patch = { font: value };
+  else if (field === 'element' && MENU_ELEMENT_NAMES.includes(value)) patch = { element: value };
+  else if (field === 'separator' && ['solid', 'double', 'dotted', 'minimal', 'none'].includes(value)) patch = { separator: value };
+  else if (field === 'layout' && ['standard', 'compact', 'expanded'].includes(value)) patch = { layout: value };
+  else if (field === 'order' && ['category', 'az', 'za'].includes(value)) patch = { order: value };
+  else if (field === 'spacing' && /^[0-3]$/.test(value)) patch = { spacing: Number(value) };
+  else if (Object.hasOwn(booleanFields, field) && ['on', 'off'].includes(value)) patch = { [booleanFields[field]]: value === 'on' };
+  else if (['title', 'subtitle', 'footer'].includes(field) && raw) {
+    const key = field === 'title' ? 'customTitle' : field === 'subtitle' ? 'customSubtitle' : 'customFooter';
+    patch = { [key]: value === 'reset' ? '' : raw.slice(0, field === 'title' ? 48 : 64) };
+  } else if (field === 'pages' && ['on', 'off'].includes(value)) patch = { pagination: { enabled: value === 'on' } };
+  else if (field === 'limit' && /^\d+$/.test(value) && Number(value) >= 10 && Number(value) <= 200) patch = { pagination: { pageSize: Number(value) } };
+  else return m.reply(personalMenuHelp(prefix));
+  try {
+    const result = await updateMenuUserProfile(m.senderPn || m.sender, patch, { isOwner, defaults });
+    return m.reply(`Profil menu personal tersimpan.\nPolicy: #${result.policyRevision}\nSumber: PERSONAL\nJalankan ${prefix}menu untuk melihat hasilnya.`);
+  } catch (error) { return m.reply(`Pengaturan menu tidak diterapkan: ${String(error.message || error).slice(0, 220)}`); }
+}
+
+async function handlePersonalMenuCommand(sock, m, args, defaults, isOwner = false) {
+  const action = String(args[0] || 'settings').toLowerCase();
+  if (m.isGroup || String(m.chat || '').endsWith('@g.us')) return m.reply('Editor menu personal hanya tersedia di chat pribadi. Menu grup selalu mengikuti kebijakan default owner agar satu pengguna tidak mengubah tampilan untuk anggota lain.');
+  if (['settings', 'customize', 'edit', 'show'].includes(action)) return showPersonalMenuSettings(sock, m, defaults, isOwner);
+  if (action === 'set') return updatePersonalMenuSetting(m, args, defaults, isOwner);
+  if (action === 'reset') {
+    try { const result = await resetMenuUserProfile(m.senderPn || m.sender); return m.reply(`Override personal direset. Menu sekarang mengikuti ${result.source === 'owner-default' ? 'default owner' : 'default sistem'}. Policy #${result.policyRevision}.`); }
+    catch (error) { return m.reply(`Reset profil gagal: ${String(error.message || error).slice(0, 180)}`); }
+  }
+  if (['profile', 'status'].includes(action)) {
+    try { const state = await getMenuProfileStatus(m.senderPn || m.sender, defaults, false); return m.reply(`MENU PROFILE\nSumber: ${state.source}\nPersonal override: ${state.personalOverride ? 'ACTIVE' : 'NONE'}\nOwner policy: #${state.policyRevision} · ${state.locked ? 'LOCKED' : 'OPEN'}\nSkin: ${state.profile.template} · Font: ${state.profile.font} · Element: ${state.profile.element} · Layout: ${state.profile.layout}`); }
+    catch (error) { return m.reply(`Status profil gagal: ${String(error.message || error).slice(0, 180)}`); }
+  }
+  return m.reply(personalMenuHelp(getPrefixes()[0] || ''));
+}
+
 export function buildMenuButtonModel({ plugins = [], prefixes = ['.'], isOwner = false, isGroup = false, category = '', page = 1, order = 'category', config = {}, recommendations = [], analytics = {} } = {}) {
   const prefix = Array.isArray(prefixes) ? (prefixes[0] || '') : String(prefixes || '');
   const commands = visibleCommands(plugins, isOwner, isGroup);
@@ -124,6 +236,7 @@ export function buildMenuButtonModel({ plugins = [], prefixes = ['.'], isOwner =
     if (categories.includes('games')) featureRows.push({ header: 'TRENDING', id: `${prefix}menu games 1`, title: 'Games & Mini Games', description: `${commands.filter(command => command.category === 'games').length} command permainan` });
     if (canonicalPlugins.has('order_lumora')) featureRows.push({ header: 'LUMÓRA', id: `${prefix}order_lumora`, title: 'Order LUMÓRA Lavender', description: 'Aromatherapy Candle · katalog resmi' });
     if (isOwner && canonicalPlugins.has('test')) featureRows.push({ header: 'OWNER LAB', id: `${prefix}test`, title: 'Message Test Lab', description: '16 pengujian payload WhatsApp' });
+    featureRows.push({ header: 'PERSONAL', id: `${prefix}menu settings`, title: 'Atur Tampilan Menu', description: 'Tema, ikon, font, layout dan preferensi pribadi' });
     if (isOwner) featureRows.push({ header: 'OWNER', id: `${prefix}master status`, title: 'Master Console', description: 'Status runner dan kontrol owner' });
     const sections = [];
     if (categoryRows.length) sections.push({ title: 'Direktori Perintah', highlight_label: 'COMMANDS', rows: categoryRows.slice(0, 10) });
@@ -263,27 +376,32 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
   const plugins = listPlugins();
   const prefixes = getPrefixes();
   const prefix = prefixes[0] || '';
-  const menuConfig = config.menu || {};
-  const analyticsEnabled = menuConfig.analytics?.enabled !== false;
+  const profileState = await getEffectiveMenuProfile({ identity: message.senderPn || message.sender, defaults: config.menu || {}, isGroup: Boolean(message.isGroup), isOwner });
+  const menuConfig = { ...(config.menu || {}), ...profileState.profile, pagination: { ...(config.menu?.pagination || {}), ...(profileState.profile?.pagination || {}) }, analytics: config.menu?.analytics || { enabled: true } };
+  const renderConfig = { ...config, menu: menuConfig };
+  const analyticsEnabled = config.menu?.analytics?.enabled !== false;
   if (analyticsEnabled) {
     if (category) await recordMenuCategoryOpen(message.sender, category).catch(error => logger.warn({ err: error }, 'Could not record menu category open'));
     else await recordMenuView(message.sender).catch(error => logger.warn({ err: error }, 'Could not record menu view'));
   }
   const analytics = await safeAnalyticsSnapshot(message.sender);
-  const recommendations = await safeRecommendations(message.sender, plugins, isOwner, Boolean(message.isGroup), analyticsEnabled && analytics.userEnabled);
+  const recommendations = menuConfig.showRecommendations === false ? [] : await safeRecommendations(message.senderPn || message.sender, plugins, isOwner, Boolean(message.isGroup), analyticsEnabled && analytics.userEnabled);
   const prefixLabel = prefix || '(tanpa prefix)';
   const font = menuConfig.font || 'normal';
   const decorate = value => applyMenuFont(value, font);
-  const template = getMenuTemplate(config);
+  const template = getMenuTemplate(renderConfig);
+  const elementIcon = ELEMENT_ICONS[menuConfig.element] || '';
+  const separatorLine = menuConfig.separator === 'none' ? '' : menuConfig.separator === 'double' ? '════════════════════' : menuConfig.separator === 'dotted' ? '┈ · ┈ · ┈ · ┈ · ┈' : menuConfig.separator === 'minimal' ? '────────────────────' : template.bottom;
+  const effectiveSpacing = menuConfig.layout === 'compact' ? 0 : menuConfig.layout === 'expanded' ? 2 : menuConfig.spacing;
   let image = null;
-  if (!category && Number(page) <= 1) {
+  if (menuConfig.showBanner !== false && !category && Number(page) <= 1) {
     try { image = await fs.readFile(BANNER_PATH); } catch (error) { logger.warn({ err: error }, 'Menu banner missing; sending text header'); }
   }
 
   if (category) {
-    const model = buildMenuButtonModel({ plugins, prefixes, isOwner, isGroup: Boolean(message.isGroup), category, page, order: menuConfig.order, config, recommendations, analytics });
+    const model = buildMenuButtonModel({ plugins, prefixes, isOwner, isGroup: Boolean(message.isGroup), category, page, order: menuConfig.order, config: renderConfig, recommendations, analytics });
     const headerLines = [
-      menuConfig.topBorder !== false ? `${template.top} ${decorate('OCHA LIDYA · COMMAND CENTER')}` : decorate('OCHA LIDYA · COMMAND CENTER'),
+      menuConfig.topBorder !== false ? `${template.top} ${elementIcon} ${decorate(menuConfig.customTitle || 'OCHA LIDYA · COMMAND CENTER')}` : `${elementIcon} ${decorate(menuConfig.customTitle || 'OCHA LIDYA · COMMAND CENTER')}`,
       `${decorate('Kategori')}: *${decorate(CATEGORY_LABELS[model.category] || model.category.toUpperCase())}*`,
       `${decorate('Command & alias tersedia')}: *${model.totalCommands}* · ${decorate('Halaman')} *${model.currentPage}/${model.totalPages}*`,
       `Kategori dibuka #${analytics.categoryOpens?.[model.category] || 0} · statistik opt-in`,
@@ -292,23 +410,22 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
         const tag = command.tag ? `[${command.tag}] ` : '';
         const lines = [`${String((model.currentPage - 1) * PAGE_SIZE + index + 1).padStart(2, '0')}. ${tag}${prefix}${command.name}${command.usage ? ` ${command.usage}` : ''}`];
         if (menuConfig.showDescriptions && command.description) lines.push(`    ${command.description}`);
-        for (let gap = 0; gap < Math.max(0, Math.min(3, Number(menuConfig.spacing) || 0)); gap += 1) lines.push('');
+        for (let gap = 0; gap < Math.max(0, Math.min(3, Number(effectiveSpacing) || 0)); gap += 1) lines.push('');
         return lines;
       }),
       '',
-      `COMMAND HANDLERS: ${model.stats.commands} · ALIASES: ${model.stats.aliases} · COMMAND IDS: ${model.stats.entryPoints}`,
-      `Aktivitas global: ${analytics.totalCommandUses} command · ${analytics.totalCategoryOpens} kategori dibuka`,
-      recommendations.length ? `Rekomendasi: ${recommendations.slice(0, 2).map(item => `.${item.name}`).join(' · ')}` : 'Rekomendasi adaptif belum tersedia untuk akun ini.',
+      ...(menuConfig.showStats !== false ? [`COMMAND HANDLERS: ${model.stats.commands} · ALIASES: ${model.stats.aliases} · COMMAND IDS: ${model.stats.entryPoints}`, `Aktivitas global: ${analytics.totalCommandUses} command · ${analytics.totalCategoryOpens} kategori dibuka`] : []),
+      ...(menuConfig.showRecommendations !== false ? [recommendations.length ? `Rekomendasi: ${recommendations.slice(0, 2).map(item => `.${item.name}`).join(' · ')}` : 'Rekomendasi adaptif belum tersedia untuk akun ini.'] : []),
       decorate('Pilih command dari tombol; jika Native Flow tidak tersedia, gunakan ID command di bawah.'),
       `Navigasi: ${[model.currentPage > 1 ? `${prefix}menu ${model.category} ${model.currentPage - 1}` : '', model.currentPage < model.totalPages ? `${prefix}menu ${model.category} ${model.currentPage + 1}` : '', `${prefix}menu`].filter(Boolean).join(' · ')}`
     ];
-    if (menuConfig.bottomBorder !== false) headerLines.push(template.bottom);
+    if (menuConfig.bottomBorder !== false && separatorLine) headerLines.push(separatorLine);
     const header = headerLines.join('\n');
     const sent = await sendInteractiveMenu(sock, message, {
-      title: model.title,
-      subtitle: 'NEXORA · COMMAND CATEGORY',
+      title: menuConfig.customTitle || model.title,
+      subtitle: menuConfig.customSubtitle || 'NEXORA · COMMAND CATEGORY',
       body: header,
-      footer: 'Pilih command atau kembali ke kategori utama',
+      footer: menuConfig.customFooter || 'Pilih command atau kembali ke kategori utama',
       actions: model.actions,
       buttons: model.buttons
     });
@@ -320,7 +437,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
     && (isOwner || !plugin.ownerOnly)
     && (isOwner || String(plugin.menuCategory || plugin.category || '').toLowerCase() !== 'owner')
     && (!message.isGroup || !plugin.privateOnly));
-  const model = buildMenuButtonModel({ plugins: menuPlugins, prefixes, isOwner, isGroup: Boolean(message.isGroup), order: menuConfig.order, config, recommendations, analytics });
+  const model = buildMenuButtonModel({ plugins: menuPlugins, prefixes, isOwner, isGroup: Boolean(message.isGroup), order: menuConfig.order, config: renderConfig, recommendations, analytics });
   const stats = { commands: model.stats.commands, categories: model.stats.categories };
   const quickLinks = [];
   const availableCategories = [...new Set(menuPlugins.map(plugin => String(plugin.menuCategory || plugin.category || 'other').toLowerCase()))];
@@ -331,34 +448,32 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
   if (menuPlugins.some(plugin => plugin.name === 'order_lumora')) quickLinks.push(`${prefix}order_lumora`);
   if (isOwner && menuPlugins.some(plugin => plugin.name === 'nadi')) quickLinks.push(`${prefix}nadi status`);
   const summary = [
-    menuConfig.topBorder !== false ? `${template.top} ${decorate('OCHA LIDYA AI · NEXORA 0.1')}` : decorate('OCHA LIDYA AI · NEXORA 0.1'),
+    menuConfig.topBorder !== false ? `${template.top} ${elementIcon} ${decorate(menuConfig.customTitle || 'OCHA LIDYA AI · NEXORA 0.1')}` : `${elementIcon} ${decorate(menuConfig.customTitle || 'OCHA LIDYA AI · NEXORA 0.1')}`,
     `*${decorate('CONTROL HUB · COMMAND DIRECTORY')}*`,
     '',
     `Halo *${String(message.pushName || 'User').replace(/[\\*_~]/g, '').slice(0, 48)}*, selamat datang di pusat kendali Ocha Lidya AI.`,
     '',
-    `TOTAL COMMANDS: *${stats.commands}*`,
-    `PLUGINS: *${model.stats.plugins}* · ALIASES: *${model.stats.aliases}* · COMMAND IDS: *${model.stats.entryPoints}* · CATEGORIES: *${stats.categories}*`,
-    `MENU VIEW #${analytics.totalMenuViews} · CATEGORY OPENS: *${analytics.totalCategoryOpens}* (OPT-IN)`,
-    `COMMAND EXECUTIONS: *${analytics.totalCommandUses}* (OPT-IN USERS)`,
+    ...(menuConfig.showStats !== false ? [`TOTAL COMMANDS: *${stats.commands}*`, `PLUGINS: *${model.stats.plugins}* · ALIASES: *${model.stats.aliases}* · COMMAND IDS: *${model.stats.entryPoints}* · CATEGORIES: *${stats.categories}*`, `MENU VIEW #${analytics.totalMenuViews} · CATEGORY OPENS: *${analytics.totalCategoryOpens}* (OPT-IN)`, `COMMAND EXECUTIONS: *${analytics.totalCommandUses}* (OPT-IN USERS)`] : []),
     `Prefix: *${prefixLabel}* · Mode: *${String(config.mode || 'public').toUpperCase()}*`,
     '',
     `LUMÓRA: *Aromatherapy Candle Lavender 85g · Rp39.900*`,
     `Katalog: ${CATALOG_URL}`,
     `Official: ${OFFICIAL_URL}`,
     '',
-    recommendations.length ? `*REKOMENDASI DINAMIS*\n${recommendations.slice(0, 3).map((item, index) => `${index + 1}. .${item.name} — ${item.description || item.category}`).join('\n')}` : (analytics.userEnabled ? '*REKOMENDASI*\nData belum cukup; gunakan command dari kategori untuk memperkaya rekomendasi.' : '*REKOMENDASI*\nOpsional: ketik .menu privacy on untuk mengaktifkan rekomendasi personal.'),
+    ...(menuConfig.showRecommendations !== false ? [recommendations.length ? `*REKOMENDASI DINAMIS*\n${recommendations.slice(0, 3).map((item, index) => `${index + 1}. .${item.name} — ${item.description || item.category}`).join('\n')}` : (analytics.userEnabled ? '*REKOMENDASI*\nData belum cukup; gunakan command dari kategori untuk memperkaya rekomendasi.' : '*REKOMENDASI*\nOpsional: ketik .menu privacy on untuk mengaktifkan rekomendasi personal.')] : []),
     '',
     'Pilih kategori pada tombol di bawah. Website Builder bertanda EXCLUSIVE dan Games bertanda TRENDING.',
-    `Akses cepat: ${quickLinks.join(' · ') || 'Pilih kategori dari tombol di bawah.'}`,
+    ...(menuConfig.showQuickLinks !== false ? [`Akses cepat: ${quickLinks.join(' · ') || 'Pilih kategori dari tombol di bawah.'}`] : []),
+    `Tampilan: ${profileState.source.toUpperCase()} · Policy #${profileState.policyRevision}`,
     decorate('Rekomendasi memakai statistik command pseudonim lokal; tidak membaca isi pesan atau argumen.'),
-    ...(menuConfig.bottomBorder !== false ? [template.bottom] : [])
+    ...(menuConfig.bottomBorder !== false && separatorLine ? [separatorLine] : [])
   ].join('\n');
 
   const sent = await sendInteractiveMenu(sock, message, {
-    title: decorate('OCHA LIDYA · NEXORA CONTROL HUB'),
-    subtitle: 'OFFICIAL AI ASSISTANT · RAZZAQ VENTURES',
+    title: decorate(menuConfig.customTitle || 'OCHA LIDYA · NEXORA CONTROL HUB'),
+    subtitle: menuConfig.customSubtitle || 'OFFICIAL AI ASSISTANT · RAZZAQ VENTURES',
     body: summary,
-    footer: 'Meta Native Flow · Razzaq Ventures',
+    footer: menuConfig.customFooter || 'Meta Native Flow · Razzaq Ventures',
     actions: model.actions,
     buttons: model.buttons
   }, image);
@@ -366,7 +481,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
 
   const pageCount = getMenuPageCount(menuPlugins, config, Boolean(isOwner));
   const selected = Math.max(1, Math.min(pageCount, Math.floor(Number(page) || 1)));
-  const body = `${summary}\n\n${buildMenuText({ plugins: menuPlugins, config, prefixes, masterEnabled: Boolean(isOwner), page: selected })}\n\nKatalog: ${CATALOG_URL}\nWebsite: ${OFFICIAL_URL}\nKategori: ${categoryLinks.join(' · ')}`;
+  const body = `${summary}\n\n${buildMenuText({ plugins: menuPlugins, config: renderConfig, prefixes, masterEnabled: Boolean(isOwner), page: selected })}\n\nKatalog: ${CATALOG_URL}\nWebsite: ${OFFICIAL_URL}\nKategori: ${categoryLinks.join(' · ')}`;
   let payload = { text: body };
   if (image) payload = { image, caption: body };
   let sentFallback;
@@ -387,7 +502,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
   return sentFallback;
 }
 
-export const menuButtonTestHooks = Object.freeze({ sendInteractiveMenu, buildMenuButtonModel, visibleCommands, parseMenuArgs, safeRecommendations });
+export const menuButtonTestHooks = Object.freeze({ sendInteractiveMenu, buildMenuButtonModel, visibleCommands, parseMenuArgs, safeRecommendations, personalMenuSections, personalMenuHelp, updatePersonalMenuSetting, handlePersonalMenuCommand });
 
 export default {
   name: 'menu', aliases: ['help', 'commands'], category: 'general', usage: '[kategori|privacy] [halaman|on|off|status|reset]',
@@ -399,7 +514,10 @@ export default {
       return sendMenuPage(sock, m, { isOwner: false });
     }
     if (String(args[0] || '').toLowerCase() === 'privacy') return handleMenuPrivacy(m, args, prefix);
+    const owner = Boolean(isOwner || m.isOwner);
+    const first = String(args[0] || '').toLowerCase();
+    if (['settings', 'customize', 'edit', 'set', 'reset', 'profile', 'status'].includes(first)) return handlePersonalMenuCommand(sock, m, args, getConfig().menu || {}, owner);
     const parsed = parseMenuArgs(args);
-    return sendMenuPage(sock, m, { ...parsed, isOwner: Boolean(isOwner || m.isOwner) });
+    return sendMenuPage(sock, m, { ...parsed, isOwner: owner });
   }
 };
