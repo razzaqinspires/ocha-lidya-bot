@@ -155,7 +155,13 @@ async function showPersonalMenuSettings(sock, m, defaults, isOwner = false) {
     `Separator: ${profile.separator} · Order: ${profile.order}`,
     'Pengaturan disimpan pada JSONL privat khusus akun ini. Isi pesan dan argumen tidak disimpan.'
   ].join('\n');
-  const payload = { title: 'NEXORA · PERSONAL MENU STUDIO', subtitle: 'YOUR MENU PROFILE · JSONL PERSISTENCE', body, footer: status.locked && !isOwner ? 'OWNER POLICY LOCKED' : 'Pilih elemen yang ingin diubah', buttons: [singleSelect('Edit Tampilan Menu', personalMenuSections(profile, prefix))] };
+  const sections = status.locked && !isOwner
+    ? [{ title: 'Owner Policy', rows: [
+      { id: `${prefix}menu profile`, title: 'Status profil', description: 'Lihat default owner yang sedang aktif' },
+      { id: `${prefix}menu reset`, title: 'Reset profil lama', description: 'Ikuti default owner yang sedang berlaku' }
+    ] }]
+    : personalMenuSections(profile, prefix);
+  const payload = { title: 'NEXORA · PERSONAL MENU STUDIO', subtitle: 'YOUR MENU PROFILE · JSONL PERSISTENCE', body, footer: status.locked && !isOwner ? 'OWNER POLICY LOCKED' : 'Pilih elemen yang ingin diubah', buttons: [singleSelect('Edit Tampilan Menu', sections)] };
   const result = await sendNativeFlowCard(sock, m, payload);
   if (result.sent) return result.result;
   return m.reply(`${body}\n\n${personalMenuHelp(prefix)}`);
