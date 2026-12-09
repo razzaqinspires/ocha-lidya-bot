@@ -153,10 +153,26 @@ async function readLastRecord(file) {
   return latest;
 }
 
+async function repairPartialTail(file) {
+  let raw;
+  try { raw = await fs.readFile(file, 'utf8'); }
+  catch (error) { if (error.code === 'ENOENT') return; throw error; }
+  if (!raw || raw.endsWith('\\n')) return;
+  const boundary = raw.lastIndexOf('\\n') + 1;
+  const tail = raw.slice(boundary);
+  if (!tail) return;
+  const quarantine = `${file}.partial-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  await fs.writeFile(quarantine, tail, { flag: 'wx', mode: 0o600 });
+  const handle = await fs.open(file, 'r+');
+  try { await handle.truncate(Buffer.byteLength(raw.slice(0, boundary))); await handle.sync(); }
+  finally { await handle.close(); }
+}
+
 async function appendRecord(file, record) {
   const directory = path.dirname(file);
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
   await fs.chmod(directory, 0o700).catch(() => {});
+  await repairPartialTail(file);
   const previous = await readLastRecord(file);
   const base = { seq: (previous?.seq || 0) + 1, prevHash: previous?.hash || 'GENESIS', ...record, at: Date.now() };
   const line = canonical({ ...base, hash: digest(base) });
