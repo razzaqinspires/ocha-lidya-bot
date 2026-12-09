@@ -4,7 +4,7 @@ import { isVerifiedOwnerMessage } from '../../core/identity.js';
 import { MENU_FONTS, MENU_TEMPLATES, applyMenuFont } from '../../core/menu-renderer.js';
 import { logger } from '../../core/logger.js';
 import { sendNativeFlowCard } from '../../core/native-flow-ui.js';
-import { getMenuMasterPolicy, publishOwnerMenuDefault, setMenuMasterLock } from '../../core/menu-profile-store.js';
+import { MENU_PROFILE_DEFAULTS, getMenuMasterPolicy, publishOwnerMenuDefault, setMenuMasterLock, updateMenuUserProfile } from '../../core/menu-profile-store.js';
 
 const TEMPLATE_NAMES = Object.keys(MENU_TEMPLATES);
 const FONT_NAMES = Object.keys(MENU_FONTS);
@@ -132,11 +132,16 @@ function usageText(prefix) {
   ].join('\n');
 }
 
-async function persistMenuSetting(m, mutate, reason) {
-  await updateConfig(config => {
+async function persistMenuSetting(m, mutate, reason, ownerProfileMode = 'none') {
+  const updated = await updateConfig(config => {
     config.menu ||= structuredClone(configDefaults.menu);
     mutate(config.menu);
   }, { actor: m.sender || 'verified-owner', reason });
+  if (ownerProfileMode !== 'none') {
+    const profilePatch = ownerProfileMode === 'reset' ? { ...MENU_PROFILE_DEFAULTS, ...updated.menu, pagination: { ...MENU_PROFILE_DEFAULTS.pagination, ...(updated.menu.pagination || {}) } } : updated.menu;
+    await updateMenuUserProfile(m.senderPn || m.sender, profilePatch, { isOwner: true, defaults: updated.menu });
+  }
+  return updated;
 }
 
 export default {
@@ -192,23 +197,23 @@ export default {
 
     if (key === 'template') {
       if (!TEMPLATE_NAMES.includes(value)) return m.reply(`Tema tidak dikenal.\n${usageText(prefix)}`);
-      await persistMenuSetting(m, target => { target.template = value; }, `menu template changed to ${value}`);
+      await persistMenuSetting(m, target => { target.template = value; }, `menu template changed to ${value}`, 'sync');
     } else if (key === 'font') {
       if (!FONT_NAMES.includes(value)) return m.reply(`Font tidak dikenal.\n${usageText(prefix)}`);
-      await persistMenuSetting(m, target => { target.font = value; }, `menu font changed to ${value}`);
+      await persistMenuSetting(m, target => { target.font = value; }, `menu font changed to ${value}`, 'sync');
     } else if (key === 'order') {
       if (!['category', 'az', 'za'].includes(value)) {
         const rows = ['category', 'az', 'za'].map(order => row(prefix, `${menu.order === order ? '✓ ' : ''}${order.toUpperCase()}`, `Urutkan menu: ${order}`, `setmenu order ${order}`));
         const payload = { title: 'Urutan Command', body: `Urutan aktif: ${menu.order}`, footer: 'Pilih pola pengurutan.', buttons: [{ name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Urutan', sections: [{ title: 'Pola', rows }] }) }] };
         return sendPicker(sock, m, payload, `Urutan saat ini: ${menu.order}\nGunakan .setmenu order category|az|za`, 'order');
       }
-      await persistMenuSetting(m, target => { target.order = value; }, `menu order changed to ${value}`);
+      await persistMenuSetting(m, target => { target.order = value; }, `menu order changed to ${value}`, 'sync');
     } else if (key === 'descriptions' || key === 'pages') {
       if (!['on', 'off'].includes(value)) return m.reply(`Gunakan: ${prefix}setmenu ${key} on|off`);
       await persistMenuSetting(m, target => {
         if (key === 'descriptions') target.showDescriptions = value === 'on';
         else target.pagination.enabled = value === 'on';
-      }, `menu ${key} ${value}`);
+      }, `menu ${key} ${value}`, 'sync');
     } else if (key === 'limit') {
       if (!rawValue) {
         const rows = [10, 25, 50, 100, 200].map(limit => row(prefix, `${menu.pagination.pageSize === limit ? '✓ ' : ''}${limit} command`, `Batas per halaman ${limit}`, `setmenu limit ${limit}`));
@@ -217,7 +222,7 @@ export default {
       }
       const limit = Number(rawValue);
       if (!Number.isInteger(limit) || limit < 10 || limit > 200) return m.reply(`Batas halaman harus bilangan bulat 10–200. Contoh: ${prefix}setmenu limit 50`);
-      await persistMenuSetting(m, target => { target.pagination.pageSize = limit; }, `menu page size changed to ${limit}`);
+      await persistMenuSetting(m, target => { target.pagination.pageSize = limit; }, `menu page size changed to ${limit}`, 'sync');
     } else if (key === 'spacing') {
       if (!rawValue) {
         const rows = [0, 1, 2, 3].map(spacing => row(prefix, `${menu.spacing === spacing ? '✓ ' : ''}Jarak ${spacing}`, `Tingkat jarak ${spacing}`, `setmenu spacing ${spacing}`));
@@ -226,14 +231,14 @@ export default {
       }
       const spacing = Number(rawValue);
       if (!Number.isInteger(spacing) || spacing < 0 || spacing > 3) return m.reply(`Jarak harus bilangan bulat 0–3. Contoh: ${prefix}setmenu spacing 1`);
-      await persistMenuSetting(m, target => { target.spacing = spacing; }, `menu spacing changed to ${spacing}`);
+      await persistMenuSetting(m, target => { target.spacing = spacing; }, `menu spacing changed to ${spacing}`, 'sync');
     } else if (key === 'border') {
       if (!['top', 'bottom'].includes(value) || !['on', 'off'].includes(extra)) return m.reply(`Gunakan: ${prefix}setmenu border top|bottom on|off`);
-      await persistMenuSetting(m, target => { target[value === 'top' ? 'topBorder' : 'bottomBorder'] = extra === 'on'; }, `menu ${value} border ${extra}`);
+      await persistMenuSetting(m, target => { target[value === 'top' ? 'topBorder' : 'bottomBorder'] = extra === 'on'; }, `menu ${value} border ${extra}`, 'sync');
     } else if (key === 'reset') {
       await persistMenuSetting(m, target => {
         Object.assign(target, structuredClone(configDefaults.menu));
-      }, 'menu display settings reset to shipped defaults');
+      }, 'menu display settings reset to shipped defaults', 'reset');
     } else {
       return m.reply(usageText(prefix));
     }
