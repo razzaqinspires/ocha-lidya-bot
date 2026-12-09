@@ -218,7 +218,7 @@ export async function getEffectiveMenuProfile({ identity, defaults = {}, isGroup
   const ownerDraft = isOwner && !isGroup;
   const globalBase = normalizeMenuProfile(ownerDraft ? defaults : (policy.profile || defaults), MENU_PROFILE_DEFAULTS);
   const globalSource = ownerDraft ? 'owner-draft' : policy.profile ? 'owner-default' : 'legacy-global';
-  if (isGroup || !identity || (policy.locked && !isOwner)) {
+  if (isGroup || !identity) {
     return {
       profile: globalBase,
       source: globalSource,
@@ -228,6 +228,15 @@ export async function getEffectiveMenuProfile({ identity, defaults = {}, isGroup
     };
   }
   const personal = await readUserProfile(identity);
+  if (policy.locked && !isOwner) {
+    return {
+      profile: globalBase,
+      source: globalSource,
+      policyRevision: policy.revision,
+      locked: true,
+      personalOverride: false
+    };
+  }
   if (!personal || personal.reset || personal.policyRevision !== policy.revision) {
     return {
       profile: globalBase,
