@@ -109,20 +109,22 @@ function personalMenuSections(profile, prefix) {
     ...['standard', 'compact', 'expanded'].map(name => row(`${profile.layout === name ? '✓ ' : ''}${name}`, `Tata letak ${name}`, `menu set layout ${name}`)),
     ...['solid', 'double', 'dotted', 'minimal', 'none'].map(name => row(`${profile.separator === name ? '✓ ' : ''}${name}`, `Pemisah ${name}`, `menu set separator ${name}`)),
     ...['category', 'az', 'za'].map(name => row(`${profile.order === name ? '✓ ' : ''}${name.toUpperCase()}`, `Urutan command ${name}`, `menu set order ${name}`)),
-    ...[0, 1, 2, 3].map(value => row(`${profile.spacing === value ? '✓ ' : ''}Jarak ${value}`, `Kerapatan ${value}`, `menu set spacing ${value}`))
+    ...[0, 1, 2, 3].map(value => row(`${profile.spacing === value ? '✓ ' : ''}Jarak ${value}`, `Kerapatan ${value}`, `menu set spacing ${value}`)),
+    ...[10, 25, 50, 100, 200].map(value => row(`${profile.pagination.pageSize === value ? '✓ ' : ''}${value} command`, `Batas halaman fallback ${value}`, `menu set limit ${value}`))
   ];
   const visibility = [
     ['descriptions', profile.showDescriptions], ['banner', profile.showBanner], ['stats', profile.showStats],
     ['recommendations', profile.showRecommendations], ['quicklinks', profile.showQuickLinks],
-    ['top-border', profile.topBorder], ['bottom-border', profile.bottomBorder]
+    ['top-border', profile.topBorder], ['bottom-border', profile.bottomBorder], ['pages', profile.pagination.enabled]
   ].map(([name, enabled]) => row(`${enabled ? '✓ ' : ''}${name} ${enabled ? 'ON' : 'OFF'}`, `Tampilkan/sembunyikan ${name}`, `menu set ${name} ${enabled ? 'off' : 'on'}`));
+  visibility.push(row('Status profil', 'Lihat sumber tema dan policy owner', 'menu profile'));
+  visibility.push(row('Reset personal', 'Kembali mengikuti default owner', 'menu reset'));
   return [
     ...chunkMenuRows('Skin', themes),
     ...chunkMenuRows('Typography', fonts),
     ...chunkMenuRows('Element Icon', elements),
     ...chunkMenuRows('Layout & Separator', layout),
-    ...chunkMenuRows('Visibilitas', visibility),
-    { title: 'Akun & profil', rows: [row('Status profil', 'Lihat sumber tema dan policy owner', 'menu profile'), row('Reset personal', 'Kembali mengikuti default owner', 'menu reset')] }
+    ...chunkMenuRows('Visibilitas & Akun', visibility)
   ];
 }
 
@@ -137,7 +139,8 @@ function personalMenuHelp(prefix) {
     `${prefix}menu set layout <standard|compact|expanded>`,
     `${prefix}menu set separator <solid|double|dotted|minimal|none>`,
     `${prefix}menu set order <category|az|za>`,
-    `${prefix}menu set descriptions|banner|stats|recommendations|quicklinks <on|off>`,
+    `${prefix}menu set descriptions|banner|stats|recommendations|quicklinks|pages <on|off>`,
+    `${prefix}menu set limit <10|25|50|100|200>`,
     `${prefix}menu set title|subtitle|footer <teks>`,
     `${prefix}menu reset — hapus override personal`
   ].join('\n');
