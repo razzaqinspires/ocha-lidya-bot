@@ -385,9 +385,10 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
   const plugins = listPlugins();
   const prefixes = getPrefixes();
   const prefix = prefixes[0] || '';
+  const isGroup = Boolean(message.isGroup || String(message.chat || '').endsWith('@g.us'));
   let profileState;
   try {
-    profileState = await getEffectiveMenuProfile({ identity: message.senderPn || message.sender, defaults: config.menu || {}, isGroup: Boolean(message.isGroup), isOwner });
+    profileState = await getEffectiveMenuProfile({ identity: message.senderPn || message.sender, defaults: config.menu || {}, isGroup: isGroup, isOwner });
   } catch (error) {
     logger.warn({ err: error }, 'Menu profile unavailable; falling back to safe global display defaults');
     profileState = { profile: normalizeMenuProfile(config.menu || {}), source: 'profile-error-fallback', policyRevision: 0, locked: false, personalOverride: false };
@@ -400,7 +401,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
     else await recordMenuView(message.sender).catch(error => logger.warn({ err: error }, 'Could not record menu view'));
   }
   const analytics = await safeAnalyticsSnapshot(message.sender);
-  const recommendations = menuConfig.showRecommendations === false ? [] : await safeRecommendations(message.senderPn || message.sender, plugins, isOwner, Boolean(message.isGroup), analyticsEnabled && analytics.userEnabled);
+  const recommendations = menuConfig.showRecommendations === false ? [] : await safeRecommendations(message.senderPn || message.sender, plugins, isOwner, isGroup, analyticsEnabled && analytics.userEnabled);
   const prefixLabel = prefix || '(tanpa prefix)';
   const font = menuConfig.font || 'normal';
   const decorate = value => applyMenuFont(value, font);
@@ -414,7 +415,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
   }
 
   if (category) {
-    const model = buildMenuButtonModel({ plugins, prefixes, isOwner, isGroup: Boolean(message.isGroup), category, page, order: menuConfig.order, config: renderConfig, recommendations, analytics });
+    const model = buildMenuButtonModel({ plugins, prefixes, isOwner, isGroup: isGroup, category, page, order: menuConfig.order, config: renderConfig, recommendations, analytics });
     const headerLines = [
       menuConfig.topBorder !== false ? `${template.top} ${elementIcon} ${decorate(menuConfig.customTitle || 'OCHA LIDYA · COMMAND CENTER')}` : `${elementIcon} ${decorate(menuConfig.customTitle || 'OCHA LIDYA · COMMAND CENTER')}`,
       `${decorate('Kategori')}: *${decorate(CATEGORY_LABELS[model.category] || model.category.toUpperCase())}*`,
@@ -452,7 +453,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
     && (isOwner || !plugin.ownerOnly)
     && (isOwner || String(plugin.menuCategory || plugin.category || '').toLowerCase() !== 'owner')
     && (!message.isGroup || !plugin.privateOnly));
-  const model = buildMenuButtonModel({ plugins: menuPlugins, prefixes, isOwner, isGroup: Boolean(message.isGroup), order: menuConfig.order, config: renderConfig, recommendations, analytics });
+  const model = buildMenuButtonModel({ plugins: menuPlugins, prefixes, isOwner, isGroup: isGroup, order: menuConfig.order, config: renderConfig, recommendations, analytics });
   const stats = { commands: model.stats.commands, categories: model.stats.categories };
   const quickLinks = [`${prefix}menu settings`];
   const availableCategories = [...new Set(menuPlugins.map(plugin => String(plugin.menuCategory || plugin.category || 'other').toLowerCase()))];
