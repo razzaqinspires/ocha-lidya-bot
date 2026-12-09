@@ -309,8 +309,8 @@ export async function setMenuMasterLock(locked) {
   });
 }
 
-export async function getMenuProfileStatus(identity, defaults = {}, isGroup = false) {
-  const effective = await getEffectiveMenuProfile({ identity, defaults, isGroup });
+export async function getMenuProfileStatus(identity, defaults = {}, isGroup = false, isOwner = false) {
+  const effective = await getEffectiveMenuProfile({ identity, defaults, isGroup, isOwner });
   return {
     source: effective.source,
     policyRevision: effective.policyRevision,
