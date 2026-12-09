@@ -455,7 +455,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
     && (!message.isGroup || !plugin.privateOnly));
   const model = buildMenuButtonModel({ plugins: menuPlugins, prefixes, isOwner, isGroup: isGroup, order: menuConfig.order, config: renderConfig, recommendations, analytics });
   const stats = { commands: model.stats.commands, categories: model.stats.categories };
-  const quickLinks = [`${prefix}menu settings`];
+  const quickLinks = isGroup ? [] : [`${prefix}menu settings`];
   const availableCategories = [...new Set(menuPlugins.map(plugin => String(plugin.menuCategory || plugin.category || 'other').toLowerCase()))];
   const categoryLinks = [...CATEGORY_ORDER.filter(category => availableCategories.includes(category)), ...availableCategories.filter(category => !CATEGORY_ORDER.includes(category)).sort()]
     .map(category => `${prefix}menu ${category}`);
