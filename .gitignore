@@ -27,6 +27,8 @@ data/journal/
 data/replica/
 data/archives/
 data/quarantine/
+data/private/
+data/menu-profiles/
 data/*.jsonl
 data/*.json
 data/*.tmp
