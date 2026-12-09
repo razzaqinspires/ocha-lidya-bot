@@ -215,9 +215,8 @@ export async function getMenuMasterPolicy() {
 
 export async function getEffectiveMenuProfile({ identity, defaults = {}, isGroup = false, isOwner = false } = {}) {
   const policy = await readMasterPolicy();
-  const ownerDraft = isOwner && !isGroup;
-  const globalBase = normalizeMenuProfile(ownerDraft ? defaults : (policy.profile || defaults), MENU_PROFILE_DEFAULTS);
-  const globalSource = ownerDraft ? 'owner-draft' : policy.profile ? 'owner-default' : 'legacy-global';
+  const globalBase = normalizeMenuProfile(policy.profile || defaults, MENU_PROFILE_DEFAULTS);
+  const globalSource = policy.profile ? 'owner-default' : 'legacy-global';
   if (isGroup || !identity) {
     return {
       profile: globalBase,
