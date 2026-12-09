@@ -198,10 +198,10 @@ export async function getMenuMasterPolicy() {
   return readMasterPolicy();
 }
 
-export async function getEffectiveMenuProfile({ identity, defaults = {}, isGroup = false } = {}) {
+export async function getEffectiveMenuProfile({ identity, defaults = {}, isGroup = false, isOwner = false } = {}) {
   const policy = await readMasterPolicy();
-  const globalBase = normalizeMenuProfile(policy.profile || defaults, MENU_PROFILE_DEFAULTS);
-  if (isGroup || !identity || policy.locked) {
+  const globalBase = normalizeMenuProfile(isOwner ? defaults : (policy.profile || defaults), MENU_PROFILE_DEFAULTS);
+  if (isGroup || !identity || (policy.locked && !isOwner)) {
     return {
       profile: globalBase,
       source: policy.profile ? 'owner-default' : 'legacy-global',
@@ -233,7 +233,7 @@ export async function updateMenuUserProfile(identity, patch, { isOwner = false, 
   return queueMutation(async () => {
     const policy = await readMasterPolicy();
     if (policy.locked && !isOwner) throw new Error('Owner sedang mengunci desain menu global. Penyesuaian personal sementara dinonaktifkan.');
-    const effective = await getEffectiveMenuProfile({ identity, defaults });
+    const effective = await getEffectiveMenuProfile({ identity, defaults, isOwner });
     const profile = normalizeMenuProfile(patch, effective.profile);
     const key = await identityKey(identity);
     await appendRecord(path.join(PROFILE_DIR, `${key}.jsonl`), {
@@ -264,7 +264,7 @@ export async function resetMenuUserProfile(identity) {
 export async function publishOwnerMenuDefault(identity, fallbackProfile = {}) {
   return queueMutation(async () => {
     const previous = await readMasterPolicy();
-    const ownerEffective = await getEffectiveMenuProfile({ identity, defaults: fallbackProfile });
+    const ownerEffective = await getEffectiveMenuProfile({ identity, defaults: fallbackProfile, isOwner: true });
     const profile = normalizeMenuProfile(ownerEffective.profile, fallbackProfile);
     const revision = previous.revision + 1;
     await appendRecord(MASTER_FILE, {
