@@ -200,7 +200,7 @@ export async function getMenuMasterPolicy() {
 
 export async function getEffectiveMenuProfile({ identity, defaults = {}, isGroup = false, isOwner = false } = {}) {
   const policy = await readMasterPolicy();
-  const globalBase = normalizeMenuProfile(isOwner ? defaults : (policy.profile || defaults), MENU_PROFILE_DEFAULTS);
+  const globalBase = normalizeMenuProfile(isOwner && !isGroup ? defaults : (policy.profile || defaults), MENU_PROFILE_DEFAULTS);
   if (isGroup || !identity || (policy.locked && !isOwner)) {
     return {
       profile: globalBase,
