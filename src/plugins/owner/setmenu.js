@@ -166,10 +166,10 @@ export default {
     if (['menu', 'show', 'help'].includes(key)) return showPicker(sock, m, menu);
     if (['status', 'summary'].includes(key)) return m.reply(settingsSummary(menu));
     if (key === 'default') {
-      if (value !== 'publish') return m.reply(`Gunakan: ${prefix}setmenu default publish\\nPerintah ini menerapkan profil menu owner sebagai default seluruh pengguna dan menginvalidasi override personal lama.`);
+      if (value !== 'publish') return m.reply(`Gunakan: ${prefix}setmenu default publish\nPerintah ini menerapkan profil menu owner sebagai default seluruh pengguna dan menginvalidasi override personal lama.`);
       try {
         const result = await publishOwnerMenuDefault(m.senderPn || m.sender, menu);
-        return m.reply(`OWNER DEFAULT MENU DIPUBLIKASIKAN\\nPolicy revision: #${result.revision}\\nOverride personal lama: INVALIDATED\\nProfil historis: tetap disimpan di JSONL per pengguna.\\nMode personalisasi: ${result.locked ? 'LOCKED' : 'OPEN'}`);
+        return m.reply(`OWNER DEFAULT MENU DIPUBLIKASIKAN\nPolicy revision: #${result.revision}\nOverride personal lama: INVALIDATED\nProfil historis: tetap disimpan di JSONL per pengguna.\nMode personalisasi: ${result.locked ? 'LOCKED' : 'OPEN'}`);
       } catch (error) { return m.reply(`Publikasi default gagal: ${String(error.message || error).slice(0, 200)}`); }
     }
     if (key === 'policy') {
@@ -177,7 +177,7 @@ export default {
       try {
         if (value === 'status') {
           const policy = await getMenuMasterPolicy();
-          return m.reply(`OWNER MENU POLICY\\nRevision: #${policy.revision}\\nPersonalization: ${policy.locked ? 'LOCKED' : 'OPEN'}\\nDefault: ${policy.profile ? 'PUBLISHED OWNER PROFILE' : 'LEGACY CONFIG DEFAULT'}`);
+          return m.reply(`OWNER MENU POLICY\nRevision: #${policy.revision}\nPersonalization: ${policy.locked ? 'LOCKED' : 'OPEN'}\nDefault: ${policy.profile ? 'PUBLISHED OWNER PROFILE' : 'LEGACY CONFIG DEFAULT'}`);
         }
         const policy = await setMenuMasterLock(value === 'lock');
         return m.reply(`Personalisasi menu ${policy.locked ? 'DIKUNCI' : 'DIBUKA'}. Policy revision #${policy.revision}. ${policy.locked ? 'Pengguna mengikuti default owner.' : 'Pengguna dapat menyetel profil masing-masing.'}`);
