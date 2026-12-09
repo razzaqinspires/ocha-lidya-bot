@@ -385,7 +385,13 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
   const plugins = listPlugins();
   const prefixes = getPrefixes();
   const prefix = prefixes[0] || '';
-  const profileState = await getEffectiveMenuProfile({ identity: message.senderPn || message.sender, defaults: config.menu || {}, isGroup: Boolean(message.isGroup), isOwner });
+  let profileState;
+  try {
+    profileState = await getEffectiveMenuProfile({ identity: message.senderPn || message.sender, defaults: config.menu || {}, isGroup: Boolean(message.isGroup), isOwner });
+  } catch (error) {
+    logger.warn({ err: error }, 'Menu profile unavailable; falling back to safe global display defaults');
+    profileState = { profile: normalizeMenuProfile(config.menu || {}), source: 'profile-error-fallback', policyRevision: 0, locked: false, personalOverride: false };
+  }
   const menuConfig = { ...(config.menu || {}), ...profileState.profile, pagination: { ...(config.menu?.pagination || {}), ...(profileState.profile?.pagination || {}) }, analytics: config.menu?.analytics || { enabled: true } };
   const renderConfig = { ...config, menu: menuConfig };
   const analyticsEnabled = config.menu?.analytics?.enabled !== false;
