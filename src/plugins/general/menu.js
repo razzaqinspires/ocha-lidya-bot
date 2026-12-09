@@ -124,7 +124,7 @@ function personalMenuSections(profile, prefix) {
     ...chunkMenuRows('Typography', fonts),
     ...chunkMenuRows('Element Icon', elements),
     ...chunkMenuRows('Layout & Separator', layout),
-    ...chunkMenuRows('Visibilitas & Akun', visibility)
+    ...chunkMenuRows('Visibilitas & Akun', visibility, 10)
   ];
 }
 
