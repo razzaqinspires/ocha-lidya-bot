@@ -27,7 +27,7 @@ test('menu profile normalization accepts only supported visual fields and bounde
   assert.equal(profile.spacing, 3);
   assert.equal(profile.pagination.pageSize, 200);
   assert.equal(profile.pagination.enabled, true);
-  assert.equal(profile.customTitle.includes('analytics'), false);
+  assert.equal(Object.hasOwn(profile, 'analytics'), false);
   assert.equal(profile.customTitle.includes('@everyone'), false);
   assert.equal(Object.hasOwn(profile, 'arbitraryCommand'), false);
 });
