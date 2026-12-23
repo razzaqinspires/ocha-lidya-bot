@@ -1,3 +1,11 @@
+## 2026-12-23 — Unreleased candidate: gate fresh pairing on verified live WhatsApp Web revision
+
+- Fix a startup race where a fresh pairing socket could be constructed with Baileys' bundled default revision while `fetchLatestWaWebVersion()` was still running in the background.
+- New phone-number pairing now waits for an explicitly validated three-part live `web.whatsapp.com/sw.js` revision before creating the initial socket. If retrieval fails, no pairing code is requested with the potentially stale package default; the failed promise is cleared so a later bounded reconnect can retry the live lookup.
+- Registered sessions and QR mode retain the prior non-blocking startup path. Existing auth state is not deleted, quarantined, or rewritten by this gate.
+- Add unit and runtime-ordering tests for the pairing gate. This addresses the stale-version race documented in Baileys issue #2679; it does not claim to solve every RC14 phone-side pairing rejection (including identity-specific reports).
+- Status: source candidate; focused tests and live WhatsApp link attempt remain pending. Do not request a new code repeatedly; capture the sanitized close status and revision source if linking still fails.
+
 ## 2026-12-23 — Unreleased candidate: group welcome/leave cards and random menu banners
 
 - Add a fail-soft group-card renderer based on the supplied 1344×756 templates and coordinates. It uses the existing optional `sharp` dependency; no new package is added.

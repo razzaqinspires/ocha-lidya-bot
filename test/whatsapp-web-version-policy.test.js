@@ -75,3 +75,23 @@ test('does not retry a 405 when the same verified live revision is rejected agai
     candidateSource: WHATSAPP_WEB_VERSION_SOURCE
   }), true);
 });
+
+
+test('requires a verified live revision before a new phone-number pairing only', async () => {
+  const { requiresVerifiedLiveVersionBeforePairing } = await import('../src/core/whatsapp-web-version-policy.js');
+  assert.equal(requiresVerifiedLiveVersionBeforePairing({ authMode: 'pairing', registered: false }), true);
+  assert.equal(requiresVerifiedLiveVersionBeforePairing({ authMode: 'pairing', registered: true }), false);
+  assert.equal(requiresVerifiedLiveVersionBeforePairing({ authMode: 'qr', registered: false }), false);
+  assert.equal(requiresVerifiedLiveVersionBeforePairing({ authMode: 'qr', registered: true }), false);
+});
+
+test('runtime waits for a live version before creating a fresh pairing socket', async () => {
+  const runtime = await import('node:fs/promises').then(fs => fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8'));
+  const gate = runtime.indexOf('if (requiresVerifiedPairingVersion)');
+  const liveFetch = runtime.indexOf('const liveVersion = await getCompatibleWhatsAppWebVersion()', gate);
+  const failureGate = runtime.indexOf('if (!liveVersion)', liveFetch);
+  const socketCreation = runtime.indexOf('sock = makeWASocket(socketOptions)', failureGate);
+  assert.ok(gate >= 0 && liveFetch > gate && failureGate > liveFetch && socketCreation > failureGate);
+  assert.match(runtime.slice(gate, socketCreation), /waWebVersionPromise = undefined/);
+  assert.match(runtime.slice(gate, socketCreation), /Fresh phone-number pairing is paused/);
+});

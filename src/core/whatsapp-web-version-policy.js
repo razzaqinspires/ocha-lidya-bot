@@ -21,6 +21,16 @@ export function normalizeLatestWhatsAppWebVersion(result) {
   };
 }
 
+/**
+ * A new phone-number pairing must use an explicitly verified live WhatsApp Web
+ * revision. The bundled Baileys default can lag behind the server's accepted
+ * device-registration revision. Existing registered sessions and QR mode are
+ * not blocked by this policy.
+ */
+export function requiresVerifiedLiveVersionBeforePairing({ authMode, registered } = {}) {
+  return authMode === 'pairing' && registered !== true;
+}
+
 export function formatWhatsAppWebVersion(version) {
   return Array.isArray(version) && version.length === 3
     ? version.join('.')

@@ -31,7 +31,7 @@ import { initializeProviderKeys } from './ai/providers.js';
 import { startModelCatalogScheduler, stopModelCatalogScheduler } from './ai/model-catalog.js';
 import { ensureModelCatalogWorkerStarted, startModelCatalogWorkerSupervisor, stopModelCatalogWorkerSupervisor } from './ai/model-catalog-worker-manager.js';
 import { getReconnectDelay, getDisconnectDiagnostics, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession, shouldResetReconnectAttempt, DEFAULT_RECONNECT_STABLE_WINDOW_MS } from './core/connection-policy.js';
-import { normalizeLatestWhatsAppWebVersion, formatWhatsAppWebVersion, shouldRecoverWhatsAppWebVersionAfter405, WHATSAPP_WEB_VERSION_SOURCE, WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS } from './core/whatsapp-web-version-policy.js';
+import { normalizeLatestWhatsAppWebVersion, formatWhatsAppWebVersion, shouldRecoverWhatsAppWebVersionAfter405, requiresVerifiedLiveVersionBeforePairing, WHATSAPP_WEB_VERSION_SOURCE, WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS } from './core/whatsapp-web-version-policy.js';
 import { clearUncommittedPairingArtifacts, isWhatsAppCredentialsRegistered, isWhatsAppWebSocketOpen, quarantineWhatsAppAuthDirectory, waitForWhatsAppWebSocketStable, PAIRING_REQUEST_MAX_ATTEMPTS, PAIRING_REQUEST_RETRY_DELAY_MS } from './core/whatsapp-auth-recovery.js';
 import { evaluateAutomaticRuntimeHandoff, DEFAULT_AUTO_HANDOFF_STABLE_MS } from './core/runtime-handoff-policy.js';
 import { startCodeLab, stopCodeLab, prepareCodeLabHandoff, cancelCodeLabHandoff, applyHostPreflightResult } from './runtime/code-lab.js';
@@ -725,10 +725,32 @@ async function start() {
     authMaterialObserved = existingAuthEntries.some(name => !name.startsWith('.tmp-') && !name.endsWith('.tmp'));
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     if (restarting || shutdownInProgress || activeSocket) return;
-    // Do not hold the first WhatsApp socket on a metadata request. The pinned
-    // Baileys revision is used immediately; a successful lookup is applied to
-    // the next socket/reconnect in this process.
-    if (!waWebVersionPromise) {
+    const requiresVerifiedPairingVersion = requiresVerifiedLiveVersionBeforePairing({
+      authMode: AUTH_MODE,
+      registered: isWhatsAppCredentialsRegistered(state.creds)
+    });
+
+    if (requiresVerifiedPairingVersion) {
+      // A newly linked device is particularly sensitive to stale bundled Web
+      // revisions: WhatsApp may issue a code but reject registration at the
+      // phone-confirmation stage. Wait for the live sw.js revision before the
+      // first pairing socket is created; never request a new pairing code on
+      // an unverified package-default revision.
+      const liveVersion = await getCompatibleWhatsAppWebVersion();
+      if (restarting || shutdownInProgress || activeSocket) return;
+      if (!liveVersion) {
+        // Clear the rejected/failed promise so the next bounded reconnect can
+        // make a fresh live-version request instead of reusing a cached null.
+        waWebVersionPromise = undefined;
+        throw new Error('Verified live WhatsApp Web revision is unavailable. Fresh phone-number pairing is paused to avoid issuing a code with a potentially stale bundled Baileys revision.');
+      }
+      logger.info({
+        waWebVersion: formatWhatsAppWebVersion(liveVersion),
+        source: WHATSAPP_WEB_VERSION_SOURCE
+      }, 'Fresh phone-number pairing will use a verified live WhatsApp Web revision');
+    } else if (!waWebVersionPromise) {
+      // Existing registered sessions and QR mode keep the non-blocking startup
+      // path. A successful live lookup is applied to the next socket/reconnect.
       void getCompatibleWhatsAppWebVersion().catch(error => {
         logger.warn({ errorName: error?.name || 'Error' }, 'Background WhatsApp Web revision discovery failed');
       });

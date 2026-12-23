@@ -131,3 +131,6 @@ The command calls the existing Baileys group APIs only. WhatsApp may reject indi
 | GROUP-EVENT-01 | `src/index.js` | Existing Baileys participant event dispatches add/remove notices | `test/group-tools.test.js` | IMPLEMENTED |
 
 The visual asset package is separately installed under `assets/group-cards/` and `assets/menu-cards/`. No ACIE or NADI source is changed.
+
+| WA-PAIR-VERSION-GATE-01 | Fresh phone-number pairing live-revision gate | `src/core/whatsapp-web-version-policy.js` and `src/index.js` | `requiresVerifiedLiveVersionBeforePairing`, `fetchCompatibleWhatsAppWebVersion`, `getCompatibleWhatsAppWebVersion`, `start` | Baileys `fetchLatestWaWebVersion`, socket creation and pairing lifecycle | `test/whatsapp-web-version-policy.test.js` | POLICY TESTED; live WhatsApp verification pending |
+
