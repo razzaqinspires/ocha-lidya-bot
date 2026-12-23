@@ -144,7 +144,7 @@ export function buildMenuText({ plugins = [], config = {}, prefixes = [], master
   const includeDescriptions = typeof showDescriptions === 'boolean' ? showDescriptions : Boolean(settings.showDescriptions);
   const prefixLabel = prefixes.length ? prefixes.join(' ') : '(tanpa prefix)';
   const commandPrefix = prefixes[0] || '';
-  const mode = String(config.mode || 'public').toUpperCase();
+  const mode = String(config.mode || 'self').toUpperCase();
   const botName = String(config.bot?.name || 'Ocha Lidya').trim().toUpperCase();
   const template = getMenuTemplate(config);
   const font = settings.font || 'normal';

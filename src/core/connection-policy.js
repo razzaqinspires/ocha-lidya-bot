@@ -6,6 +6,25 @@ export function isValidInternationalNumber(value) {
   return /^\d{8,15}$/.test(String(value ?? ''));
 }
 
+export const DEFAULT_RECONNECT_STABLE_WINDOW_MS = 90_000;
+
+/**
+ * Reset the reconnect backoff only after a socket has remained connected for
+ * the full stability window. A momentary `open` event is not proof of stability.
+ */
+export function shouldResetReconnectAttempt({
+  connectedForMs,
+  stableWindowMs = DEFAULT_RECONNECT_STABLE_WINDOW_MS
+} = {}) {
+  const connectedDuration = Number(connectedForMs);
+  const stableWindow = Number(stableWindowMs);
+  return Number.isFinite(connectedDuration)
+    && connectedDuration >= 0
+    && Number.isFinite(stableWindow)
+    && stableWindow > 0
+    && connectedDuration >= stableWindow;
+}
+
 export function getReconnectDelay(attempt, code, { baseMs = 1500, maxMs = 30000, random = Math.random, restartRequiredCode = 515 } = {}) {
   if (Number(code) === Number(restartRequiredCode)) return 500;
   const safeAttempt = Math.max(0, Math.min(Number(attempt) || 0, 5));

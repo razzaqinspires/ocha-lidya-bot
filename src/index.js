@@ -7,7 +7,7 @@ import path from 'node:path';
 import makeWASocket, { DisconnectReason, useMultiFileAuthState, Browsers, fetchLatestWaWebVersion } from '@whiskeysockets/baileys';
 import qrcode from 'qrcode-terminal';
 import { logger, baileysLogger, configureLogger } from './core/logger.js';
-import { loadConfig, getConfig } from './core/config.js';
+import { loadConfig, getConfig, updateConfig } from './core/config.js';
 import { loadStore } from './core/store.js';
 import { initializeDatabase } from './core/database.js';
 import { loadPlugins, watchSourceFiles } from './core/plugin-loader.js';
@@ -18,6 +18,8 @@ import { configureMessageMonitor, observeIncomingMessage, observeOutgoingMessage
 import serializer from './lib/serializ_simple.js';
 const { serialize, extendSocket, trackSentMessageId, setOutgoingMessageObserver } = serializer;
 import { isVerifiedOwnerMessage } from './core/identity.js';
+import { authorizeBotAccess } from './core/permissions.js';
+import { isBotPrincipalMessage, isBotSelfControlMessage, isBotSelfControlTokenText } from './core/bot-access-policy.js';
 import { initializeContacts, addContactFromPnJid } from './core/contacts.js';
 import { initializeGroupMetadata } from './core/group-metadata.js';
 import { resolveMessageSenderPn } from './core/jid-resolution.js';
@@ -27,9 +29,9 @@ import { initializeUserProfiles } from './ai/user-profiles.js';
 import { initializeProviderKeys } from './ai/providers.js';
 import { startModelCatalogScheduler, stopModelCatalogScheduler } from './ai/model-catalog.js';
 import { ensureModelCatalogWorkerStarted, startModelCatalogWorkerSupervisor, stopModelCatalogWorkerSupervisor } from './ai/model-catalog-worker-manager.js';
-import { getReconnectDelay, getDisconnectDiagnostics, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession } from './core/connection-policy.js';
+import { getReconnectDelay, getDisconnectDiagnostics, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession, shouldResetReconnectAttempt, DEFAULT_RECONNECT_STABLE_WINDOW_MS } from './core/connection-policy.js';
 import { normalizeLatestWhatsAppWebVersion, formatWhatsAppWebVersion, shouldRecoverWhatsAppWebVersionAfter405, WHATSAPP_WEB_VERSION_SOURCE, WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS } from './core/whatsapp-web-version-policy.js';
-import { clearUncommittedPairingArtifacts, isWhatsAppCredentialsRegistered, quarantineWhatsAppAuthDirectory, waitForWhatsAppWebSocketStable, PAIRING_REQUEST_MAX_ATTEMPTS, PAIRING_REQUEST_RETRY_DELAY_MS } from './core/whatsapp-auth-recovery.js';
+import { clearUncommittedPairingArtifacts, isWhatsAppCredentialsRegistered, isWhatsAppWebSocketOpen, quarantineWhatsAppAuthDirectory, waitForWhatsAppWebSocketStable, PAIRING_REQUEST_MAX_ATTEMPTS, PAIRING_REQUEST_RETRY_DELAY_MS } from './core/whatsapp-auth-recovery.js';
 import { evaluateAutomaticRuntimeHandoff, DEFAULT_AUTO_HANDOFF_STABLE_MS } from './core/runtime-handoff-policy.js';
 import { startCodeLab, stopCodeLab, prepareCodeLabHandoff, cancelCodeLabHandoff, applyHostPreflightResult } from './runtime/code-lab.js';
 import { acquireRuntimeLock } from './runtime/single-instance.js';
@@ -793,13 +795,18 @@ async function start() {
         return;
       }
       const { connection, lastDisconnect, qr } = update;
+      const previousConnection = whatsappConnectionState;
+      const connectionAgeAtCloseMs = connection === 'close' && whatsappConnectedAt
+        ? Math.max(0, Date.now() - whatsappConnectedAt)
+        : null;
       if (connection) {
         if (whatsappConnectionState !== connection) whatsappConnectionStateSinceAt = Date.now();
         whatsappConnectionState = connection;
         if (connection === 'open') {
           whatsappInterventionRequired = null;
           whatsappLastDisconnect = null;
-          whatsappConnectedAt = Date.now();
+          // Preserve the first OPEN timestamp if Baileys emits duplicate OPEN updates.
+          if (previousConnection !== 'open' || !whatsappConnectedAt) whatsappConnectedAt = Date.now();
           schedulePendingSourceRestart();
         } else if (connection === 'close') {
           whatsappConnectedAt = 0;
@@ -906,7 +913,9 @@ async function start() {
         });
         clearTimeout(reconnectTimer);
         reconnectTimer = undefined;
-        reconnectAttempt = 0;
+        // Do not reset backoff on the first OPEN event. The counter is reset
+        // only after a later disconnect proves this connection passed the
+        // configured stable-duration threshold.
         const actual = sock.user?.id?.split(':')[0]?.split('@')[0];
         logger.info({ pid: process.pid, generation, bot: actual, expected: getConfig().bot.expectedNumber, groupMute: getConfig().features.groupsMuted ? 'ON' : 'OFF', messageMonitor: getMessageMonitorStats() }, 'Ocha Lidya connected');
         void runWithOutboundContext({ kind: 'background', source: 'pending-ai-recovery' }, () => resumePendingAI(sock)).catch(error => logger.error({ err: error }, 'AI checkpoint recovery failed')); 
@@ -932,6 +941,11 @@ async function start() {
           statusCode: code == null ? null : (Number.isFinite(Number(code)) ? Number(code) : null),
           message: String(disconnectError?.message || 'connection_closed').replace(/[\r\n]+/g, ' ').slice(0, 180)
         };
+        if (shouldResetReconnectAttempt({ connectedForMs: connectionAgeAtCloseMs })) {
+          const previousAttempt = reconnectAttempt;
+          reconnectAttempt = 0;
+          logger.info({ generation, connectedForMs: connectionAgeAtCloseMs, stableWindowMs: DEFAULT_RECONNECT_STABLE_WINDOW_MS, previousReconnectAttempt: previousAttempt }, 'Reconnect backoff reset after a stable WhatsApp connection');
+        }
         recordWhatsAppIncident('connection_closed', { statusCode: code, generation, reason: diagnostics?.disconnectReason || diagnostics?.location || 'connection_closed', errorName: disconnectError?.name });
         void persistWhatsAppRuntimeStatus('connection-closed');
         logger.warn({
@@ -1019,6 +1033,29 @@ async function start() {
             }
           }
           message.isOwner = isVerifiedOwnerMessage({ ...message, senderPn }, getConfig().bot.owner);
+          const botSentMessage = typeof serializer.isBotSentMessage === 'function'
+            ? serializer.isBotSentMessage(message.id) === true
+            : true;
+          message.isBotPrincipal = isBotPrincipalMessage(message, botSentMessage);
+
+          // Prefixless recovery token: only a manually-authored message from
+          // the bot account's own private self-chat can restore SELF. A user
+          // copying the token, a group message, or a runtime-generated echo
+          // cannot activate this path. The transition itself is silent.
+          if (isBotSelfControlTokenText(message.body)) {
+            if (isBotSelfControlMessage(message)) {
+              const previousMode = getConfig().mode;
+              await updateConfig(current => { current.mode = 'self'; }, {
+                actor: 'bot:self-control',
+                reason: 'authenticated bot self-chat control token restored SELF mode'
+              });
+              logger.warn({ previousMode, nextMode: getConfig().mode, messageId: message.id || null }, 'Bot self-control restored SELF access mode');
+            } else {
+              logger.debug({ messageId: message.id || null, fromMe: Boolean(message.fromMe), isGroup: Boolean(message.isGroup) }, 'Prefixless bot control token rejected by origin policy');
+            }
+            continue;
+          }
+
           logger.debug({
             messageId: message.id,
             ownerVerified: message.isOwner,
@@ -1030,10 +1067,15 @@ async function start() {
             quotedType: message.quoted?.type || null,
             quotedTextLength: String(message.quoted?.text || '').length
           }, 'Incoming sender identity verified from WhatsApp metadata');
+          const accessPolicy = authorizeBotAccess(message, getConfig());
+          if (!accessPolicy.ok) {
+            logger.debug({ mode: accessPolicy.mode, reason: accessPolicy.reason, messageId: message.id || null }, 'Inbound message ignored by bot-wide access mode');
+            continue;
+          }
           whatsappLastInboundAt = new Date().toISOString();
           observeIncomingMessage(message);
           if (!message.fromMe) recordIncomingMessage({ isGroup: Boolean(message.isGroup) });
-          if (message.fromMe && !message.isOwner) continue;
+          if (message.fromMe && !message.isOwner && !message.isBotPrincipal) continue;
           if (!message.fromMe && senderPn) await addContactFromPnJid(senderPn);
           if (message.isGroup) await ensureGroupMetadata(sock, message.chat);
           const reactionMode = classifyReactionTarget(sock, message);

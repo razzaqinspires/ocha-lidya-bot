@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { dispatchWithAutoReaction } from '../src/core/auto-reactions.js';
 
 const policy = {
+  mode: 'public',
+  bot: { owner: '6283193905842' },
   ui: { autoReactions: {
     enabled: true, commandEmoji: '⏳', thinkingEmoji: '💭', successEmoji: '✅', failureEmoji: '❌'
   } }
@@ -42,8 +44,21 @@ test('disabled reaction policy preserves dispatch without sending reactions', as
   const sock = mockSocket();
   const message = { chat: '6280000000000@s.whatsapp.net', key: { id: 'incoming-4' }, id: 'incoming-4' };
   let called = false;
-  const result = await dispatchWithAutoReaction(sock, message, async () => { called = true; return 'ok'; }, 'command', { ui: { autoReactions: { enabled: false } } });
+  const result = await dispatchWithAutoReaction(sock, message, async () => { called = true; return 'ok'; }, 'command', { mode: 'public', bot: { owner: '6283193905842' }, ui: { autoReactions: { enabled: false } } });
   assert.equal(called, true);
   assert.equal(result, 'ok');
+  assert.equal(sock.events.length, 0);
+});
+
+
+test('SELF denies non-Owner reactions and does not invoke dispatch', async () => {
+  const sock = mockSocket();
+  const message = { chat: '6280000000000@s.whatsapp.net', sender: '6280000000000@s.whatsapp.net', senderPn: '6280000000000@s.whatsapp.net', fromMe: false, key: { id: 'incoming-self-denied' }, id: 'incoming-self-denied' };
+  let called = false;
+  const result = await dispatchWithAutoReaction(sock, message, async () => { called = true; return 'unexpected'; }, 'ai', {
+    mode: 'self', bot: { owner: '6283193905842' }, ui: { autoReactions: { enabled: true } }
+  });
+  assert.equal(result, null);
+  assert.equal(called, false);
   assert.equal(sock.events.length, 0);
 });

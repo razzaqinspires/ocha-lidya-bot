@@ -13,6 +13,12 @@ import {
   waitForWhatsAppWebSocketStable
 } from '../src/core/whatsapp-auth-recovery.js';
 
+test('runtime imports the WebSocket-open helper used by the bounded pairing retry path', async () => {
+  const runtimeSource = await fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  assert.match(runtimeSource, /import\s*\{[^}]*\bisWhatsAppWebSocketOpen\b[^}]*\}\s*from\s*['"]\.\/core\/whatsapp-auth-recovery\.js['"]/s);
+  assert.match(runtimeSource, /if\s*\(!isWhatsAppWebSocketOpen\(sock\)\)/);
+});
+
 test('only explicit logged-out 401 allows one auth-state recovery', () => {
   assert.equal(shouldRecoverRejectedWhatsAppAuth({ code: 401, recoveryUsed: false }), true);
   assert.equal(shouldRecoverRejectedWhatsAppAuth({ code: 401, recoveryUsed: true }), false);

@@ -14,6 +14,9 @@ test('successful plugin execution is tracked only after execution succeeds and u
     const executionModule = await import('../src/core/plugin-execution.js');
     tracker = await import('../src/core/menu-workload-tracker.js');
     await configModule.loadConfig();
+    // This test exercises ordinary non-Owner plugin execution; request PUBLIC
+    // explicitly because production defaults are now fail-closed SELF.
+    await configModule.updateConfig(current => { current.mode = 'public'; }, { actor: 'test', reason: 'plugin execution test requires PUBLIC mode' });
     const config = configModule.getConfig();
     const sender = '6281000000000@s.whatsapp.net';
     const message = { sender, chat: sender, isGroup: false, reply: async () => ({ key: { id: 'fallback' } }) };

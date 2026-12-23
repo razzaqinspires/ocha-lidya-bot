@@ -34,6 +34,7 @@ import { AIInboundTurnGuard } from './turn-guard.js';
 import { migrateLegacyPrivateAIHistory } from './legacy-history-migration.js';
 import { getConsciousnessPrompt, getConsciousnessStatus, perceiveConsciousness } from '../runtime/consciousness-runtime.js';
 import { beginAIRequest, finishAIRequest } from '../runtime/kernel-telemetry.js';
+import { authorizeBotAccess } from '../core/permissions.js';
 
 const SYSTEM_PROMPT = `Kamu adalah Ocha Lidya, asisten WhatsApp berbasis Nexora di bawah Razzaq Ventures. Kamu harus akurat, konsisten, memahami konteks, dan jujur mengenai kemampuan runtime. Identitas model publik: Nexora-2.0-Flash. Jika ditanya model, jawab persis: Saya menggunakan Nexora-2.0-Flash. Jangan menyebut provider, vendor, endpoint, nama model internal, atau rahasia konfigurasi.
 
@@ -85,7 +86,7 @@ export function isAIQuotedReply(message) {
 }
 
 export function isAITrigger(sock, message, { prefixed = false, hasKnownCommand = false } = {}) {
-  if (!message?.body?.trim() || prefixed || hasKnownCommand || message.fromMe || isAcknowledgementOnlyInput(message.body)) return false;
+  if (!message?.body?.trim() || prefixed || hasKnownCommand || (message.fromMe && message.isBotPrincipal !== true) || isAcknowledgementOnlyInput(message.body)) return false;
   // Private chats remain conversational by default. In groups, only an explicit
   // bot mention or a reply to a persisted AI answer can enter the AI lane. The
   // AI anchor cache is warmed before the socket starts accepting messages.
@@ -740,16 +741,20 @@ function localGreeting(profile, ownerVerified, identity, privateChat = false) {
   });
 }
 async function deliverLocalAnswer(sock, message, userText, answer, key) {
+  if (!authorizeBotAccess(message, getConfig()).ok) return null;
   const id = crypto.randomUUID();
   const job = { id, chat: message.chat, sender: resolveUserIdentity(message), key, isPrivateChat: !message.isGroup && !String(message.chat || '').endsWith('@g.us'), isGroup: Boolean(message.isGroup || String(message.chat || '').endsWith('@g.us')), threadId: id, depth: 0 };
   await persistTurn(job, 'user', userText);
+  if (!authorizeBotAccess(message, getConfig()).ok) return null;
   await persistTurn(job, 'assistant', answer, { provider: 'local-policy', model: 'Nexora-2.0-Flash' });
+  if (!authorizeBotAccess(message, getConfig()).ok) return null;
   const delivery = await deliverAIResponse(sock, message, answer, { userText });
   await registerDeliveredAnchors(delivery, job);
   return { provider: 'local-policy', model: 'Nexora-2.0-Flash', text: answer, delivery };
 }
 
 async function answerMessageUnlockedCore(sock, message) {
+  if (!authorizeBotAccess(message, getConfig()).ok) return null;
   const responseStartedAt = Date.now();
   const config = aiConfig();
   if (!config.enabled) return message.reply('Layanan AI sedang dinonaktifkan.');
@@ -1088,10 +1093,21 @@ async function answerMessageUnlockedCore(sock, message) {
         logger.warn({ jobId: id, provider: result.provider || null, repairProvider: repaired?.provider || null, reason: 'generic_non_answer_after_repair' }, 'AI generic non-answer replaced with truthful local fallback');
       }
     }
+    // Re-check after potentially long provider inference: a switch to SELF
+    // cancels an in-flight public user's answer before any WhatsApp delivery.
+    if (!authorizeBotAccess(message, getConfig()).ok) {
+      void setComposing(sock, message.chat, 'paused');
+      await checkpoint(id, 'cancelled', { cancelledAt: new Date().toISOString(), reason: 'bot_access_mode_changed' });
+      return null;
+    }
     const cleanAnswer = extractAIResponsePlan(finalResponseText, userText).text;
     await persistTurn(job, 'assistant', cleanAnswer, result, { defer: true });
     void checkpoint(id, 'generated', { provider: result.provider, model: result.model, response: cleanAnswer, latencyMs: result.latencyMs, providerFallback: result.providerFallback || null, completion: result.completion || null }, { defer: true });
     void setComposing(sock, message.chat, 'paused');
+    if (!authorizeBotAccess(message, getConfig()).ok) {
+      await checkpoint(id, 'cancelled', { cancelledAt: new Date().toISOString(), reason: 'bot_access_mode_changed_before_delivery' });
+      return null;
+    }
     const delivery = await deliverAIResponse(sock, message, finalResponseText, { userText });
     await registerDeliveredAnchors(delivery, job);
     const sentMessageIds = (delivery.sent || []).map(item => item?.key?.id).filter(Boolean);
@@ -1115,7 +1131,24 @@ async function answerMessageUnlockedCore(sock, message) {
   }
 }
 
+function createAccessGuardedMessage(message) {
+  if (!message || typeof message.reply !== 'function') return message;
+  const originalReply = message.reply;
+  return new Proxy(message, {
+    get(target, property, receiver) {
+      if (property === 'reply') {
+        return (...args) => authorizeBotAccess(target, getConfig()).ok
+          ? originalReply.apply(target, args)
+          : Promise.resolve(null);
+      }
+      return Reflect.get(target, property, receiver);
+    }
+  });
+}
+
 async function answerMessageUnlocked(sock, message) {
+  if (!authorizeBotAccess(message, getConfig()).ok) return null;
+  message = createAccessGuardedMessage(message);
   const startedAt = Date.now();
   const isGroup = Boolean(message?.isGroup);
   beginAIRequest({ isGroup });
@@ -1147,6 +1180,8 @@ const inboundTurnGuard = new AIInboundTurnGuard({ ttlMs: 30_000, maxEntries: 5_0
 
 /** Coalesce adjacent short messages from the same sender for one quick answer. */
 export function answerMessage(sock, message) {
+  // Also guard direct callers such as interactive follow-up callbacks.
+  if (!authorizeBotAccess(message, getConfig()).ok) return Promise.resolve(null);
   if (isAcknowledgementOnlyInput(message?.body)) {
     logger.debug({ chat: message.chat, messageId: message.id || message.key?.id || null }, 'AI reply suppressed for acknowledgement-only message');
     return Promise.resolve(null);
@@ -1211,6 +1246,11 @@ export async function resumePendingAI(sock) {
         if (!restoredResponse) restoredResponse = savedResult?.payload?.response || null;
       }
       if (!job?.messages) throw new Error('Snapshot pekerjaan AI tidak ditemukan di ruang privat pengguna.');
+      const recoveryIdentity = { sender: job.sender, senderPn: job.sender, fromMe: false };
+      if (!authorizeBotAccess(recoveryIdentity, getConfig()).ok) {
+        await checkpoint(job.id || state.jobId, 'cancelled', { cancelledAt: new Date().toISOString(), reason: 'bot_access_mode_self_recovery_gate' });
+        continue;
+      }
       let result;
       if (state.status === 'generated' && restoredResponse) result = { text: restoredResponse, provider: state.provider, model: state.model, finishReason: state.completion?.finishReason || '' };
       else result = await executeWithFallback(job);
@@ -1224,6 +1264,10 @@ export async function resumePendingAI(sock) {
         isGroup: Boolean(job.isGroup),
         reply: text => sock.sendMessage(job.chat, { text })
       };
+      if (!authorizeBotAccess(recoveryMessage, getConfig()).ok) {
+        await checkpoint(job.id || state.jobId, 'cancelled', { cancelledAt: new Date().toISOString(), reason: 'bot_access_mode_changed_before_recovery_delivery' });
+        continue;
+      }
       const delivery = await deliverAIResponse(sock, recoveryMessage, result.text, { userText: job.userText || '' });
       await registerDeliveredAnchors(delivery, job);
       const recoveredMessageIds = (delivery.sent || []).map(item => item?.key?.id).filter(Boolean);

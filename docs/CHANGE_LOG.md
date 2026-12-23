@@ -1,3 +1,23 @@
+## 2026-12-23 — Unreleased candidate: bot-wide SELF/PUBLIC access enforcement
+
+- Change the fresh-install default to `SELF` and add schema-v41 migration that persists the secure default for existing v40 installations.
+- Enforce SELF/PUBLIC in the inbound WhatsApp pipeline before contact indexing, group hydration, auto-reactions and dispatcher entry; the dispatcher also gates registration, reply sessions, Master syntax, plugins, games and AI. Non-Owner traffic is silently ignored in SELF.
+- Preserve public-user registration, group mention/reply, tenant/rental quotas, Premium, anti-spam, cooldown, group mute, chat scope, and Owner-only permissions in PUBLIC mode.
+- Harden AI direct/interactive entry, queued inference, final response delivery and persisted job recovery against a mode change to SELF; already committed in-flight side effects are not rolled back.
+- Extend Owner-private `.mode` / `.setmode` with `status`, explicit identity verification and JSONL database persistence.
+- Add a prefixless `_<m.s>` recovery path that is accepted only from a manually-authored bot-account private self-chat with serializer provenance; it persists `SELF` and never enters normal dispatch.
+- In `SELF`, allow the verified Owner and a restricted bot-self principal; in `PUBLIC`, reject all `fromMe` messages before inbound counters, contacts, group metadata, reactions, dispatch or AI to prevent self-reply loops. Bot-self never inherits Owner-only permissions; AI triggers accept only the validated manual bot-self principal in SELF, while runtime-generated `fromMe` echoes remain blocked.
+- Candidate only: full test suite and live WhatsApp/VPS behavior remain unverified; no package version or release tag is changed.
+- See `BOT_ACCESS_MODE.md`.
+
+## 2026-12-20 — v1.10.77 maintenance candidate: WhatsApp reconnect stability and pairing retry import
+
+- Keep the exponential reconnect-attempt counter across short-lived `open`/disconnect cycles; reset it only after a connection remains open for at least 90 seconds and then closes.
+- Preserve the original OPEN timestamp across duplicate Baileys `connection.update` events so a duplicate event cannot falsely restart the stability window.
+- Import the existing `isWhatsAppWebSocketOpen` helper used by the bounded HTTP 428 pairing retry path; without the import, that branch can throw a `ReferenceError` while trying to inspect transport state.
+- Add focused policy coverage for the stability threshold. Existing auth quarantine rules remain unchanged: only explicit logged-out 401 can trigger the bounded auth recovery.
+- Candidate only. Package version is unchanged; no session, credentials, runtime data, provider registry, command registry, or deployment state is modified. Live WhatsApp behavior and the complete test suite are not verified in this candidate.
+
 ## 2026-12-08 — v1.10.81 candidate: rental lifecycle runtime observability
 
 - Add a conservative projection of the existing WhatsApp runtime snapshot to each rental maintenance cycle. Process liveness and WhatsApp socket state are reported separately.

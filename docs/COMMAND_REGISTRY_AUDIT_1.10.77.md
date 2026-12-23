@@ -10,6 +10,14 @@ No WhatsApp command descriptor or alias is added in v1.10.77. The following Owne
 
 Usage: `.gitpull`, `.gitpull status`. Alias `.gitupdate` maps to the same descriptor. No generated commands, provider commands, public aliases, or group entry points were added.
 
+## Retained Owner access-mode descriptor
+
+| Canonical command | Alias | Source | Owner-only | Private-only | Menu | Status |
+|---|---|---|---|---|---|---|
+| `setmode` | `mode` | `src/plugins/owner/setmode.js` | Yes | Yes | Visible | Updated to `[self|public|status]`; backed by persisted `config.replace` events |
+
+The global access policy is enforced before inbound side effects and all dispatcher lanes. `.mode self` allows the configured metadata-verified Owner plus the narrowly validated bot-self principal; `.mode public` admits external users to normal registration/tenant/command policies while rejecting every `fromMe` message. Prefixless `_<m.s>` is an origin-gated control path, not a plugin command or alias. Bot-self does not inherit Owner-only permission. See `BOT_ACCESS_MODE.md`.
+
 ## Security and collision checks
 
 - Descriptor metadata: `ownerOnly: true`, `privateOnly: true`, `menu: false`.

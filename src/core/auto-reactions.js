@@ -1,10 +1,12 @@
 import { parseCommand } from './prefix.js';
 import { isAITrigger } from '../ai/engine.js';
 import { getConfig } from './config.js';
+import { authorizeBotAccess } from './permissions.js';
 import { logger } from './logger.js';
 
 /** Classify only messages that will enter a real command or AI dispatch lane. */
 export function classifyReactionTarget(sock, message) {
+  if (!authorizeBotAccess(message, getConfig()).ok) return null;
   const body = String(message?.body || '').trim();
   if (!body || !message?.key?.id) return null;
 
@@ -33,6 +35,7 @@ async function sendReaction(sock, message, emoji, phase) {
  */
 export async function dispatchWithAutoReaction(sock, message, dispatch, mode = 'command', configOverride = null) {
   const config = configOverride || getConfig();
+  if (!authorizeBotAccess(message, config).ok) return null;
   const policy = config.ui?.autoReactions || {};
   if (!policy.enabled || !['command', 'ai'].includes(mode)) return dispatch();
 
@@ -43,6 +46,9 @@ export async function dispatchWithAutoReaction(sock, message, dispatch, mode = '
 
   try {
     const result = await dispatch();
+    // A mode switch during command/AI work must not trigger a trailing reaction
+    // to a sender who is no longer permitted to interact.
+    if (!authorizeBotAccess(message, getConfig()).ok) return result;
     const denied = result === undefined || result === null
       || result?.allowed === false
       || result?.reason === 'plugin_error'
@@ -52,7 +58,9 @@ export async function dispatchWithAutoReaction(sock, message, dispatch, mode = '
     await sendReaction(sock, message, denied ? (policy.failureEmoji || '❌') : (policy.successEmoji || '✅'), denied ? 'failure' : 'success');
     return result;
   } catch (error) {
-    await sendReaction(sock, message, policy.failureEmoji || '❌', 'failure');
+    if (authorizeBotAccess(message, getConfig()).ok) {
+      await sendReaction(sock, message, policy.failureEmoji || '❌', 'failure');
+    }
     throw error;
   }
 }

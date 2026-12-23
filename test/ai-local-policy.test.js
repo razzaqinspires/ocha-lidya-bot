@@ -16,6 +16,7 @@ test('creator identity and varied greetings work without any provider API key', 
   const providerUrl = pathToFileURL(path.resolve(original, 'src/ai/providers.js')).href;
   const source = `
     const config = await import(${JSON.stringify(configUrl)}); await config.loadConfig();
+    await config.updateConfig(current => { current.mode = 'public'; }, { actor: 'test', reason: 'bot mode: public' });
     const db = await import(${JSON.stringify(dbUrl)}); await db.initializeDatabase();
     const provider = await import(${JSON.stringify(providerUrl)}); await provider.initializeProviderKeys();
     const engine = await import(${JSON.stringify(engineUrl)}); await engine.initializeAIHistoryCache();
@@ -64,6 +65,7 @@ test('owner configuration requests use a deterministic redacted path across topi
   const providerUrl = pathToFileURL(path.resolve(original, 'src/ai/providers.js')).href;
   const source = `
     const config = await import(${JSON.stringify(configUrl)}); await config.loadConfig();
+    await config.updateConfig(current => { current.mode = 'public'; }, { actor: 'test', reason: 'bot mode: public' });
     const db = await import(${JSON.stringify(dbUrl)}); await db.initializeDatabase();
     const provider = await import(${JSON.stringify(providerUrl)}); await provider.initializeProviderKeys();
     const engine = await import(${JSON.stringify(engineUrl)}); await engine.initializeAIHistoryCache();

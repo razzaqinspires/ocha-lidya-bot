@@ -6,11 +6,11 @@
 import { initializeDatabase, appendRecord, getRecords, getLatestConfigRecord, configureDatabase } from './core/database.js';
 
 const DEFAULTS = Object.freeze({
-  schemaVersion: 40,
+  schemaVersion: 41,
   bot: { name: 'Ocha Lidya', aliases: ['Ocha', 'Lidya'], owner: '6283193905842', ownerName: 'Arifi Razzaq', creatorName: 'Arifi Razzaq', organization: 'Razzaq Ventures', publicCreatorDisclosure: true, expectedNumber: '6282177461231' },
   whatsapp: { authMode: 'pairing', pairingNumber: '6282177461231', browserName: 'Chrome', sessionDir: 'sessions/ocha-lidya', recoverInvalidSession: true, connectTimeoutMs: 60000, queryTimeoutMs: 60000, keepAliveIntervalMs: 25000 },
   logging: { level: 'info', color: 'auto', timeZone: 'Asia/Jakarta' },
-  mode: 'public',
+  mode: 'self',
   ui: {
     buttonsEnabled: true,
     fullButton: { enabled: false, strategy: 'adaptive', maxBodyChars: 1800, excludedCommands: [] },
@@ -89,6 +89,15 @@ async function loadConfigInternal() {
   const lastEvent = events.at(-1);
   if (checkpoint && (!lastEvent || checkpoint.ts >= lastEvent.ts)) {
     activeConfig = merge(activeConfig, checkpoint.payload.config);
+  }
+  if (events.length === 0 && !checkpoint) {
+    // Persist fresh-install defaults immediately so SELF is durable before the
+    // first Owner command or any external configuration mutation.
+    await appendRecord('config.replace', {
+      config: activeConfig,
+      changedBy: 'system:initialization',
+      reason: 'initialize persistent defaults with bot access mode SELF'
+    });
   }
   // v1.4.2 migration: previous releases defaulted to QR. Move old installations
   // to pairing mode once so the shipped config.js default actually takes effect.
@@ -517,6 +526,27 @@ async function loadConfigInternal() {
       config: activeConfig,
       changedBy: 'system:migration',
       reason: 'v1.10.69 outbound WhatsApp traffic guard and runtime observability defaults'
+    });
+  }
+  // Schema v41: move legacy/default installations to the safer SELF mode.
+  // Preserve a mode explicitly selected through the historical Owner command
+  // (`payload.reason === 'bot mode: public|self'`); default-only PUBLIC values
+  // from old config snapshots are not treated as an Owner preference.
+  if (activeConfig.schemaVersion < 41) {
+    const explicitModeEvent = [...events].reverse().find(event => {
+      const selected = event.payload?.config?.mode;
+      // updateConfig() stores the Owner command's reason inside payload,
+      // while the event metadata field is reserved for appendRecord metadata.
+      const reason = event.payload?.reason || event.metadata?.reason;
+      return ['public', 'self'].includes(selected)
+        && reason === `bot mode: ${selected}`;
+    });
+    activeConfig.schemaVersion = 41;
+    activeConfig.mode = explicitModeEvent?.payload?.config?.mode || 'self';
+    await appendRecord('config.replace', {
+      config: activeConfig,
+      changedBy: 'system:migration',
+      reason: 'schema v41: default bot access mode to SELF and enforce access on all inbound lanes'
     });
   }
   activeConfig.menu = merge(DEFAULTS.menu, activeConfig.menu || {});

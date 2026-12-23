@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getReconnectDelay, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession, getDisconnectDiagnostics } from '../src/core/connection-policy.js';
+import fs from 'node:fs/promises';
+import { DEFAULT_RECONNECT_STABLE_WINDOW_MS, getReconnectDelay, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession, shouldResetReconnectAttempt, getDisconnectDiagnostics } from '../src/core/connection-policy.js';
 
 test('normalizes phone numbers for pairing without changing country code', () => {
   assert.equal(normalizePhoneNumber('+62 821-7746-1231'), '6282177461231');
@@ -15,6 +16,27 @@ test('uses a short reconnect delay for Baileys restartRequired (515)', () => {
 test('uses bounded exponential backoff with jitter', () => {
   assert.equal(getReconnectDelay(0, 408, { random: () => 0 }), 1200);
   assert.equal(getReconnectDelay(5, 408, { random: () => 1 }), 30000);
+});
+
+test('runtime retains reconnect backoff at OPEN and resets it only after a stable close', async () => {
+  const runtimeSource = await fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  const listenerStart = runtimeSource.indexOf("sock.ev.on('connection.update'");
+  const openStart = runtimeSource.indexOf("if (connection === 'open') {", listenerStart);
+  const closeStart = runtimeSource.indexOf("if (connection === 'close') {", openStart);
+  assert.ok(listenerStart >= 0 && openStart > listenerStart && closeStart > openStart);
+  assert.doesNotMatch(runtimeSource.slice(openStart, closeStart), /reconnectAttempt\s*=\s*0/);
+  assert.match(runtimeSource, /shouldResetReconnectAttempt\(\{\s*connectedForMs:\s*connectionAgeAtCloseMs\s*\}\)/);
+});
+
+test('reconnect attempts reset only after the full stable connection window', () => {
+  assert.equal(DEFAULT_RECONNECT_STABLE_WINDOW_MS, 90_000);
+  assert.equal(shouldResetReconnectAttempt({ connectedForMs: 89_999 }), false);
+  assert.equal(shouldResetReconnectAttempt({ connectedForMs: 90_000 }), true);
+  assert.equal(shouldResetReconnectAttempt({ connectedForMs: 120_000 }), true);
+  assert.equal(shouldResetReconnectAttempt({ connectedForMs: 60_000, stableWindowMs: 60_000 }), true);
+  assert.equal(shouldResetReconnectAttempt({ connectedForMs: -1 }), false);
+  assert.equal(shouldResetReconnectAttempt({ connectedForMs: Number.NaN }), false);
+  assert.equal(shouldResetReconnectAttempt({ connectedForMs: 120_000, stableWindowMs: 0 }), false);
 });
 
 test('stops on invalid, replaced, or user-action-required sessions', () => {

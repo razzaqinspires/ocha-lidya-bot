@@ -6,7 +6,7 @@ import { getPrefixes } from './prefix.js';
 import { shouldSuppressGroupInteraction, isOwnerMuteControlMessage } from './group-policy.js';
 import { answerMessage, isAITrigger } from '../ai/engine.js';
 import { dispatchReplySession } from './reply-sessions.js';
-import { isVerifiedOwnerMessage } from './identity.js';
+import { authorizeBotAccess } from './permissions.js';
 import { isUserTemporarilyBanned } from './command-governor.js';
 import { BILLING_EXEMPT_COMMANDS } from '../rental/catalog.js';
 import { getTenantStatus, consumeTenantQuota } from '../rental/service.js';
@@ -32,13 +32,18 @@ function shortCountdown(ms) {
 
 export async function dispatch(sock, message) {
   const config = getConfig();
-  const ownerVerified = isVerifiedOwnerMessage(message, config.bot.owner);
+  const access = authorizeBotAccess(message, config);
+  const ownerVerified = access.owner;
   message.isOwner = ownerVerified;
-  if (message.fromMe && !ownerVerified) return;
+  if (message.fromMe && !ownerVerified && !message.isBotPrincipal) return;
+  // This is the bot-wide gate: apply it before registration, reply sessions,
+  // Master syntax, plugins, natural-language games and the AI fallback.
+  // SELF is intentionally silent for non-Owner senders to avoid group reply spam.
+  if (!access.ok) return;
   const body = String(message.body || '').trim();
   const parsed = parseCommand(body);
   const guardConfig = config.commandGuard || {};
-  if (!ownerVerified && body) {
+  if (!ownerVerified && !message.isBotPrincipal && body) {
     let registered = false;
     try { registered = await isUserRegistered(message.senderPn || message.sender); }
     catch { return message.reply('Data akun belum dapat diverifikasi dengan aman. Coba kembali beberapa saat lagi.'); }
@@ -46,7 +51,7 @@ export async function dispatch(sock, message) {
       return message.reply(registrationRequiredMessage());
     }
   }
-  if (!ownerVerified && guardConfig.antiSpam?.enabled) {
+  if (!ownerVerified && !message.isBotPrincipal && guardConfig.antiSpam?.enabled) {
     const sanction = await isUserTemporarilyBanned(message.sender);
     if (sanction.banned) return;
   }

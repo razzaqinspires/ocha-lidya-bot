@@ -340,7 +340,7 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
     `PLUGINS: *${model.stats.plugins}* · ALIASES: *${model.stats.aliases}* · COMMAND IDS: *${model.stats.entryPoints}* · CATEGORIES: *${stats.categories}*`,
     `MENU VIEW #${analytics.totalMenuViews} · CATEGORY OPENS: *${analytics.totalCategoryOpens}* (OPT-IN)`,
     `COMMAND EXECUTIONS: *${analytics.totalCommandUses}* (OPT-IN USERS)`,
-    `Prefix: *${prefixLabel}* · Mode: *${String(config.mode || 'public').toUpperCase()}*`,
+    `Prefix: *${prefixLabel}* · Mode: *${String(config.mode || 'self').toUpperCase()}*`,
     '',
     `LUMÓRA: *Aromatherapy Candle Lavender 85g · Rp39.900*`,
     `Katalog: ${CATALOG_URL}`,

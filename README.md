@@ -12,6 +12,10 @@ A local candidate adds a bounded, privacy-minimized JSONL journal for WhatsApp d
 
 # Ocha Lidya WhatsApp Bot
 
+## Global WhatsApp access mode
+
+The bot-wide access mode defaults to `SELF` and is persisted through the existing JSONL configuration event store. `SELF` accepts the verified Owner and a narrowly validated manual message from the bot account's private self-chat; runtime-generated bot echoes are excluded. `PUBLIC` admits external WhatsApp senders through the existing registration, tenant, group, Premium, cooldown, anti-spam and command-permission policies, while rejecting every `fromMe` message to prevent reply loops. The prefixless recovery token is origin-gated and is not a user command or a new plugin alias. See [`docs/BOT_ACCESS_MODE.md`](docs/BOT_ACCESS_MODE.md) for the exact source flow, trust boundary, migration and test contract.
+
 ## Ocha v1.10.77 — WhatsApp runtime reliability and self-recovery
 
 This release adds a transport-level watchdog that checks the actual Baileys WebSocket rather than assuming that a live Node scheduler means WhatsApp is online. It records atomic runtime heartbeat/status under `data/runtime/whatsapp-runtime.json`, exposes verified process/socket state with `npm run runtime:status`, and changes `npm run wa:diagnose` to distinguish host preflight from the live bot runtime. Recoveries are bounded; quiet chats are not treated as failures, unverifiable transport state is observe-only, and 401/403/411/440/500 intervention gates are preserved. No watchdog action deletes WhatsApp credentials.

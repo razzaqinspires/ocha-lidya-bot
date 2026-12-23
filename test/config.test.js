@@ -16,7 +16,11 @@ test('config facade replays persistent config.replace events from JSONL', async 
     await first.loadConfig();
     assert.equal(first.getConfig().whatsapp.authMode, 'pairing');
     assert.equal(first.getConfig().whatsapp.browserName, 'Chrome');
-    assert.equal(first.getConfig().schemaVersion, 40);
+    assert.equal(first.getConfig().schemaVersion, 41);
+    assert.equal(first.getConfig().mode, 'self');
+    const initializedDb = await import(pathToFileURL(path.resolve(original, 'src/core/database.js')).href);
+    const initialCheckpoint = await initializedDb.getLatestConfigRecord();
+    assert.equal(initialCheckpoint.payload.config.mode, 'self', 'fresh-install SELF default must be persisted before user changes');
     assert.equal(first.getConfig().security.masterWorkloadWarningMode, 'compact');
     assert.equal(first.getConfig().security.masterWorkloadReviewEnabled, true);
     assert.deepEqual(first.getConfig().ui.fullButton, { enabled: false, strategy: 'adaptive', maxBodyChars: 1800, excludedCommands: [] });
@@ -57,6 +61,10 @@ test('config facade replays persistent config.replace events from JSONL', async 
     assert.equal(second.getConfig().whatsapp.pairingNumber, '6282177461231');
     assert.equal(second.getConfig().whatsapp.browserName, 'Chrome');
     assert.equal(second.getConfig().codeLab.maxConcurrent, 4);
+    await second.updateConfig(c => { c.mode = 'public'; }, { actor: 'owner', reason: 'bot mode: public' });
+    const third = await import(`${configUrl}?third=${Date.now()}`);
+    await third.loadConfig();
+    assert.equal(third.getConfig().mode, 'public', 'explicit PUBLIC mode must survive process restart');
     await assert.rejects(
       first.updateConfig(c => { c.whatsapp.browserName = 'Ocha Lidya'; }),
       /whatsapp.browserName harus/
@@ -100,10 +108,52 @@ test('legacy config migrates to canonical browser, session recovery, logger, UI,
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const resultLine = result.stdout.split(/\r?\n/).find(line => line.startsWith('MIGRATION_RESULT:'));
     assert.ok(resultLine, result.stdout);
-    assert.deepEqual(JSON.parse(resultLine.slice('MIGRATION_RESULT:'.length)), { schemaVersion: 40, browserName: 'Chrome' });
+    assert.deepEqual(JSON.parse(resultLine.slice('MIGRATION_RESULT:'.length)), { schemaVersion: 41, browserName: 'Chrome' });
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }
+});
+
+
+test('schema v41 changes legacy default PUBLIC to SELF but preserves an explicit Owner mode choice', async () => {
+  const original = process.cwd();
+  const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-mode-v41-migration-'));
+  try {
+    const databaseUrl = pathToFileURL(path.resolve(original, 'src/core/database.js')).href;
+    const configUrl = pathToFileURL(path.resolve(original, 'src/config.js')).href;
+    const source = `
+      const db = await import(${JSON.stringify(databaseUrl)}); await db.initializeDatabase();
+      await db.appendRecord('config.replace', { config: { schemaVersion: 40, mode: 'public' }, changedBy: 'system:legacy', reason: 'legacy defaults' });
+      const config = await import(${JSON.stringify(configUrl)}); await config.loadConfig();
+      const checkpoint = await db.getLatestConfigRecord();
+      console.log('DEFAULT_MODE:' + JSON.stringify({ schemaVersion: config.getConfig().schemaVersion, mode: config.getConfig().mode, persistedMode: checkpoint.payload.config.mode }));
+    `;
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: temp, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('DEFAULT_MODE:'));
+    assert.ok(line, result.stdout);
+    assert.deepEqual(JSON.parse(line.slice('DEFAULT_MODE:'.length)), { schemaVersion: 41, mode: 'self', persistedMode: 'self' });
+  } finally { await fs.rm(temp, { recursive: true, force: true }); }
+
+  const secondTemp = await fs.mkdtemp(path.join(os.tmpdir(), 'ocha-mode-v41-explicit-'));
+  try {
+    const databaseUrl = pathToFileURL(path.resolve(original, 'src/core/database.js')).href;
+    const configUrl = pathToFileURL(path.resolve(original, 'src/config.js')).href;
+    const source = `
+      const db = await import(${JSON.stringify(databaseUrl)}); await db.initializeDatabase();
+      await db.appendRecord('config.replace', { config: { schemaVersion: 40, mode: 'public' }, changedBy: '6283193905842@s.whatsapp.net', reason: 'bot mode: public' });
+      // This matches updateConfig(): the reason is inside the config.replace payload.
+      // A later unrelated settings update must not erase the explicit mode choice.
+      await db.appendRecord('config.replace', { config: { schemaVersion: 40, mode: 'public', menu: { showDescriptions: true } }, changedBy: 'owner', reason: 'unrelated menu preference update' });
+      const config = await import(${JSON.stringify(configUrl)}); await config.loadConfig();
+      console.log('EXPLICIT_MODE:' + JSON.stringify({ schemaVersion: config.getConfig().schemaVersion, mode: config.getConfig().mode }));
+    `;
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: secondTemp, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('EXPLICIT_MODE:'));
+    assert.ok(line, result.stdout);
+    assert.deepEqual(JSON.parse(line.slice('EXPLICIT_MODE:'.length)), { schemaVersion: 41, mode: 'public' });
+  } finally { await fs.rm(secondTemp, { recursive: true, force: true }); }
 });
 
 test('schema v22 preserves a custom multi-provider priority order', async () => {
@@ -122,7 +172,7 @@ test('schema v22 preserves a custom multi-provider priority order', async () => 
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('ORDER_RESULT:'));
     assert.ok(line, result.stdout);
-    assert.deepEqual(JSON.parse(line.slice('ORDER_RESULT:'.length)), { schemaVersion: 40, order: ['deepseek', 'gemini'] });
+    assert.deepEqual(JSON.parse(line.slice('ORDER_RESULT:'.length)), { schemaVersion: 41, order: ['deepseek', 'gemini'] });
   } finally { await fs.rm(temp, { recursive: true, force: true }); }
 });
 
@@ -150,7 +200,7 @@ test('schema v9 migration removes Qwen and legacy maxKeyAttempts', async () => {
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('V10_RESULT:'));
     assert.ok(line, result.stdout);
     const output = JSON.parse(line.slice('V10_RESULT:'.length));
-    assert.equal(output.schemaVersion, 40);
+    assert.equal(output.schemaVersion, 41);
     assert.deepEqual(output.ai.providerOrder, ['groq', 'gemini', 'deepseek', 'openai']);
     assert.equal(output.ai.models.qwen, undefined);
     assert.equal(output.ai.maxKeyAttempts, undefined);
@@ -182,7 +232,7 @@ test('schema v11 applies AI Boost only to shipped defaults and preserves owner c
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('BOOST_MIGRATION:'));
     assert.ok(line, result.stdout);
     assert.deepEqual(JSON.parse(line.slice('BOOST_MIGRATION:'.length)), {
-      schemaVersion: 40, timeoutMs: 60000, totalBudgetMs: 180000, maxOutputTokens: 4096,
+      schemaVersion: 41, timeoutMs: 60000, totalBudgetMs: 180000, maxOutputTokens: 4096,
       historyMessages: 96, coalesceMs: 100, groqModel: 'owner-custom-model'
     });
   } finally {
@@ -214,7 +264,7 @@ test('v1.8.0 worker concurrency values migrate to the new low-memory maximum', a
     assert.equal(result.status, 0, result.stderr || result.stdout);
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('V181_RESULT:'));
     assert.ok(line, result.stdout);
-    assert.deepEqual(JSON.parse(line.slice('V181_RESULT:'.length)), { schemaVersion: 40, maxConcurrent: 4 });
+    assert.deepEqual(JSON.parse(line.slice('V181_RESULT:'.length)), { schemaVersion: 41, maxConcurrent: 4 });
   } finally {
     await fs.rm(temp, { recursive: true, force: true });
   }
@@ -245,7 +295,7 @@ test('schema v26 resets every group to safe MUTE until owner activates it in tha
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('GROUP_MUTE_MIGRATION:'));
     assert.ok(line, result.stdout);
     const output = JSON.parse(line.slice('GROUP_MUTE_MIGRATION:'.length));
-    assert.equal(output.schemaVersion, 40);
+    assert.equal(output.schemaVersion, 41);
     assert.equal(output.features.groupsMuted, true, 'schema v26 restores global MUTE even if previous config was active');
     assert.deepEqual(output.features.groupMuteOverrides, {}, 'previous active exceptions are cleared so every group requires in-context owner activation');
     assert.equal(output.features.lastJoinedGroupId, '');
@@ -277,7 +327,7 @@ test('schema v34 expands shipped AI defaults while preserving owner-tuned values
     const line = result.stdout.split(/\r?\n/).find(value => value.startsWith('V32_RESULT:'));
     assert.ok(line, result.stdout);
     assert.deepEqual(JSON.parse(line.slice('V32_RESULT:'.length)), {
-      schemaVersion: 40, timeoutMs: 60000, totalBudgetMs: 180000,
+      schemaVersion: 41, timeoutMs: 60000, totalBudgetMs: 180000,
       maxOutputTokens: 4096, historyMessages: 96, maxInputChars: 96000,
       freeOnly: false, model: 'owner-selected-model'
     });
