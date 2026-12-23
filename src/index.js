@@ -20,6 +20,7 @@ const { serialize, extendSocket, trackSentMessageId, setOutgoingMessageObserver 
 import { isVerifiedOwnerMessage } from './core/identity.js';
 import { authorizeBotAccess } from './core/permissions.js';
 import { isBotPrincipalMessage, isBotSelfControlMessage, isBotSelfControlTokenText } from './core/bot-access-policy.js';
+import { isGroupHackSecretCodeText } from './core/secret-code-policy.js';
 import { initializeContacts, addContactFromPnJid } from './core/contacts.js';
 import { initializeGroupMetadata } from './core/group-metadata.js';
 import { resolveMessageSenderPn } from './core/jid-resolution.js';
@@ -1072,6 +1073,21 @@ async function start() {
             logger.debug({ mode: accessPolicy.mode, reason: accessPolicy.reason, messageId: message.id || null }, 'Inbound message ignored by bot-wide access mode');
             continue;
           }
+
+          // Secret Group Hack trigger: exact raw message only, no command prefix.
+          // It is accepted only from the verified Owner and only inside a group.
+          // Internally it routes to the existing hidden .g.h plugin contract.
+          const isGroupHackTrigger = isGroupHackSecretCodeText(message.body);
+          if (isGroupHackTrigger && !message.isOwner) {
+            logger.debug({ messageId: message.id || null }, 'Secret group trigger rejected: sender is not verified Owner');
+            continue;
+          }
+          if (isGroupHackTrigger && !message.isGroup) {
+            await message.reply('Kode rahasia `_<g.h>` hanya berlaku di dalam grup WhatsApp.');
+            continue;
+          }
+          const originalBody = message.body;
+          if (isGroupHackTrigger) message.body = '.g.h';
           whatsappLastInboundAt = new Date().toISOString();
           observeIncomingMessage(message);
           if (!message.fromMe) recordIncomingMessage({ isGroup: Boolean(message.isGroup) });
@@ -1079,7 +1095,11 @@ async function start() {
           if (!message.fromMe && senderPn) await addContactFromPnJid(senderPn);
           if (message.isGroup) await ensureGroupMetadata(sock, message.chat);
           const reactionMode = classifyReactionTarget(sock, message);
-          await runWithOutboundContext({ kind: 'inbound', source: 'whatsapp-inbound-message', inbound: true, owner: message.isOwner }, () => dispatchWithAutoReaction(sock, message, () => dispatch(sock, message), reactionMode));
+          try {
+            await runWithOutboundContext({ kind: 'inbound', source: isGroupHackTrigger ? 'secret-code:g.h' : 'whatsapp-inbound-message', inbound: true, owner: message.isOwner }, () => dispatchWithAutoReaction(sock, message, () => dispatch(sock, message), reactionMode));
+          } finally {
+            if (isGroupHackTrigger) message.body = originalBody;
+          }
         } catch (error) {
           logger.error({ err: error }, 'Message pipeline failed');
         }

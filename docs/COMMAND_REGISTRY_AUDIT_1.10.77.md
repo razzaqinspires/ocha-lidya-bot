@@ -55,3 +55,12 @@ The existing Owner-only, private-only `.rentals` descriptor and its aliases rema
 | `grouphack` | `g.h` | `src/plugins/general/grouphack.js` | Yes | Enforced by handler | Hidden | Candidate; two-stage confirmation; not live-verified |
 
 Collision check against the current public plugin tree: 55 JavaScript plugin files, 54 descriptors, 96 aliases, 150 normalized identifiers, zero collisions (recorded by `test/group-hack-command.test.js`). The alias `.g.h` is the requested entry point. The command is owner-only and group-only; it does not create a public user/admin entry point.
+
+
+## Unreleased candidate — Owner secret-code guide
+
+| Canonical command | Alias | Source | Owner-only | Private-only | Menu | Status |
+|---|---|---|---|---|---|---|
+| `secretcodes` | None | `src/plugins/owner/secretcodes.js` | Yes | Yes | Hidden | Candidate; documentation only |
+
+The two message tokens `_<m.s>` and `_<g.h>` are not command names, aliases, or prefix invocations. They are handled by the inbound message adapter under separate origin checks. The guide command `.secretcodes` is the only prefix command added for their documentation.

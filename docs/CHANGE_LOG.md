@@ -1,3 +1,10 @@
+## 2026-12-23 — Unreleased candidate: prefixless Owner secret codes and private guide
+
+- Treat `_<m.s>` as the existing bot-self private-chat recovery token and `_<g.h>` as a separate exact-message trigger from a verified Owner in the target group; neither token is registered as a prefix command or alias.
+- Route `_<g.h>` through the existing hidden Group Hack plugin only after bot-wide access and Owner checks; reject non-Owner and non-group origins. The existing preview/90-second confirmation lifecycle remains unchanged.
+- Add hidden Owner-only, private-only `.secretcodes` guide command documenting exactly two approved tokens, their origin requirements, effects, restrictions and safe usage.
+- Add pure token policy and source-level tests. Runtime WhatsApp origin verification and controlled group execution remain NOT_VERIFIED.
+
 ## 2026-12-23 — Unreleased candidate: Owner-only Group Hack simulation
 
 - Add hidden `.g.h` (canonical `grouphack`) with Owner verification, group-only scope, fresh metadata preflight, 90-second confirmation challenge, cancel path, and bounded per-run demotion count.

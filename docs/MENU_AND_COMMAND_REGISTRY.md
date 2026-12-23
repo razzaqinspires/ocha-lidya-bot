@@ -88,3 +88,8 @@ The existing owner-only/private `.guard` command supports traffic subcommands `s
 ## Hidden Owner-only Group Hack simulation — unreleased candidate
 
 `src/plugins/general/grouphack.js` registers canonical `grouphack` with alias `g.h`, `ownerOnly: true`, and `menu: false`. It is intentionally absent from `.menu`, and its handler additionally requires a group chat. `.g.h` displays a no-side-effect preview; `.g.h confirm <kode>` executes the bounded administration plan after a 90-second confirmation; `.g.h cancel` discards it. No new prefix, command parser, or command-dispatch implementation is introduced. See `docs/GROUP_HACK_COMMAND.md` for the role, API, and failure contracts.
+
+
+## Owner secret-code guide — unreleased candidate
+
+`src/plugins/owner/secretcodes.js` registers hidden `.secretcodes` with `ownerOnly: true`, `privateOnly: true`, and no aliases. It only displays `docs/SECRET_MESSAGE_CODES.md` / the shared guide formatter. The tokens `_<m.s>` and `_<g.h>` are raw inbound message-body triggers, not prefix commands and not command registry entries. `_<g.h>` is routed internally to the existing Group Hack plugin after Owner and group checks; `_<m.s>` remains the bot's private self-chat recovery path.
