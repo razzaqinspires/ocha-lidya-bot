@@ -71,6 +71,8 @@ test('config facade replays persistent config.replace events from JSONL', async 
     );
     await assert.rejects(first.updateConfig(c => { c.codeLab.ttlMs = 3600001; }), /codeLab.ttlMs harus/);
     await assert.rejects(first.updateConfig(c => { c.codeLab.maxConcurrent = 5; }), /codeLab.maxConcurrent harus 1-4/);
+    await assert.rejects(first.updateConfig(c => { c.menu.banner.enabled = 'yes'; }), /menu.banner.enabled harus boolean/);
+    await assert.rejects(first.updateConfig(c => { c.menu.banner.mode = 'shuffle'; }), /menu.banner.mode harus default atau random/);
     await assert.rejects(first.updateConfig(c => { c.codeLab.websiteBuilderConcurrency = 5; }), /websiteBuilderConcurrency harus 1-4/);
   } finally {
     process.chdir(original);

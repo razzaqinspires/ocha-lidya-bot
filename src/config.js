@@ -639,6 +639,8 @@ function validateConfig(c) {
   if (typeof c.menu?.topBorder !== 'boolean' || typeof c.menu?.bottomBorder !== 'boolean') throw new Error('menu borders harus boolean');
   if (typeof c.menu?.pagination?.enabled !== 'boolean') throw new Error('menu.pagination.enabled harus boolean');
   if (typeof c.menu?.analytics?.enabled !== 'boolean') throw new Error('menu.analytics.enabled harus boolean');
+  if (typeof c.menu?.banner?.enabled !== 'boolean') throw new Error('menu.banner.enabled harus boolean');
+  if (!['default', 'random'].includes(c.menu?.banner?.mode)) throw new Error('menu.banner.mode harus default atau random');
   if (!Number.isInteger(c.menu?.pagination?.pageSize) || c.menu.pagination.pageSize < 10 || c.menu.pagination.pageSize > 200) throw new Error('menu.pagination.pageSize harus 10-200');
   if (typeof c.commandGuard?.cooldown?.enabled !== 'boolean' || typeof c.commandGuard?.antiSpam?.enabled !== 'boolean') throw new Error('commandGuard flags harus boolean');
   if (typeof c.whatsappTrafficGuard?.enabled !== 'boolean' || typeof c.whatsappTrafficGuard?.autoPauseOnRateLimit !== 'boolean') throw new Error('whatsappTrafficGuard flags harus boolean');
