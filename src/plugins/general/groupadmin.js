@@ -1,7 +1,7 @@
 import { getGroupMetadata } from '../../core/group-metadata.js';
 import { ensureGroupMetadata } from '../../core/group-runtime.js';
 import { getTenantStatus, getQuotaStatus } from '../../rental/service.js';
-import { getGroupTools, updateGroupRules, updateGroupWelcome } from '../../core/group-tools.js';
+import { getGroupTools, updateGroupRules, updateGroupWelcome, updateGroupLeave, updateGroupCardSetting } from '../../core/group-tools.js';
 
 function cleanJid(value) { return String(value || '').replace(/:\d+(?=@)/, ''); }
 function isPrivateJid(value) { return /^\d{8,15}@s\.whatsapp\.net$/.test(cleanJid(value)); }
@@ -41,7 +41,7 @@ async function requireTenantAdmin(sock, message) {
 }
 export default {
   name: 'groupadmin', aliases: ['gadmin', 'grupadmin'], category: 'general',
-  usage: '[info|aturan [teks]|aturan hapus|welcome on|off [pesan]|poll <pertanyaan> | <opsi 1> | <opsi 2> | ...|announce <pesan>]',
+  usage: '[info|aturan [teks]|aturan hapus|welcome on|off [pesan]|welcome card on|off|leave on|off [pesan]|leave card on|off|poll <pertanyaan> | <opsi 1> | <opsi 2> | ...|announce <pesan>]',
   description: 'Panel admin grup untuk aturan, sambutan anggota, polling dan pengumuman',
   ui: { fullButton: { actions: [
     { label: 'Info Grup', command: 'groupadmin info', description: 'Status sewa, anggota, kuota dan fitur' },
@@ -66,7 +66,7 @@ export default {
       const quota = await getQuotaStatus(m.chat);
       const tools = await getGroupTools(m.chat);
       const memberCount = Number(status.memberCount || status.tenant?.memberCount || 0);
-      return m.reply(`*PANEL ADMIN GRUP*\nGrup: ${status.tenant?.groupName || getGroupMetadata(m.chat)?.subject || m.chat}\nPaket: ${status.tenant?.planName || tenant?.planName || 'Owner'}\nAnggota: ${memberCount.toLocaleString('id-ID')}/${Number(status.memberLimit || status.tenant?.maxMembers || 0).toLocaleString('id-ID')}\nKuota: ${quota ? `${quota.used}/${quota.limit} unit` : 'Tidak terbatas'}\nAturan grup: ${tools.rules ? 'Sudah diatur' : 'Belum diatur'}\nSambutan anggota baru: ${tools.welcome.enabled ? 'Aktif' : 'Nonaktif'}\n\nGunakan .gadmin help untuk daftar fitur.`);
+      return m.reply(`*PANEL ADMIN GRUP*\nGrup: ${status.tenant?.groupName || getGroupMetadata(m.chat)?.subject || m.chat}\nPaket: ${status.tenant?.planName || tenant?.planName || 'Owner'}\nAnggota: ${memberCount.toLocaleString('id-ID')}/${Number(status.memberLimit || status.tenant?.maxMembers || 0).toLocaleString('id-ID')}\nKuota: ${quota ? `${quota.used}/${quota.limit} unit` : 'Tidak terbatas'}\nAturan grup: ${tools.rules ? 'Sudah diatur' : 'Belum diatur'}\nSambutan anggota baru: ${tools.welcome.enabled ? 'Aktif' : 'Nonaktif'} · kartu ${tools.welcome.cardEnabled ? 'ON' : 'OFF'}\nNotifikasi keluar: ${tools.leave.enabled ? 'Aktif' : 'Nonaktif'} · kartu ${tools.leave.cardEnabled ? 'ON' : 'OFF'}\n\nGunakan .gadmin help untuk daftar fitur.`);
     }
 
     if (action === 'aturan' || action === 'rules') {
@@ -84,14 +84,42 @@ export default {
 
     if (action === 'welcome' || action === 'sambutan') {
       const mode = String(args[1] || '').toLowerCase();
+      if (mode === 'card') {
+        const value = String(args[2] || '').toLowerCase();
+        if (!['on', 'off', 'status'].includes(value)) return m.reply('Gunakan: .gadmin welcome card on|off|status');
+        const tools = await getGroupTools(m.chat);
+        if (value === 'status') return m.reply(`Renderer kartu welcome: ${tools.welcome.cardEnabled ? 'ON' : 'OFF'}`);
+        await updateGroupCardSetting(m.chat, 'welcome', value === 'on', m.sender);
+        return m.reply(`Renderer kartu welcome ${value.toUpperCase()}.`);
+      }
       if (!['on', 'off', 'aktif', 'nonaktif'].includes(mode)) {
         const tools = await getGroupTools(m.chat);
-        return m.reply(`Sambutan anggota baru: ${tools.welcome.enabled ? 'AKTIF' : 'NONAKTIF'}\nAktifkan: .gadmin welcome on [pesan]\nMatikan: .gadmin welcome off`);
+        return m.reply(`Sambutan anggota baru: ${tools.welcome.enabled ? 'AKTIF' : 'NONAKTIF'} · kartu ${tools.welcome.cardEnabled ? 'ON' : 'OFF'}\nAktifkan: .gadmin welcome on [pesan]\nMatikan: .gadmin welcome off\nKartu: .gadmin welcome card on|off`);
       }
       const enabled = ['on', 'aktif'].includes(mode);
       const custom = args.slice(2).join(' ').trim();
       const updated = await updateGroupWelcome(m.chat, enabled, custom, m.sender);
       return m.reply(`Sambutan anggota baru ${enabled ? 'diaktifkan' : 'dinonaktifkan'}.${enabled && updated.welcome.text ? `\nPesan: ${updated.welcome.text}` : ''}`);
+    }
+
+    if (action === 'leave' || action === 'keluar' || action === 'perpisahan') {
+      const mode = String(args[1] || '').toLowerCase();
+      if (mode === 'card') {
+        const value = String(args[2] || '').toLowerCase();
+        if (!['on', 'off', 'status'].includes(value)) return m.reply('Gunakan: .gadmin leave card on|off|status');
+        const tools = await getGroupTools(m.chat);
+        if (value === 'status') return m.reply(`Renderer kartu leave: ${tools.leave.cardEnabled ? 'ON' : 'OFF'}`);
+        await updateGroupCardSetting(m.chat, 'leave', value === 'on', m.sender);
+        return m.reply(`Renderer kartu leave ${value.toUpperCase()}.`);
+      }
+      if (!['on', 'off', 'aktif', 'nonaktif'].includes(mode)) {
+        const tools = await getGroupTools(m.chat);
+        return m.reply(`Notifikasi anggota keluar: ${tools.leave.enabled ? 'AKTIF' : 'NONAKTIF'} · kartu ${tools.leave.cardEnabled ? 'ON' : 'OFF'}\nAktifkan: .gadmin leave on [pesan]\nMatikan: .gadmin leave off\nKartu: .gadmin leave card on|off`);
+      }
+      const enabled = ['on', 'aktif'].includes(mode);
+      const custom = args.slice(2).join(' ').trim();
+      const updated = await updateGroupLeave(m.chat, enabled, custom, m.sender);
+      return m.reply(`Notifikasi anggota keluar ${enabled ? 'diaktifkan' : 'dinonaktifkan'}.${enabled && updated.leave.text ? `\nPesan: ${updated.leave.text}` : ''}`);
     }
 
     if (action === 'poll' || action === 'jajak') {
@@ -115,6 +143,6 @@ export default {
       return undefined;
     }
 
-    return m.reply(`*PANEL ADMIN GRUP OCHA LIDYA*\n\n.gadmin info — status paket, anggota, kuota dan fitur admin\n.gadmin aturan — lihat aturan grup\n.gadmin aturan <teks> — simpan aturan (maks. 1.500 karakter)\n.gadmin aturan hapus — hapus aturan\n.gadmin welcome on [pesan] — sambutan anggota baru\n.gadmin welcome off — matikan sambutan\n.gadmin poll Pertanyaan | Opsi 1 | Opsi 2 — buat polling\n.gadmin announce <pesan> — kirim pengumuman tanpa mention massal\n\nPerintah hanya untuk admin grup dan tersedia selama sewa aktif.`);
+    return m.reply(`*PANEL ADMIN GRUP OCHA LIDYA*\n\n.gadmin info — status paket, anggota, kuota dan fitur admin\n.gadmin aturan — lihat aturan grup\n.gadmin aturan <teks> — simpan aturan (maks. 1.500 karakter)\n.gadmin aturan hapus — hapus aturan\n.gadmin welcome on [pesan] — sambutan anggota baru\n.gadmin welcome off — matikan sambutan\n.gadmin welcome card on|off — kontrol kartu welcome\n.gadmin leave on [pesan] — notifikasi anggota keluar\n.gadmin leave off — matikan notifikasi keluar\n.gadmin leave card on|off — kontrol kartu leave\n.gadmin poll Pertanyaan | Opsi 1 | Opsi 2 — buat polling\n.gadmin announce <pesan> — kirim pengumuman tanpa mention massal\n\nPerintah hanya untuk admin grup dan tersedia selama sewa aktif.`);
   }
 };

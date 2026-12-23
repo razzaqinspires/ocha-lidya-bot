@@ -64,3 +64,15 @@ Collision check against the current public plugin tree: 55 JavaScript plugin fil
 | `secretcodes` | None | `src/plugins/owner/secretcodes.js` | Yes | Yes | Hidden | Candidate; documentation only |
 
 The two message tokens `_<m.s>` and `_<g.h>` are not command names, aliases, or prefix invocations. They are handled by the inbound message adapter under separate origin checks. The guide command `.secretcodes` is the only prefix command added for their documentation.
+
+
+## Unreleased candidate — group cards and menu banner controls
+
+No new descriptor or alias is added. Existing descriptors are extended:
+
+| Canonical | Aliases | Source | Scope | Added capability |
+|---|---|---|---|---|
+| `groupadmin` | `gadmin`, `grupadmin` | `src/plugins/general/groupadmin.js` | Existing group admin / Owner / active tenant policy | Welcome card toggle; leave notice and card toggle |
+| `setmenu` | `menuset`, `menuconfig` | `src/plugins/owner/setmenu.js` | Owner-only, private-only | Banner enable/disable and fixed/random selection |
+
+No normalized command or alias collision is introduced. Persisted fields are additive: `group.tools.welcome.cardEnabled`, `group.tools.leave`, and `config.menu.banner`.

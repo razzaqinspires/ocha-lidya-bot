@@ -1,3 +1,13 @@
+## 2026-12-23 — Unreleased candidate: group welcome/leave cards and random menu banners
+
+- Add a fail-soft group-card renderer based on the supplied 1344×756 templates and coordinates. It uses the existing optional `sharp` dependency; no new package is added.
+- Extend existing `group.tools` records with independent welcome/leave card settings and leave-notice settings. Existing welcome settings are preserved; leave notifications default OFF.
+- Extend the existing groupadmin descriptor with welcome-card and leave-notice/card controls. Group join/remove delivery remains behind the existing active-rental gate and group-admin authorization.
+- Extend the existing menu banner selection with Owner-private `.setmenu banner on|off|random|default|status`. The current fixed banner remains the default; random mode chooses among seven local cards.
+- Add policy tests for card geometry/fallback, group leave persistence/delivery, banner selection, and config defaults. No command or alias is registered; no database collection or schema version is added.
+- The original source ZIP checksum and file-level checksums are recorded in `docs/contributions/OCHA_LIDYA_BOT_ASSETS.md`. The visual asset ZIP is delivered separately and must be extracted into the repository root.
+- Candidate only: full test suite and live Termux/WhatsApp media delivery are pending. See `docs/GROUP_CARDS_AND_MENU_BANNERS.md`.
+
 ## 2026-12-23 — Unreleased candidate: prefixless Owner secret codes and private guide
 
 - Treat `_<m.s>` as the existing bot-self private-chat recovery token and `_<g.h>` as a separate exact-message trigger from a verified Owner in the target group; neither token is registered as a prefix command or alias.

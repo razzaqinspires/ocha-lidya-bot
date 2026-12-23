@@ -93,3 +93,14 @@ The existing owner-only/private `.guard` command supports traffic subcommands `s
 ## Owner secret-code guide — unreleased candidate
 
 `src/plugins/owner/secretcodes.js` registers hidden `.secretcodes` with `ownerOnly: true`, `privateOnly: true`, and no aliases. It only displays `docs/SECRET_MESSAGE_CODES.md` / the shared guide formatter. The tokens `_<m.s>` and `_<g.h>` are raw inbound message-body triggers, not prefix commands and not command registry entries. `_<g.h>` is routed internally to the existing Group Hack plugin after Owner and group checks; `_<m.s>` remains the bot's private self-chat recovery path.
+
+
+## Existing groupadmin and setmenu controls — visual cards
+
+No new command name or alias is registered.
+
+- Existing `groupadmin` (`gadmin`, `grupadmin`) now supports `.gadmin welcome card on|off|status`, `.gadmin leave on|off [pesan]`, and `.gadmin leave card on|off|status`. Existing group-admin and active-tenant rules remain. Leave notifications are OFF by default.
+- Existing Owner-private `setmenu` (`menuset`, `menuconfig`) now supports `.setmenu banner on|off|random|default|status`.
+- Group state remains in `group.tools`; menu state is persisted under `config.menu.banner`. No new DB collection is introduced.
+
+See [GROUP_CARDS_AND_MENU_BANNERS.md](GROUP_CARDS_AND_MENU_BANNERS.md) for event flow and asset paths.

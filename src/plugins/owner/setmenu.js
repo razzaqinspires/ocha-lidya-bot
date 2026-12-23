@@ -49,6 +49,8 @@ function buildSettingsSections(menu, prefix) {
     row(prefix, `Pagination teks: ${menu.pagination.enabled ? 'ON' : 'OFF'}`, 'Aktifkan halaman pada menu teks; Flow native tetap memakai halaman agar sesuai batas baris WhatsApp', `setmenu pages ${menu.pagination.enabled ? 'off' : 'on'}`),
     row(prefix, `Batas halaman teks: ${menu.pagination.pageSize}`, 'Pilih jumlah command per halaman pada fallback teks', 'setmenu limit'),
     row(prefix, `Analytics: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}`, 'Aktif/nonaktifkan statistik dan rekomendasi menu lokal', `setmenu analytics ${menu.analytics?.enabled !== false ? 'off' : 'on'}`),
+    row(prefix, `Banner: ${menu.banner?.enabled !== false ? 'ON' : 'OFF'}`, 'Tampilkan atau sembunyikan gambar header menu', `setmenu banner ${menu.banner?.enabled !== false ? 'off' : 'on'}`),
+    row(prefix, `Mode banner: ${menu.banner?.mode || 'default'}`, 'Pilih banner tetap atau acak', 'setmenu banner random'),
     row(prefix, 'Ringkasan konfigurasi', 'Lihat pengaturan yang tersimpan', 'setmenu status'),
     row(prefix, 'Reset tampilan menu', 'Kembalikan konfigurasi menu ke default Ocha', 'setmenu reset')
   ];
@@ -61,7 +63,8 @@ function buildSettingsSections(menu, prefix) {
     { title: 'Tata letak & konten', rows: layoutRows },
     { title: 'Urutan command', rows: orderRows },
     { title: 'Jarak antarbaris', rows: spacingRows },
-    { title: 'Batas halaman', rows: limitRows }
+    { title: 'Batas halaman', rows: limitRows },
+    { title: 'Mode banner menu', rows: ['default', 'random'].map(mode => row(prefix, `${(menu.banner?.mode || 'default') === mode ? '✓ ' : ''}${mode.toUpperCase()}`, mode === 'random' ? 'Pilih acak dari tujuh desain' : 'Gunakan banner tetap', `setmenu banner ${mode}`)) }
   ];
 }
 
@@ -77,6 +80,7 @@ function settingsSummary(menu) {
     `Pagination teks: ${menu.pagination.enabled ? 'ON' : 'OFF'}`,
     `Batas halaman teks: ${menu.pagination.pageSize}`,
     `Analytics/rekomendasi global: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}`,
+    `Banner: ${menu.banner?.enabled !== false ? 'ON' : 'OFF'} · mode ${menu.banner?.mode || 'default'}`,
     'Flow native: halaman otomatis (7 command per halaman) mengikuti batas baris WhatsApp.',
     '',
     'Perubahan berlaku global setelah disimpan ke config event store Ocha.'
@@ -121,6 +125,7 @@ function usageText(prefix) {
     `${prefix}setmenu spacing <0-3>`,
     `${prefix}setmenu border <top|bottom> <on|off>`,
     `${prefix}setmenu analytics <on|off|status>`,
+    `${prefix}setmenu banner <on|off|random|default|status>`,
     `${prefix}setmenu status`,
     `${prefix}setmenu reset`
   ].join('\n');
@@ -139,8 +144,8 @@ export default {
   category: 'owner',
   ownerOnly: true,
   privateOnly: true,
-  usage: '[template|font|order|descriptions|pages|limit|spacing|border|analytics|status|reset]',
-  description: 'Atur desain dan tata letak menu command Ocha secara global.',
+  usage: '[template|font|order|descriptions|pages|limit|spacing|border|analytics|banner|status|reset]',
+  description: 'Atur desain, tata letak, dan banner menu command Ocha secara global.',
   async execute({ sock, m, args }) {
     const config = getConfig();
     if (!isVerifiedOwnerMessage(m, config.bot.owner)) {
@@ -159,6 +164,29 @@ export default {
 
     if (['menu', 'show', 'help'].includes(key)) return showPicker(sock, m, menu);
     if (['status', 'summary'].includes(key)) return m.reply(settingsSummary(menu));
+    if (key === 'banner') {
+      const banner = menu.banner || { enabled: true, mode: 'default' };
+      if (!['on', 'off', 'random', 'default', 'status'].includes(value)) {
+        return m.reply(`Banner: ${banner.enabled === false ? 'OFF' : 'ON'} · mode ${banner.mode || 'default'}\nGunakan: ${prefix}setmenu banner on|off|random|default|status`);
+      }
+      if (value === 'status') {
+        return m.reply(`Banner: ${banner.enabled === false ? 'OFF' : 'ON'}\nMode: ${banner.mode || 'default'}\nDefault: assets/menu-banner.jpg\nRandom: tujuh desain di assets/menu-cards/\n\nAktifkan: ${prefix}setmenu banner on\nMatikan: ${prefix}setmenu banner off\nAcak: ${prefix}setmenu banner random\nTetap: ${prefix}setmenu banner default`);
+      }
+      if (value === 'on' || value === 'off') {
+        await persistMenuSetting(m, target => {
+          target.banner ||= { enabled: true, mode: 'default' };
+          target.banner.enabled = value === 'on';
+        }, `menu banner globally ${value}`);
+      } else {
+        await persistMenuSetting(m, target => {
+          target.banner ||= { enabled: true, mode: 'default' };
+          target.banner.mode = value;
+        }, `menu banner mode changed to ${value}`);
+      }
+      const updated = getConfig().menu;
+      return m.reply(`Banner menu disimpan.\nStatus: ${updated.banner.enabled ? 'ON' : 'OFF'}\nMode: ${updated.banner.mode.toUpperCase()}\n${updated.banner.mode === 'random' ? 'Satu dari tujuh desain dipilih pada setiap pembukaan menu utama.' : 'Menggunakan assets/menu-banner.jpg.'}`);
+    }
+
     if (key === 'analytics') {
       if (!['on', 'off', 'status'].includes(value)) return m.reply(`Gunakan: ${prefix}setmenu analytics on|off|status`);
       if (value === 'status') return m.reply(`Menu analytics global: ${menu.analytics?.enabled !== false ? 'ON' : 'OFF'}\n\n${settingsSummary(menu)}`);

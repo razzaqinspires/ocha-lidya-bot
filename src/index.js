@@ -39,7 +39,7 @@ import { acquireRuntimeLock } from './runtime/single-instance.js';
 import { stopNexoraBootstrapScheduler, runNexoraBootstrap } from './runtime/bootstrap-agent.js';
 import { startRentalScheduler, stopRentalScheduler } from './rental/runtime.js';
 import { startRentalApiServer, stopRentalApiServer } from './rental/http-api.js';
-import { handleGroupWelcome } from './core/group-tools.js';
+import { handleGroupWelcome, handleGroupLeave } from './core/group-tools.js';
 import { getTenantStatus } from './rental/service.js';
 import { startConsciousnessRuntime, stopConsciousnessRuntime } from './runtime/consciousness-runtime.js';
 import { initializeKernelTelemetry, recordIncomingMessage, setWhatsAppConnection, flushKernelTelemetry } from './runtime/kernel-telemetry.js';
@@ -1115,10 +1115,17 @@ async function start() {
     sock.ev.on('group-participants.update', update => {
       void (async () => {
         await handleGroupParticipantsUpdate(sock, update);
-        if (update?.action === 'add') {
+        const action = update?.action === 'leave' ? 'remove' : update?.action;
+        if (action === 'add' || action === 'remove') {
           const rental = await getTenantStatus(update.id);
           if (rental.status === 'active') {
-            await runWithOutboundContext({ kind: 'background', source: 'group-membership-welcome' }, () => handleGroupWelcome(sock, update.id, update.participants || [], 'add'));
+            const isJoin = action === 'add';
+            await runWithOutboundContext({
+              kind: 'background',
+              source: isJoin ? 'group-membership-welcome' : 'group-membership-leave'
+            }, () => isJoin
+              ? handleGroupWelcome(sock, update.id, update.participants || [], 'add')
+              : handleGroupLeave(sock, update.id, update.participants || [], 'remove'));
           }
         }
       })().catch(error => logger.error({ err: error, groupId: update?.id }, 'Group participant cache/welcome handling failed'));

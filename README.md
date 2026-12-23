@@ -1101,3 +1101,20 @@ The model server remains dormant during startup. AC mood values are derived oper
 ### v1.10.80 candidate — complete operator package
 
 The complete confidential operator bundle and its per-file SHA-256 manifest are described in [`docs/UPGRADE_TO_1.10.80_CANDIDATE.md`](docs/UPGRADE_TO_1.10.80_CANDIDATE.md) and [`docs/OCHA_OPERATOR_BUNDLE_MANIFEST_1.10.80.json`](docs/OCHA_OPERATOR_BUNDLE_MANIFEST_1.10.80.json). The independent AC v2.1.2 companion is delivered separately. This candidate is not yet approved or deployed.
+
+
+## Group welcome / leave cards and menu banner modes
+
+Ocha supports 16:9 (1344×756) welcome and leave cards based on the supplied templates. Existing group settings are retained in the `group.tools` store. Configure each group with its existing admin panel:
+
+- `.gadmin welcome on [pesan]` / `.gadmin welcome off`
+- `.gadmin welcome card on|off|status`
+- `.gadmin leave on [pesan]` / `.gadmin leave off`
+- `.gadmin leave card on|off|status`
+
+Leave notices default to OFF. The existing active-rental gate and group-admin checks remain. If the optional `sharp` dependency or local template is unavailable, Ocha falls back to a text notice.
+
+The existing Owner-private `.setmenu` command now supports `.setmenu banner on|off|random|default|status`. The fixed banner remains the default; random mode selects one of seven menu themes per main-menu opening.
+
+The visual asset ZIP is separate from the source commit. Extract it into the repository root to create `assets/group-cards/` and `assets/menu-cards/`. Detailed behavior, coordinates, source provenance, and checksums: [Group Cards and Menu Banners](docs/GROUP_CARDS_AND_MENU_BANNERS.md) and [asset contribution record](docs/contributions/OCHA_LIDYA_BOT_ASSETS.md).
+

@@ -9,6 +9,7 @@ import { sendNativeFlowCard } from '../../core/native-flow-ui.js';
 import { getMenuAnalyticsSnapshot, recordMenuCategoryOpen, recordMenuView, recommendMenuCommands, setMenuAnalyticsPrivacy } from '../../core/menu-workload-tracker.js';
 import { logger } from '../../core/logger.js';
 import { isUserRegistered } from '../../ai/user-profiles.js';
+import { getMenuBanner } from '../../core/menu-banner.js';
 
 const BANNER_PATH = fileURLToPath(new URL('../../../assets/menu-banner.jpg', import.meta.url));
 const CATALOG_URL = 'https://wa.me/c/6283193905842';
@@ -277,7 +278,14 @@ async function sendMenuPage(sock, message, { category = '', page = 1, isOwner = 
   const template = getMenuTemplate(config);
   let image = null;
   if (!category && Number(page) <= 1) {
-    try { image = await fs.readFile(BANNER_PATH); } catch (error) { logger.warn({ err: error }, 'Menu banner missing; sending text header'); }
+    try {
+      const selectedBanner = await getMenuBanner(config);
+      image = selectedBanner.buffer;
+      if (!selectedBanner.enabled) logger.debug({ mode: selectedBanner.mode }, 'Menu banner disabled by Owner configuration');
+      else if (!image) logger.warn({ mode: selectedBanner.mode }, 'Menu banner asset unavailable; sending text header');
+    } catch (error) {
+      logger.warn({ err: error }, 'Menu banner selection failed; sending text header');
+    }
   }
 
   if (category) {

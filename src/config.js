@@ -25,7 +25,8 @@ const DEFAULTS = Object.freeze({
     topBorder: true,
     bottomBorder: true,
     pagination: { enabled: false, pageSize: 50 },
-    analytics: { enabled: true }
+    analytics: { enabled: true },
+    banner: { enabled: true, mode: 'default' }
   },
   commandGuard: { cooldown: { enabled: false }, antiSpam: { enabled: false, dailyWarnings: 5 } },
   whatsappTrafficGuard: { enabled: true, maxGlobalPerMinute: 45, maxPerChatPerMinute: 8, maxUnattributedPerMinute: 4, duplicateWindowMs: 20000, autoPauseOnRateLimit: true, rateLimitCooldownMs: 1800000, fetchWarnPerHostPerMinute: 45, fetchWarnGlobalPerMinute: 180 },

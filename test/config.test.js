@@ -25,7 +25,7 @@ test('config facade replays persistent config.replace events from JSONL', async 
     assert.equal(first.getConfig().security.masterWorkloadReviewEnabled, true);
     assert.deepEqual(first.getConfig().ui.fullButton, { enabled: false, strategy: 'adaptive', maxBodyChars: 1800, excludedCommands: [] });
     assert.deepEqual(first.getConfig().ui.autoReactions, { enabled: false, commandEmoji: '⏳', thinkingEmoji: '💭', successEmoji: '✅', failureEmoji: '❌' });
-    assert.deepEqual(first.getConfig().menu, { showDescriptions: false, template: 'corporate', font: 'normal', order: 'category', spacing: 0, topBorder: true, bottomBorder: true, pagination: { enabled: false, pageSize: 50 }, analytics: { enabled: true } });
+    assert.deepEqual(first.getConfig().menu, { showDescriptions: false, template: 'corporate', font: 'normal', order: 'category', spacing: 0, topBorder: true, bottomBorder: true, pagination: { enabled: false, pageSize: 50 }, analytics: { enabled: true }, banner: { enabled: true, mode: 'default' } });
     assert.deepEqual(first.getConfig().commandGuard, { cooldown: { enabled: false }, antiSpam: { enabled: false, dailyWarnings: 5 } });
     assert.equal(first.getConfig().whatsapp.recoverInvalidSession, true);
     assert.equal(first.getConfig().logging.level, 'info');

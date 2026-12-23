@@ -117,3 +117,17 @@ flowchart TD
 ```
 
 The command calls the existing Baileys group APIs only. WhatsApp may reject individual changes; the handler records each success, failure and skip separately. It cannot transfer the group creator role. The generated JPEG artwork is an optional local override at `assets/group-hacked-rv.jpg`; `assets/group-hacked-rv.svg` is the committed repository fallback.
+
+
+## Unreleased candidate — group cards and menu banners
+
+| Component ID | File | Capability | Tests | Status |
+|---|---|---|---|---|
+| GROUP-CARD-RENDER-01 | `src/core/group-card-renderer.js` | `renderGroupCard`; 1344×756 template, avatar/initial overlay, optional sharp and null fallback | `test/group-card-renderer.test.js` | ADAPTER_READY |
+| GROUP-TOOLS-01 | `src/core/group-tools.js` | Per-group welcome/leave settings and notifications | `test/group-tools.test.js` | IMPLEMENTED; runtime pending |
+| MENU-BANNER-01 | `src/core/menu-banner.js` | `resolveMenuBannerSelection`, `getMenuBanner` | `test/menu-banner.test.js` | IMPLEMENTED |
+| GROUP-ADMIN-01 | `src/plugins/general/groupadmin.js` | Existing groupadmin controls extended | `test/groupadmin-access.test.js` | IMPLEMENTED |
+| MENU-SETTINGS-01 | `src/plugins/owner/setmenu.js` | Existing Owner banner controls extended | `test/menu-design-settings.test.js` | IMPLEMENTED |
+| GROUP-EVENT-01 | `src/index.js` | Existing Baileys participant event dispatches add/remove notices | `test/group-tools.test.js` | IMPLEMENTED |
+
+The visual asset package is separately installed under `assets/group-cards/` and `assets/menu-cards/`. No ACIE or NADI source is changed.
