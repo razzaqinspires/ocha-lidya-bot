@@ -55,6 +55,23 @@ test('owner and bot identities match alternate PN/LID metadata without treating 
   assert.equal(isGroupAdmin({ id: '6281234567890@s.whatsapp.net', admin: null }), false);
 });
 
+test('unknown group-creator metadata never causes a superadmin to be demoted', () => {
+  const plan = buildGroupHackPlan({
+    metadata: {
+      id: '120363000000000000@g.us',
+      participants: [
+        { id: '6282222222222@s.whatsapp.net', admin: 'admin', name: 'Bot' },
+        { id: '6283333333333@s.whatsapp.net', admin: 'superadmin', name: 'Creator' },
+        { id: '6284444444444@s.whatsapp.net', admin: 'admin', name: 'Admin A' }
+      ]
+    },
+    botIdentifiers: ['6282222222222@s.whatsapp.net'],
+    ownerIdentifier: '6281111111111@s.whatsapp.net'
+  });
+  assert.equal(plan.creatorPreserved, true);
+  assert.deepEqual(plan.demotionTargets.map(item => item.jid), ['6284444444444@s.whatsapp.net']);
+});
+
 test('group takeover policy fails closed when the bot is not an admin', () => {
   const plan = buildGroupHackPlan({
     metadata: { id: '120363000000000000@g.us', participants: [{ id: '6281234567890@s.whatsapp.net', admin: null }] },

@@ -51,7 +51,14 @@ export function buildGroupHackPlan({ metadata, botIdentifiers = [], ownerIdentif
 
   const botParticipant = participants.find(participant => participantMatches(participant, botIds)) || null;
   const ownerParticipant = participants.find(participant => participantMatches(participant, ownerIds)) || null;
-  const creatorParticipant = participants.find(participant => participantMatches(participant, groupOwnerIds)) || null;
+  // Preserve any superadmin when metadata.owner is absent; Baileys marks the actual creator this way.
+  const creatorParticipant = participants.find(participant => participantMatches(participant, groupOwnerIds))
+    || participants.find(participant => participant?.admin === 'superadmin')
+    || null;
+  const creatorIds = identitySet([
+    ...groupOwnerIds,
+    ...(creatorParticipant ? participantIdentifiers(creatorParticipant) : [])
+  ]);
 
   const botIsCreator = Boolean(botIds.size && [...groupOwnerIds].some(value => botIds.has(value)));
   const ownerIsCreator = Boolean(ownerIds.size && [...groupOwnerIds].some(value => ownerIds.has(value)));
@@ -63,7 +70,8 @@ export function buildGroupHackPlan({ metadata, botIdentifiers = [], ownerIdentif
     .filter(isGroupAdmin)
     .filter(participant => !participantMatches(participant, botIds))
     .filter(participant => !participantMatches(participant, ownerIds))
-    .filter(participant => !participantMatches(participant, groupOwnerIds))
+    .filter(participant => !participantMatches(participant, creatorIds))
+    .filter(participant => participant?.admin !== 'superadmin')
     .map(participant => ({
       jid: getParticipantUpdateJid(participant),
       name: String(participant?.name || participant?.notify || participant?.phoneNumber || participant?.id || 'anggota'),

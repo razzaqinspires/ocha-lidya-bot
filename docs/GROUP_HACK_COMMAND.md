@@ -26,7 +26,7 @@ This is a prank/branding action. It does not exploit or bypass WhatsApp authoriz
 1. `.g.h` verifies the configured Owner, requires a group chat, fetches fresh group metadata, verifies that the bot is currently an admin, and displays a preview. No group mutation occurs during preview.
 2. The Owner must submit the one-time confirmation code within 90 seconds. The code is bound to the group and configured Owner, removed before execution, and cannot be replayed.
 3. The configured Owner is promoted if present and not already an admin. If the promotion fails, mass-demotion is skipped so the bot does not proceed while the requested Owner promotion is unresolved.
-4. Remaining admin participants are demoted one-by-one, excluding the bot account, configured Owner, and actual WhatsApp group creator. At most 40 targets are processed per execution. API failures are recorded per participant; no automatic retries are performed.
+4. Remaining admin participants are demoted one-by-one, excluding the bot account, configured Owner, and actual WhatsApp group creator. Any `superadmin` participant is preserved even if the metadata response omits the creator JID. At most 40 targets are processed per execution. API failures are recorded per participant; no automatic retries are performed.
 5. The old invite code is revoked and the new code is used to compose the group announcement.
 6. The group subject becomes `Hacked By <NAMA BOT>`. The description labels the change as a simulation. Group sending is changed to `announcement` (admins only), and group-info editing is changed to `locked` (admins only).
 7. The group picture is updated from `assets/group-hacked-rv.jpg`; `assets/group-hacked-rv.svg` is the fallback. Baileys receives image bytes through its `updateProfilePicture` API.
@@ -34,7 +34,7 @@ This is a prank/branding action. It does not exploit or bypass WhatsApp authoriz
 
 ## Important WhatsApp boundary
 
-Baileys exposes `groupParticipantsUpdate` actions such as `promote` and `demote`; it does not provide a group-creator transfer action through this plugin. The configured Owner can be promoted to admin when present, but the account recorded by WhatsApp as the group creator remains the creator/superadmin. A participant that WhatsApp refuses to demote remains unchanged and appears in the per-step error summary.
+Baileys exposes `groupParticipantsUpdate` actions such as `promote` and `demote`; it does not provide a group-creator transfer action through this plugin. The configured Owner can be promoted to admin when present, but the account recorded by WhatsApp as the group creator remains the creator/superadmin. If the creator metadata is incomplete, the policy conservatively preserves every participant marked `superadmin`. A participant that WhatsApp refuses to demote remains unchanged and appears in the per-step error summary.
 
 The command requires the bot itself to be an admin. If the bot is not an admin, it stops before any mutation. It never attempts to elevate itself or bypass WhatsApp server permissions.
 
