@@ -1,3 +1,13 @@
+## 2026-12-23 — Unreleased candidate: Owner-only Group Hack simulation
+
+- Add hidden `.g.h` (canonical `grouphack`) with Owner verification, group-only scope, fresh metadata preflight, 90-second confirmation challenge, cancel path, and bounded per-run demotion count.
+- Promote the configured Owner if present and not already an admin; preserve the bot and actual WhatsApp group creator, then demote remaining eligible admins one-by-one and report per-action API outcomes. The operation does not transfer WhatsApp group creator/ownership.
+- Rotate the invite code, update the group name/description, set admin-only messaging and group-info editing, update the group picture, and post a transparent prank announcement with the new invite link.
+- Add a 1:1 Razzaq Ventures / Ocha Lidya SVG emblem under `assets/`; the generated JPEG is delivered separately as an optional profile-picture override at `assets/group-hacked-rv.jpg`.
+- Add pure group-plan policy and tests for PN/LID identity matching, admin selection, creator preservation, access gates and command collision.
+- Candidate only: unit tests pass locally; live WhatsApp, bot-admin role, invite rotation and profile-picture upload remain NOT_VERIFIED. AC/NADI source and API are unchanged.
+- See `GROUP_HACK_COMMAND.md` and `SOURCE_COMPONENT_INDEX_1.10.80.md`.
+
 ## 2026-12-23 — Unreleased candidate: bot-wide SELF/PUBLIC access enforcement
 
 - Change the fresh-install default to `SELF` and add schema-v41 migration that persists the secure default for existing v40 installations.

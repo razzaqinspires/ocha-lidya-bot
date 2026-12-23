@@ -94,3 +94,26 @@ The incident journal is an Ocha-side operational evidence adapter. It does not m
 ## v1.10.80 candidate release boundary
 
 The new terminal updater must not be confused with the existing online `.gitpull` service. The terminal path is offline-only and rejects active runtime/PM2 processes because it cannot acquire their in-memory source watcher and dual auto-push locks. The supervisor CLI uses the existing PM2 profile and does not create a competing resident supervisor. AC remains a separate sibling component; no AC source is included here.
+
+| GROUP-HACK-CMD-01 | Owner-only group takeover simulation | `src/plugins/general/grouphack.js` | `execute`, `fetchFreshMetadata`, `executeTakeover`, `updateGroupPicture` | Baileys group metadata, participant role updates, invite code, group settings, profile picture, Owner identity | `test/group-hack-command.test.js` | `TESTED` policy/command contract; live WhatsApp execution `NOT_VERIFIED` |
+| GROUP-HACK-POLICY-01 | Group identity/admin plan and public announcement policy | `src/core/group-hack-policy.js` | `normalizeGroupJid`, `participantMatches`, `buildGroupHackPlan`, `makeGroupHackSubject`, `makeGroupHackDescription`, `makeGroupHackAnnouncement` | Baileys participant metadata and configured Owner identity | `test/group-hack-command.test.js` | `TESTED` unit policy |
+
+## Group Hack administration lifecycle
+
+```mermaid
+flowchart TD
+  A[Owner runs .g.h] --> B[Verify Owner and group chat]
+  B --> C[Fetch fresh group metadata]
+  C --> D[Check bot admin and build action preview]
+  D --> E[90-second confirmation code]
+  E --> F[Owner confirms code]
+  F --> G[Promote configured Owner when present]
+  G --> H[Demote other eligible admins; retain bot and actual group creator]
+  H --> I[Revoke old invite and obtain new code]
+  I --> J[Update subject, description and admin-only settings]
+  J --> K[Update group picture]
+  K --> L[Post transparent prank notice and new link]
+  L --> M[Report per-step outcomes]
+```
+
+The command calls the existing Baileys group APIs only. WhatsApp may reject individual changes; the handler records each success, failure and skip separately. It cannot transfer the group creator role. The generated JPEG artwork is an optional local override at `assets/group-hacked-rv.jpg`; `assets/group-hacked-rv.svg` is the committed repository fallback.

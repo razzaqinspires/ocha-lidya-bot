@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%"><stop offset="0" stop-color="#29211c"/><stop offset=".58" stop-color="#0c0a0b"/><stop offset="1" stop-color="#030304"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1b9"/><stop offset=".28" stop-color="#d8a84d"/><stop offset=".55" stop-color="#fff0bd"/><stop offset="1" stop-color="#80501b"/></linearGradient>
+    <linearGradient id="red" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff7770"/><stop offset=".45" stop-color="#d10b21"/><stop offset="1" stop-color="#530611"/></linearGradient>
+    <linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fffdf1"/><stop offset="1" stop-color="#d8c9aa"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" fill="none" stroke="#b58a50" stroke-opacity=".12" stroke-width="1"/></pattern>
+  </defs>
+  <rect width="1024" height="1024" rx="180" fill="url(#bg)"/>
+  <rect x="26" y="26" width="972" height="972" rx="170" fill="url(#grid)" stroke="url(#gold)" stroke-width="12"/>
+  <circle cx="512" cy="406" r="314" fill="#100d0c" stroke="url(#gold)" stroke-width="18"/>
+  <circle cx="512" cy="406" r="291" fill="none" stroke="url(#red)" stroke-width="8" filter="url(#glow)"/>
+  <path d="M220 265L286 198l45 35M804 265l-66-67-45 35M165 500l75-47 56 20M859 500l-75-47-56 20" fill="none" stroke="url(#red)" stroke-width="8"/>
+  <path d="M512 79l28 56 62 8-45 43 11 62-56-30-56 30 11-62-45-43 62-8z" fill="url(#gold)" stroke="#4a3017" stroke-width="5"/>
+  <circle cx="512" cy="406" r="228" fill="url(#ivory)" stroke="url(#gold)" stroke-width="11"/>
+  <text x="512" y="416" fill="#111" font-family="Georgia,serif" font-size="210" text-anchor="middle" letter-spacing="-20">R<tspan fill="#b17a2e">V</tspan></text>
+  <text x="512" y="484" fill="#30271c" font-family="Georgia,serif" font-size="27" letter-spacing="9" text-anchor="middle">RAZZAQ VENTURES</text>
+  <g fill="none" stroke="url(#gold)" stroke-width="10" stroke-linecap="round"><path d="M220 406q-52-82 8-151M250 447q-34-80 28-135M804 406q52-82-8-151M774 447q34-80-28-135"/></g>
+  <path d="M112 642H912" stroke="url(#gold)" stroke-width="7"/>
+  <text x="512" y="662" fill="#fff7df" font-family="Arial,sans-serif" font-size="67" font-weight="900" text-anchor="middle" letter-spacing="6">HACKED BY</text>
+  <text x="512" y="753" fill="url(#gold)" font-family="Arial,sans-serif" font-size="88" font-weight="900" text-anchor="middle" letter-spacing="1">OCHA LIDYA</text>
+  <path d="M194 790H830l-44 85H238z" fill="#180b0e" stroke="url(#red)" stroke-width="9" filter="url(#glow)"/>
+  <text x="512" y="846" fill="#fff0d5" font-family="Arial,sans-serif" font-size="36" font-weight="700" text-anchor="middle" letter-spacing="13">GROUP CONTROL</text>
+  <text x="512" y="930" fill="url(#gold)" font-family="Georgia,serif" font-size="27" text-anchor="middle" letter-spacing="8">RAZZAQ VENTURES</text>
+</svg>

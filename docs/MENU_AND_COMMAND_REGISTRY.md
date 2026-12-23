@@ -84,3 +84,7 @@ The existing owner-only/private `.guard` command supports traffic subcommands `s
 ## Owner-private Git pull — v1.10.76
 
 `src/plugins/owner/gitpull.js` registers `.gitpull` with alias `.gitupdate`, `ownerOnly: true`, `privateOnly: true`, and `menu: false`. It supports `.gitpull` and read-only `.gitpull status`; it does not accept arbitrary repository URLs, branches, or Git arguments. While updating the fixed Ocha `main` branch it locks both in-process auto-push lanes and never schedules remote-downloaded files for push-back. See [`GIT_PULL_OWNER_UPDATE.md`](GIT_PULL_OWNER_UPDATE.md) and [`COMMAND_REGISTRY_AUDIT_1.10.76.md`](COMMAND_REGISTRY_AUDIT_1.10.76.md).
+
+## Hidden Owner-only Group Hack simulation — unreleased candidate
+
+`src/plugins/general/grouphack.js` registers canonical `grouphack` with alias `g.h`, `ownerOnly: true`, and `menu: false`. It is intentionally absent from `.menu`, and its handler additionally requires a group chat. `.g.h` displays a no-side-effect preview; `.g.h confirm <kode>` executes the bounded administration plan after a 90-second confirmation; `.g.h cancel` discards it. No new prefix, command parser, or command-dispatch implementation is introduced. See `docs/GROUP_HACK_COMMAND.md` for the role, API, and failure contracts.

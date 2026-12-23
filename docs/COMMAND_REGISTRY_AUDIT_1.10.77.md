@@ -47,3 +47,11 @@ The global access policy is enforced before inbound side effects and all dispatc
 ## v1.10.81 candidate — existing rental status output extension
 
 The existing Owner-only, private-only `.rentals` descriptor and its aliases remain unchanged. Its existing `status` branch now reports the scheduler's latest verified WhatsApp status, socket/reconnect/intervention projection, cycle timing and membership queue summary. This is an output extension of an existing command, not a new command or alias. No collision scan inputs or plugin descriptors were changed. Candidate details: [`RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md`](RENTAL_RUNTIME_OBSERVABILITY_1.10.81_CANDIDATE.md).
+
+## Unreleased candidate — Group Hack simulation
+
+| Canonical command | Alias | Source | Owner-only | Group-only | Menu | Status |
+|---|---|---|---|---|---|---|
+| `grouphack` | `g.h` | `src/plugins/general/grouphack.js` | Yes | Enforced by handler | Hidden | Candidate; two-stage confirmation; not live-verified |
+
+Collision check against the current public plugin tree: 55 JavaScript plugin files, 54 descriptors, 96 aliases, 150 normalized identifiers, zero collisions (recorded by `test/group-hack-command.test.js`). The alias `.g.h` is the requested entry point. The command is owner-only and group-only; it does not create a public user/admin entry point.
