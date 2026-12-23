@@ -1,3 +1,13 @@
+## 2026-12-24 — Unreleased candidate: pairing QR readiness and provisional-state recovery
+
+- Restrict phone-number pairing requests to Baileys' first `qr` readiness event; a generic `connection: connecting` update no longer triggers `requestPairingCode()`. The WebSocket must still remain OPEN through the existing stability window.
+- Observe the raw Baileys WebSocket `close` event and log its numeric close code plus a bounded, sanitized reason. This supplements RC14's generic 428 `Connection Terminated` status, which omits the underlying close-frame details.
+- When a phone-number pairing code has been issued but the unregistered socket closes with 428, clear only matching provisional `creds.me` and `creds.pairingCode` fields and persist them before starting a replacement socket. Long-lived identity and Signal keys are preserved.
+- If provisional markers cannot be matched or safely cleared, stop automatic pairing restart and require operator review instead of reusing potentially stale incomplete auth state.
+- Add tests for QR-only readiness and for raw-close diagnostics / provisional-state cleanup ordering.
+- This addresses an Ocha-side readiness and partial-state reuse defect. It does not claim to resolve all upstream Baileys RC14 401 link-registration failures; those remain possible and must be distinguished from local transport failure. See `docs/WHATSAPP_PAIRING_DIAGNOSTICS.md`.
+- Status: source candidate; Termux tests and one controlled live pairing attempt remain pending.
+
 ## 2026-12-23 — Unreleased candidate: gate fresh pairing on verified live WhatsApp Web revision
 
 - Fix a startup race where a fresh pairing socket could be constructed with Baileys' bundled default revision while `fetchLatestWaWebVersion()` was still running in the background.

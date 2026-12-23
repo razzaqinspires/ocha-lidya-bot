@@ -134,3 +134,6 @@ The visual asset package is separately installed under `assets/group-cards/` and
 
 | WA-PAIR-VERSION-GATE-01 | Fresh phone-number pairing live-revision gate | `src/core/whatsapp-web-version-policy.js` and `src/index.js` | `requiresVerifiedLiveVersionBeforePairing`, `fetchCompatibleWhatsAppWebVersion`, `getCompatibleWhatsAppWebVersion`, `start` | Baileys `fetchLatestWaWebVersion`, socket creation and pairing lifecycle | `test/whatsapp-web-version-policy.test.js` | POLICY TESTED; live WhatsApp verification pending |
 
+
+
+| WA-PAIR-RECOVERY-02 | Pairing readiness and interrupted provisional-state recovery | `src/core/connection-policy.js`, `src/core/whatsapp-auth-recovery.js`, `src/index.js` | QR-only readiness; raw WebSocket close detail; `persistCleanPairingState` before replacement socket | Baileys RC14 phone-number pairing and existing auth-state store | `test/connection-policy.test.js`, `test/whatsapp-auth-recovery.test.js` | TESTS ADDED; Termux and live WhatsApp validation pending |

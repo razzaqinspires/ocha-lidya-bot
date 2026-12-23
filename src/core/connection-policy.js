@@ -53,12 +53,11 @@ export function shouldStopReconnect(code, {
 }
 
 
-export function shouldRequestPairingCode({ authMode, registered, connection, qr, pairingRequested }) {
-  // Baileys documents both the first `connecting` transition and the QR event
-  // as valid readiness signals for requestPairingCode(). Accept either, but
-  // request only once per socket attempt (the caller owns the retry budget).
-  const transportReady = connection === 'connecting' || Boolean(qr);
-  return authMode === 'pairing' && !registered && transportReady && !pairingRequested;
+export function shouldRequestPairingCode({ authMode, registered, qr, pairingRequested }) {
+  // Baileys' phone-number pairing flow uses the first QR update as its
+  // application-level readiness signal. A transport-level "connecting"
+  // transition alone is not sufficient, even if the WebSocket later opens.
+  return authMode === 'pairing' && !registered && Boolean(qr) && !pairingRequested;
 }
 
 

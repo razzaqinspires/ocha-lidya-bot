@@ -52,14 +52,16 @@ test('stops on invalid, replaced, or user-action-required sessions', () => {
   assert.equal(shouldStopReconnect(515), false); // restartRequired
 });
 
-test('pairing-code request accepts Baileys connecting or QR readiness, but only once per socket', () => {
+test('phone-number pairing waits for Baileys QR readiness and never triggers on connecting alone', () => {
   assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: 'close', qr: false, pairingRequested: false }), false);
-  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: 'connecting', qr: false, pairingRequested: false }), true);
+  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: 'connecting', qr: false, pairingRequested: false }), false);
+  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: 'open', qr: 'qr-payload', pairingRequested: false }), true);
   assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: undefined, qr: 'qr-payload', pairingRequested: false }), true);
+  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: 'connecting', qr: 'qr-payload', pairingRequested: false }), true);
   assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: 'open', qr: false, pairingRequested: false }), false);
   assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: true, connection: 'connecting', qr: 'qr-payload', pairingRequested: false }), false);
   assert.equal(shouldRequestPairingCode({ authMode: 'qr', registered: false, connection: 'connecting', qr: 'qr-payload', pairingRequested: false }), false);
-  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: 'connecting', qr: false, pairingRequested: true }), false);
+  assert.equal(shouldRequestPairingCode({ authMode: 'pairing', registered: false, connection: 'connecting', qr: 'qr-payload', pairingRequested: true }), false);
 });
 
 

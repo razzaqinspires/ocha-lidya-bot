@@ -1,3 +1,7 @@
+## WhatsApp pairing failure diagnostics
+
+Phone-number pairing waits for Baileys' first QR readiness event and a stable OPEN WebSocket. If a code was issued and the unregistered socket later closes with 428, Ocha clears only the matching provisional pairing markers before attempting a replacement socket; long-lived identity keys are preserved. The raw WebSocket close-frame code and a sanitized reason are also logged because Baileys RC14 otherwise reports only generic 428 `Connection Terminated`. This does not guarantee resolution of upstream RC14 401 link-registration failures. See [WHATSAPP_PAIRING_DIAGNOSTICS.md](docs/WHATSAPP_PAIRING_DIAGNOSTICS.md).
+
 ## WhatsApp phone-number pairing reliability
 
 Fresh phone-number pairing waits for a verified live WhatsApp Web revision from `web.whatsapp.com/sw.js` before the initial Baileys socket is created. If the live revision cannot be fetched, Ocha pauses fresh pairing rather than issuing a code using a potentially stale bundled version. Registered sessions and QR mode retain the non-blocking startup path. This does not bypass WhatsApp registration policy and does not guarantee that every Baileys RC14 pairing rejection is resolved. See [Baileys pairing/version notes in CHANGE_LOG.md](docs/CHANGE_LOG.md).

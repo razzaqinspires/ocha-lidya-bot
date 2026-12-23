@@ -192,3 +192,19 @@ test('pairing retry constants are finite and strictly bounded', async () => {
   assert.equal(policy.PAIRING_SOCKET_STABLE_WINDOW_MS, 5000);
   assert.ok(policy.PAIRING_SOCKET_OPEN_TIMEOUT_MS >= policy.PAIRING_SOCKET_STABLE_WINDOW_MS);
 });
+
+
+test('pairing recovery observes raw WebSocket close details and clears provisional markers before replacement', async () => {
+  const runtimeSource = await fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  const closeListener = runtimeSource.indexOf("sock.ws.on('close'");
+  const pairingBranch = runtimeSource.indexOf('const interruptedPairing = AUTH_MODE');
+  const cleanup = runtimeSource.indexOf('persistCleanPairingState(state, saveCreds, code)', pairingBranch);
+  const reconnect = runtimeSource.indexOf('scheduleReconnect(code)', cleanup);
+  assert.ok(closeListener >= 0, 'raw ws close event listener must be installed');
+  assert.match(runtimeSource.slice(closeListener, closeListener + 900), /websocketCloseCode/);
+  assert.match(runtimeSource.slice(closeListener, closeListener + 900), /websocketCloseReason/);
+  assert.ok(pairingBranch >= 0 && cleanup > pairingBranch && reconnect > cleanup);
+  assert.match(runtimeSource.slice(pairingBranch, reconnect), /pairingCodeIssued && !registeredSession/);
+  assert.match(runtimeSource.slice(pairingBranch, reconnect), /if \(!cleared\)/);
+  assert.match(runtimeSource.slice(pairingBranch, reconnect), /automatic pairing restart is blocked/);
+});

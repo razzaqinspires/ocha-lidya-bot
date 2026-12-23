@@ -171,6 +171,13 @@ function setWhatsAppInterventionRequired(reason, statusCode = null) {
   };
 }
 
+function summarizeWebSocketCloseReason(value) {
+  const raw = Buffer.isBuffer(value) ? value.toString('utf8') : String(value ?? '');
+  const clean = raw.replace(/[\r\n\t\0-\x1f\x7f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean) return null;
+  return /^[\x20-\x7e]{1,80}$/.test(clean) ? clean : '[non-text-or-overlong]';
+}
+
 function getWhatsAppTransportState(sock = activeSocket) {
   if (!sock?.ws) return null;
   const ws = sock.ws;
@@ -779,6 +786,23 @@ async function start() {
     const socketWaWebVersionSource = socketWaWebVersion ? negotiatedWaWebVersionSource : 'baileys-package-default';
     if (socketWaWebVersion) socketOptions.version = socketWaWebVersion;
     sock = makeWASocket(socketOptions);
+    let generation = 0;
+    let rawWebSocketClose = null;
+    if (typeof sock.ws?.on === 'function') {
+      // Attach immediately after socket creation so an early close frame is
+      // not lost while the runtime applies its socket instrumentation.
+      sock.ws.on('close', (closeCode, closeReason) => {
+        rawWebSocketClose = {
+          code: Number.isFinite(Number(closeCode)) ? Number(closeCode) : null,
+          reason: summarizeWebSocketCloseReason(closeReason)
+        };
+        logger.warn({
+          generation,
+          websocketCloseCode: rawWebSocketClose.code,
+          websocketCloseReason: rawWebSocketClose.reason
+        }, 'Underlying WhatsApp WebSocket close frame observed');
+      });
+    }
     extendSocket(sock);
     await wrapWhatsAppSocket(sock);
     if (restarting || shutdownInProgress) {
@@ -791,7 +815,7 @@ async function start() {
       whatsappConnectionStateSinceAt = Date.now();
       setWhatsAppConnection('connecting');
     }
-    const generation = ++socketGeneration;
+    generation = ++socketGeneration;
     void persistWhatsAppRuntimeStatus('socket-created');
     logger.info({
       pid: process.pid,
@@ -847,9 +871,10 @@ async function start() {
         qrcode.generate(qr, { small: true });
       }
 
-      // `connecting` is not proof that the native WebSocket is OPEN. Baileys
-      // requestPairingCode() sends an IQ immediately and throws 428 while the
-      // transport is not open, so wait for the underlying socket first.
+      // The first Baileys QR update is the pairing-flow readiness signal.
+      // A generic "connecting" transition is never enough to request a code.
+      // After QR readiness, still wait for the underlying WebSocket to remain
+      // OPEN for the configured stable window before sending the IQ.
       const registeredSession = isWhatsAppCredentialsRegistered(state.creds);
       const pairingReady = shouldRequestPairingCode({
         authMode: AUTH_MODE,
@@ -860,7 +885,7 @@ async function start() {
       });
       if (pairingReady && !pairingRequestInFlight && !pairingCodeIssued && pairingAttempts < PAIRING_REQUEST_MAX_ATTEMPTS) {
         pairingRequestInFlight = true;
-        const trigger = qr ? 'qr' : connection;
+        const trigger = 'qr';
         void (async () => {
           let lastError = null;
           for (let attempt = pairingAttempts + 1; attempt <= PAIRING_REQUEST_MAX_ATTEMPTS; attempt += 1) {
@@ -964,6 +989,8 @@ async function start() {
           statusCode: code == null ? null : (Number.isFinite(Number(code)) ? Number(code) : null),
           message: String(disconnectError?.message || 'connection_closed').replace(/[\r\n]+/g, ' ').slice(0, 180)
         };
+        const registeredSession = isWhatsAppCredentialsRegistered(state.creds);
+        const interruptedPairing = AUTH_MODE === 'pairing' && pairingCodeIssued && !registeredSession;
         if (shouldResetReconnectAttempt({ connectedForMs: connectionAgeAtCloseMs })) {
           const previousAttempt = reconnectAttempt;
           reconnectAttempt = 0;
@@ -976,6 +1003,8 @@ async function start() {
           generation,
           waWebVersion: formatWhatsAppWebVersion(socketWaWebVersion),
           waWebVersionSource: socketWaWebVersionSource,
+          websocketCloseCode: rawWebSocketClose?.code ?? null,
+          websocketCloseReason: rawWebSocketClose?.reason ?? null,
           ...diagnostics
         }, 'Koneksi WhatsApp terputus');
         if ([401, 403, 440].includes(Number(code))) {
@@ -984,7 +1013,29 @@ async function start() {
           });
         }
 
-        const registeredSession = isWhatsAppCredentialsRegistered(state.creds);
+        if (Number(code) === Number(DisconnectReason.connectionClosed ?? 428) && interruptedPairing) {
+          // A successful code request writes provisional creds.me/pairingCode.
+          // If the transport dies before registration, these markers must not
+          // be reused by the replacement socket or WhatsApp may reject it with
+          // a secondary 401. Clear only these provisional fields; preserve all
+          // long-lived identity/Signal keys.
+          void persistCleanPairingState(state, saveCreds, code).then(cleared => {
+            if (!cleared) {
+              setWhatsAppInterventionRequired('pairing_closed_with_uncommitted_state_not_cleared', code);
+              void persistWhatsAppRuntimeStatus('intervention-required-pairing-state');
+              logger.error({ generation, code }, 'Pairing transport closed after code issuance, but provisional auth markers could not be safely cleared; automatic reuse is blocked');
+              return;
+            }
+            logger.warn({ generation, code }, 'Pairing transport closed before registration; provisional pairing markers were cleared before the next socket');
+            scheduleReconnect(code);
+          }).catch(error => {
+            setWhatsAppInterventionRequired('pairing_provisional_state_cleanup_failed', code);
+            void persistWhatsAppRuntimeStatus('intervention-required-pairing-cleanup');
+            logger.error({ code: error?.code || error?.name || 'UNKNOWN' }, 'Could not safely clear uncommitted pairing markers; automatic pairing restart is blocked');
+          });
+          return;
+        }
+
         const hasPartialAuthState = authMaterialObserved || Boolean(state.creds?.me?.id || state.creds?.pairingCode);
         if (shouldRecoverInvalidSession({
           code,
