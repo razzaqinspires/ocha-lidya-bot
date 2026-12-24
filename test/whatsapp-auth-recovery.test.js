@@ -206,5 +206,5 @@ test('pairing recovery observes raw WebSocket close details and clears provision
   assert.ok(pairingBranch >= 0 && cleanup > pairingBranch && reconnect > cleanup);
   assert.match(runtimeSource.slice(pairingBranch, reconnect), /pairingCodeIssued && !registeredSession/);
   assert.match(runtimeSource.slice(pairingBranch, reconnect), /if \(!cleared\)/);
-  assert.match(runtimeSource.slice(pairingBranch, reconnect), /automatic pairing restart is blocked/);
+  assert.match(runtimeSource.slice(pairingBranch, reconnect), /automatic reuse is blocked/);
 });
