@@ -95,7 +95,7 @@ test('extracts safe diagnostic fields from WhatsApp disconnect errors without ch
 
 
 test('Baileys managed reconnect keeps transient failures on one socket and stops after an unregistered pairing code', () => {
-  assert.deepEqual(getBaileysManagedReconnectDecision({ statusCode: 408, attempt: 1 }), {
+  assert.deepEqual(getBaileysManagedReconnectDecision({ statusCode: 408, attempt: 1, random: () => 0 }), {
     reconnect: true, delayMs: 1200, reason: 'transient-same-socket-reconnect'
   });
   assert.deepEqual(getBaileysManagedReconnectDecision({ statusCode: 515, attempt: 1, pairingCodeIssued: true }), {

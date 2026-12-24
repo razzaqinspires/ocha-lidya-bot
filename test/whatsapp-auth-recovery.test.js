@@ -206,7 +206,9 @@ test('pairing recovery records raw WebSocket close and stops automatic code rota
   assert.match(runtimeSource.slice(closeListener, closeListener + 900), /websocketCloseReason/);
   assert.ok(pairingBranch >= 0 && cleanup > pairingBranch && intervention > cleanup && branchEnd > intervention);
   const branch = runtimeSource.slice(pairingBranch, branchEnd);
-  assert.match(branch, /pairingCodeIssued && !registeredSession/);
+  const interruptionDeclaration = runtimeSource.lastIndexOf('const interruptedPairing = AUTH_MODE', pairingBranch);
+  assert.ok(interruptionDeclaration >= 0 && interruptionDeclaration < pairingBranch);
+  assert.match(runtimeSource.slice(interruptionDeclaration, pairingBranch), /pairingCodeIssued && !registeredSession/);
   assert.match(branch, /Automatic code rotation is disabled/);
   assert.equal(branch.includes('scheduleReconnect('), false);
 
