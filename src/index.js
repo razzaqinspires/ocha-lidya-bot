@@ -1026,8 +1026,12 @@ async function start() {
               logger.error({ generation, code }, 'Pairing transport closed after code issuance, but provisional auth markers could not be safely cleared; automatic reuse is blocked');
               return;
             }
-            logger.warn({ generation, code }, 'Pairing transport closed before registration; provisional pairing markers were cleared before the next socket');
-            scheduleReconnect(code);
+            setWhatsAppInterventionRequired('pairing_transport_closed_before_registration_owner_restart_required', code);
+            void persistWhatsAppRuntimeStatus('pairing-waiting-for-owner');
+            logger.error({ generation, code, websocketCloseCode: rawWebSocketClose?.code ?? null }, 'Pairing transport closed before registration. Automatic code rotation is disabled; owner must explicitly restart pairing after reviewing the connection');
+            // Do not immediately create another socket: that would emit a new
+            // code before the user can act and can create an endless code-rotation loop.
+            return;
           }).catch(error => {
             setWhatsAppInterventionRequired('pairing_provisional_state_cleanup_failed', code);
             void persistWhatsAppRuntimeStatus('intervention-required-pairing-cleanup');

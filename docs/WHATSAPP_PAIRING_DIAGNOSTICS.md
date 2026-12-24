@@ -49,3 +49,8 @@ After pulling the pairing fix:
 If it fails again, retain these sanitized fields: WebSocket close code/reason, Baileys status code, disconnect reason/location, `registered` boolean, generation, and timestamp. Never share the pairing code, `creds.json`, Signal keys, or complete auth directory.
 
 Do not repeatedly delete sessions, force logout, switch companion identity, or rotate Browser fingerprints while diagnosis is incomplete.
+
+
+## Pairing transport closes before registration
+
+If the phone-number pairing WebSocket closes before `creds.registered` becomes true, Ocha clears only the provisional `me`/`pairingCode` markers, persists an Owner-intervention state, and does not automatically create a replacement socket or rotate the displayed code. The Owner must inspect the connection and explicitly restart pairing. This prevents rapid code rotation; it does not claim that a code remains usable after its transport has closed.

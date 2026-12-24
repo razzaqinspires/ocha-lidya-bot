@@ -1,3 +1,9 @@
+## 2026-12-24 — Pairing code rotation guard
+- When a phone-number pairing transport closes before registration, clear only provisional pairing markers and stop automatic socket replacement/code rotation.
+- Persist an Owner-intervention state so the runtime does not issue repeated pairing codes before the user can act.
+- Preserve long-lived identity and Signal credentials. A fresh pairing attempt requires explicit Owner intervention.
+- Validation: source-level regression test added; runtime/device pairing still requires Termux tests and a real WhatsApp confirmation.
+
 ## 2026-12-24 — Unreleased candidate: pairing QR readiness and provisional-state recovery
 
 - Restrict phone-number pairing requests to Baileys' first `qr` readiness event; a generic `connection: connecting` update no longer triggers `requestPairingCode()`. The WebSocket must still remain OPEN through the existing stability window.

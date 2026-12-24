@@ -194,17 +194,18 @@ test('pairing retry constants are finite and strictly bounded', async () => {
 });
 
 
-test('pairing recovery observes raw WebSocket close details and clears provisional markers before replacement', async () => {
+test('pairing recovery records raw WebSocket close and stops automatic code rotation before registration', async () => {
   const runtimeSource = await fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8');
   const closeListener = runtimeSource.indexOf("sock.ws.on('close'");
   const pairingBranch = runtimeSource.indexOf('const interruptedPairing = AUTH_MODE');
   const cleanup = runtimeSource.indexOf('persistCleanPairingState(state, saveCreds, code)', pairingBranch);
-  const reconnect = runtimeSource.indexOf('scheduleReconnect(code)', cleanup);
+  const ownerGate = runtimeSource.indexOf("pairing_transport_closed_before_registration_owner_restart_required", cleanup);
   assert.ok(closeListener >= 0, 'raw ws close event listener must be installed');
   assert.match(runtimeSource.slice(closeListener, closeListener + 900), /websocketCloseCode/);
   assert.match(runtimeSource.slice(closeListener, closeListener + 900), /websocketCloseReason/);
-  assert.ok(pairingBranch >= 0 && cleanup > pairingBranch && reconnect > cleanup);
-  assert.match(runtimeSource.slice(pairingBranch, reconnect), /pairingCodeIssued && !registeredSession/);
-  assert.match(runtimeSource.slice(pairingBranch, reconnect), /if \(!cleared\)/);
-  assert.match(runtimeSource.slice(pairingBranch, reconnect), /automatic reuse is blocked/);
+  assert.ok(pairingBranch >= 0 && cleanup > pairingBranch && ownerGate > cleanup);
+  assert.match(runtimeSource.slice(pairingBranch, ownerGate), /pairingCodeIssued && !registeredSession/);
+  assert.match(runtimeSource.slice(pairingBranch, ownerGate), /automatic reuse is blocked/);
+  assert.doesNotMatch(runtimeSource.slice(cleanup, ownerGate), /scheduleReconnect\(code\)/);
+  assert.match(runtimeSource.slice(ownerGate, ownerGate + 500), /Automatic code rotation is disabled/);
 });
