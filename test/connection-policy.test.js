@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { DEFAULT_RECONNECT_STABLE_WINDOW_MS, getReconnectDelay, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession, shouldResetReconnectAttempt, getDisconnectDiagnostics } from '../src/core/connection-policy.js';
+import { DEFAULT_RECONNECT_STABLE_WINDOW_MS, getReconnectDelay, getBaileysManagedReconnectDecision, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession, shouldResetReconnectAttempt, getDisconnectDiagnostics } from '../src/core/connection-policy.js';
 
 test('normalizes phone numbers for pairing without changing country code', () => {
   assert.equal(normalizePhoneNumber('+62 821-7746-1231'), '6282177461231');
@@ -44,7 +44,7 @@ test('stops on invalid, replaced, or user-action-required sessions', () => {
   assert.equal(shouldStopReconnect(403), true); // forbidden
   assert.equal(shouldStopReconnect(411), true); // multideviceMismatch
   assert.equal(shouldStopReconnect(440), true); // connectionReplaced
-  assert.equal(shouldStopReconnect(500), true); // badSession
+  assert.equal(shouldStopReconnect(500), false); // current Baileys treats internal server errors as retryable
   assert.equal(shouldStopReconnect(405), false); // handled by bounded live WA Web revision recovery
   assert.equal(shouldStopReconnect(408), false); // connectionLost / timeout
   assert.equal(shouldStopReconnect(428), false); // connectionClosed
@@ -91,4 +91,37 @@ test('extracts safe diagnostic fields from WhatsApp disconnect errors without ch
     payloadMessage: 'Connection Failure'
   });
   assert.equal(getDisconnectDiagnostics(null, undefined).statusCode, null);
+});
+
+
+test('Baileys managed reconnect keeps transient failures on one socket and stops after an unregistered pairing code', () => {
+  assert.deepEqual(getBaileysManagedReconnectDecision({ statusCode: 408, attempt: 1 }), {
+    reconnect: true, delayMs: 1200, reason: 'transient-same-socket-reconnect'
+  });
+  assert.deepEqual(getBaileysManagedReconnectDecision({ statusCode: 515, attempt: 1, pairingCodeIssued: true }), {
+    reconnect: true, delayMs: 0, reason: 'restart-required-after-pairing'
+  });
+  assert.deepEqual(getBaileysManagedReconnectDecision({ statusCode: 428, attempt: 2, pairingCodeIssued: true, registered: false }), {
+    reconnect: false, delayMs: null, reason: 'pairing-awaiting-owner-review'
+  });
+  assert.equal(getBaileysManagedReconnectDecision({ statusCode: 401 }).reconnect, false);
+  assert.equal(getBaileysManagedReconnectDecision({ statusCode: 403 }).reconnect, false);
+  assert.equal(getBaileysManagedReconnectDecision({ statusCode: 440 }).reconnect, false);
+  assert.equal(getBaileysManagedReconnectDecision({ statusCode: 405 }).reconnect, false);
+  assert.equal(getBaileysManagedReconnectDecision({ statusCode: 408, initiatedBy: 'local' }).reconnect, false);
+});
+
+test('runtime uses one Baileys-managed socket and the exact Ubuntu Chrome browser identity', async () => {
+  const runtimeSource = await fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  assert.match(runtimeSource, /autoConnect:\s*false/);
+  assert.match(runtimeSource, /browser:\s*Browsers\.ubuntu\('Chrome'\)/);
+  assert.match(runtimeSource, /sock\.connect\(\)/);
+  assert.match(runtimeSource, /reconnect:\s*ctx\s*=>/);
+});
+
+
+test('watchdog leaves a Baileys-managed reconnect alone instead of destroying the persistent socket', async () => {
+  const runtimeSource = await fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  assert.match(runtimeSource, /socketStatus === 'reconnecting'/);
+  assert.match(runtimeSource, /watchdog-baileys-managed-reconnect/);
 });

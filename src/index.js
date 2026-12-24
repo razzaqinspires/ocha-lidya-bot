@@ -30,7 +30,7 @@ import { initializeUserProfiles } from './ai/user-profiles.js';
 import { initializeProviderKeys } from './ai/providers.js';
 import { startModelCatalogScheduler, stopModelCatalogScheduler } from './ai/model-catalog.js';
 import { ensureModelCatalogWorkerStarted, startModelCatalogWorkerSupervisor, stopModelCatalogWorkerSupervisor } from './ai/model-catalog-worker-manager.js';
-import { getReconnectDelay, getDisconnectDiagnostics, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession, shouldResetReconnectAttempt, DEFAULT_RECONNECT_STABLE_WINDOW_MS } from './core/connection-policy.js';
+import { getReconnectDelay, getBaileysManagedReconnectDecision, getDisconnectDiagnostics, isValidInternationalNumber, normalizePhoneNumber, shouldRequestPairingCode, shouldStopReconnect, shouldRecoverInvalidSession, shouldResetReconnectAttempt, DEFAULT_RECONNECT_STABLE_WINDOW_MS } from './core/connection-policy.js';
 import { normalizeLatestWhatsAppWebVersion, formatWhatsAppWebVersion, shouldRecoverWhatsAppWebVersionAfter405, requiresVerifiedLiveVersionBeforePairing, WHATSAPP_WEB_VERSION_SOURCE, WHATSAPP_WEB_VERSION_RECOVERY_MAX_ATTEMPTS } from './core/whatsapp-web-version-policy.js';
 import { clearUncommittedPairingArtifacts, isWhatsAppCredentialsRegistered, isWhatsAppWebSocketOpen, quarantineWhatsAppAuthDirectory, waitForWhatsAppWebSocketStable, PAIRING_REQUEST_MAX_ATTEMPTS, PAIRING_REQUEST_RETRY_DELAY_MS } from './core/whatsapp-auth-recovery.js';
 import { evaluateAutomaticRuntimeHandoff, DEFAULT_AUTO_HANDOFF_STABLE_MS } from './core/runtime-handoff-policy.js';
@@ -187,7 +187,9 @@ function getWhatsAppTransportState(sock = activeSocket) {
     isConnecting: ws?.isConnecting === true || readyState === 0,
     isClosing: ws?.isClosing === true || readyState === 2,
     isClosed: ws?.isClosed === true || readyState === 3,
-    readyState
+    readyState,
+    socketStatus: sock?.status || (typeof sock?.getStatus === 'function' ? sock.getStatus() : null),
+    socketStatus: sock?.status || (typeof sock?.getStatus === 'function' ? sock.getStatus() : null)
   };
 }
 
@@ -301,6 +303,11 @@ async function runWhatsAppRuntimeWatchdog() {
 
     whatsappMissingSocketSinceAt = null;
     const transport = getWhatsAppTransportState(activeSocket);
+    if (transport?.socketStatus === 'reconnecting') {
+      await persistWhatsAppRuntimeStatus('watchdog-baileys-managed-reconnect');
+      return;
+    }
+
     const health = evaluateWhatsAppSocketHealth({
       socketPresent: true,
       connectionState: whatsappConnectionState,
@@ -648,7 +655,7 @@ const sourceWatcher = watchSourceFiles({
 
 
 async function persistCleanPairingState(state, saveCreds, statusCode) {
-  if (Number(statusCode) !== Number(DisconnectReason.connectionClosed ?? 428)) return false;
+  if (![401, Number(DisconnectReason.connectionClosed ?? 428)].includes(Number(statusCode))) return false;
   await credsSaveQueue;
   const cleared = clearUncommittedPairingArtifacts(state.creds, PAIRING_NUMBER);
   if (!cleared) return false;
@@ -656,7 +663,7 @@ async function persistCleanPairingState(state, saveCreds, statusCode) {
     .then(() => saveCreds())
     .catch(error => logger.error({ code: error?.code || error?.name || 'UNKNOWN' }, 'Failed to persist cleaned provisional WhatsApp pairing state'));
   await credsSaveQueue;
-  logger.warn('Baileys pairing write failed before WebSocket OPEN (428); only provisional me/pairingCode fields were cleared. Device identity keys were preserved.');
+  logger.warn({ statusCode: Number(statusCode) }, 'Only provisional me/pairingCode fields were cleared after an unregistered pairing failure; device identity keys and Signal key shards were preserved.');
   return true;
 }
 
@@ -763,11 +770,48 @@ async function start() {
       });
     }
     if (restarting || shutdownInProgress || activeSocket) return;
+    let pairingRequestInFlight = false;
+    let pairingCodeIssued = false;
+    let pairingRequestRejected = false;
+    let pairingAttempts = 0;
+    let latestPairingQr = null;
+    let internalReconnectScheduled = false;
+
     const socketOptions = {
       auth: state,
+      autoConnect: false,
+      reconnect: ctx => {
+        const decision = getBaileysManagedReconnectDecision({
+          statusCode: ctx.statusCode,
+          attempt: ctx.attempt,
+          initiatedBy: ctx.initiatedBy,
+          pairingCodeIssued,
+          registered: isWhatsAppCredentialsRegistered(state.creds)
+        });
+        internalReconnectScheduled = decision.reconnect;
+        if (decision.reconnect) {
+          logger.warn({
+            statusCode: Number(ctx.statusCode) || null,
+            attempt: ctx.attempt,
+            delayMs: decision.delayMs,
+            reason: decision.reason,
+            pairingCodeIssued,
+            registered: isWhatsAppCredentialsRegistered(state.creds)
+          }, 'Baileys will reconnect the existing WhatsApp socket; Ocha will not construct a replacement socket');
+        } else {
+          logger.warn({
+            statusCode: Number(ctx.statusCode) || null,
+            attempt: ctx.attempt,
+            reason: decision.reason,
+            pairingCodeIssued,
+            registered: isWhatsAppCredentialsRegistered(state.creds)
+          }, 'Baileys managed reconnect stopped; Ocha will apply the explicit terminal/Owner policy');
+        }
+        return decision.reconnect ? decision.delayMs : false;
+      },
       // Baileys expects a recognized browser name here, not the bot's display name.
       // WhatsApp's phone-number pairing flow accepts canonical values such as Chrome (Ubuntu).
-      browser: Browsers.ubuntu(whatsappConfig.browserName),
+      browser: Browsers.ubuntu('Chrome'),
       logger: baileysLogger,
       printQRInTerminal: false,
       syncFullHistory: false,
@@ -820,14 +864,13 @@ async function start() {
     logger.info({
       pid: process.pid,
       generation,
+      browserIdentity: socketOptions.browser,
+      autoConnect: socketOptions.autoConnect,
+      reconnectMode: 'baileys-managed-single-socket',
       waWebVersion: formatWhatsAppWebVersion(socketWaWebVersion),
       waWebVersionSource: socketWaWebVersionSource
     }, 'WhatsApp socket dibuat dalam proses yang sedang berjalan');
 
-    let pairingRequestInFlight = false;
-    let pairingCodeIssued = false;
-    let pairingAttempts = 0;
-    let latestPairingQr = null;
     sock.ev.on('creds.update', () => {
       authMaterialObserved = true;
       // Serialize credential writes to avoid overlapping writes during reconnect/pairing.
@@ -841,7 +884,14 @@ async function start() {
         logger.debug({ pid: process.pid, generation }, 'Mengabaikan update dari socket WhatsApp yang sudah tidak aktif');
         return;
       }
-      const { connection, lastDisconnect, qr } = update;
+      const { connection, lastDisconnect, qr, passkeyRequired } = update;
+      if (passkeyRequired && AUTH_MODE === 'pairing') {
+        pairingRequestRejected = true;
+        pairingAttempts = PAIRING_REQUEST_MAX_ATTEMPTS;
+        setWhatsAppInterventionRequired('whatsapp_passkey_required_by_server_baileys_cannot_complete', null);
+        void persistWhatsAppRuntimeStatus('pairing-passkey-required');
+        logger.error({ generation }, 'WhatsApp meminta verifikasi passkey untuk menyelesaikan pairing; Baileys belum mendukung handshake passkey. Pairing tidak akan mengulang kode otomatis.');
+      }
       const previousConnection = whatsappConnectionState;
       const connectionAgeAtCloseMs = connection === 'close' && whatsappConnectedAt
         ? Math.max(0, Date.now() - whatsappConnectedAt)
@@ -881,9 +931,9 @@ async function start() {
         registered: registeredSession,
         connection,
         qr,
-        pairingRequested: pairingRequestInFlight || pairingCodeIssued || pairingAttempts >= PAIRING_REQUEST_MAX_ATTEMPTS
+        pairingRequested: pairingRequestInFlight || pairingCodeIssued || pairingRequestRejected || pairingAttempts >= PAIRING_REQUEST_MAX_ATTEMPTS
       });
-      if (pairingReady && !pairingRequestInFlight && !pairingCodeIssued && pairingAttempts < PAIRING_REQUEST_MAX_ATTEMPTS) {
+      if (pairingReady && !pairingRequestInFlight && !pairingCodeIssued && !pairingRequestRejected && pairingAttempts < PAIRING_REQUEST_MAX_ATTEMPTS) {
         pairingRequestInFlight = true;
         const trigger = 'qr';
         void (async () => {
@@ -918,12 +968,23 @@ async function start() {
             } catch (error) {
               lastError = error;
               const statusCode = Number(error?.output?.statusCode) || null;
-              logger.error({ errorName: error?.name || 'Error', statusCode, attempt }, 'Gagal meminta kode pairing WhatsApp');
-              if (statusCode !== Number(DisconnectReason.connectionClosed ?? 428) || attempt >= PAIRING_REQUEST_MAX_ATTEMPTS) throw error;
+              const serverMessage = String(error?.output?.payload?.message || error?.message || '').slice(0, 160);
+              logger.error({ errorName: error?.name || 'Error', statusCode, attempt, serverMessage }, 'Gagal meminta kode pairing WhatsApp');
+              if (statusCode !== Number(DisconnectReason.connectionClosed ?? 428)) {
+                // Since Baileys 7.2, the request rejects when WhatsApp refuses
+                // the code (bad-request/rate-overlimit). Do not keep requesting
+                // codes on later QR updates after an explicit server refusal.
+                pairingRequestRejected = true;
+                pairingAttempts = PAIRING_REQUEST_MAX_ATTEMPTS;
+                setWhatsAppInterventionRequired('whatsapp_rejected_pairing_code_request', statusCode);
+                void persistWhatsAppRuntimeStatus('pairing-code-request-rejected');
+                return;
+              }
+              if (attempt >= PAIRING_REQUEST_MAX_ATTEMPTS) throw error;
 
               await persistCleanPairingState(state, saveCreds, statusCode);
               if (!isWhatsAppWebSocketOpen(sock)) {
-                logger.warn({ attempt, statusCode }, 'Baileys menolak pairing karena WebSocket tertutup; kredensial utama dipertahankan dan socket reconnect akan menangani percobaan berikutnya');
+                logger.warn({ attempt, statusCode }, 'Baileys pairing write failed while WebSocket was closed; the same socket lifecycle will decide recovery');
                 return;
               }
               logger.warn({ attempt, retryDelayMs: PAIRING_REQUEST_RETRY_DELAY_MS }, 'Pairing request 428 received while transport remains open; one bounded retry will be attempted after settling');
@@ -942,8 +1003,8 @@ async function start() {
               logger.error({ code: cleanError?.code || cleanError?.name || 'UNKNOWN' }, 'Failed to clear provisional pairing markers after a closed WebSocket');
             });
           }
-          if (latestPairingQr && AUTH_MODE === 'pairing') {
-            logger.warn('Kode pairing tidak tersedia; QR sementara ditampilkan sebagai fallback. Jangan bagikan QR ini kepada siapa pun.');
+          if (latestPairingQr && AUTH_MODE === 'qr') {
+            logger.warn('QR login tersedia setelah permintaan pairing gagal; QR hanya ditampilkan ketika authMode=qr.');
             qrcode.generate(latestPairingQr, { small: true });
           }
         }).finally(() => {
@@ -952,6 +1013,7 @@ async function start() {
       }
 
       if (connection === 'open') {
+        internalReconnectScheduled = false;
         if (activeSocket !== sock || restarting || shutdownInProgress) return;
         setLlamaOwnerNotifier(async text => {
           if (activeSocket !== sock || restarting || shutdownInProgress) throw new Error('WhatsApp owner notification socket is unavailable');
@@ -974,12 +1036,17 @@ async function start() {
       }
 
       if (connection === 'close') {
+        // Baileys emits this update before afterConnectionEnded() invokes its reconnect policy.
+        // Defer one event-loop turn (not just a microtask) so sock.status is already 'reconnecting'.
+        setImmediate(() => {
         whatsappConnectionState = 'closed';
         whatsappConnectedAt = 0;
         clearTimeout(pendingSourceRestartTimer);
         pendingSourceRestartTimer = undefined;
-        activeSocket = undefined;
-        if (restarting || shutdownInProgress) return;
+        if (restarting || shutdownInProgress) {
+          activeSocket = undefined;
+          return;
+        }
         const disconnectError = lastDisconnect?.error;
         const code = disconnectError?.output?.statusCode;
         const diagnostics = getDisconnectDiagnostics(disconnectError, code);
@@ -1007,35 +1074,58 @@ async function start() {
           websocketCloseReason: rawWebSocketClose?.reason ?? null,
           ...diagnostics
         }, 'Koneksi WhatsApp terputus');
+
+        const managedReconnect = internalReconnectScheduled || sock.status === 'reconnecting';
+        if (managedReconnect) {
+          internalReconnectScheduled = true;
+          whatsappConnectionState = 'connecting';
+          whatsappConnectionStateSinceAt = Date.now();
+          setWhatsAppConnection('connecting');
+          void persistWhatsAppRuntimeStatus('baileys-managed-reconnect');
+          logger.warn({
+            generation,
+            code: Number(code) || null,
+            socketStatus: sock.status || null,
+            pairingCodeIssued,
+            registered: registeredSession
+          }, 'Baileys mempertahankan socket yang sama dan sedang melakukan reconnect internal; tidak membuat socket pengganti');
+          return;
+        }
+
+        activeSocket = undefined;
         if ([401, 403, 440].includes(Number(code))) {
           void pauseWhatsAppOutbound(`WhatsApp connection rejected/replaced (${Number(code)}); owner review required`, { kind: 'connection_rejected', source: 'connection.update', statusCode: Number(code) }).catch(error => {
             logger.error({ code: error?.code || error?.name || 'UNKNOWN' }, 'Failed to persist outbound pause after WhatsApp connection rejection');
           });
         }
 
-        if (Number(code) === Number(DisconnectReason.connectionClosed ?? 428) && interruptedPairing) {
-          // A successful code request writes provisional creds.me/pairingCode.
-          // If the transport dies before registration, these markers must not
-          // be reused by the replacement socket or WhatsApp may reject it with
-          // a secondary 401. Clear only these provisional fields; preserve all
-          // long-lived identity/Signal keys.
-          void persistCleanPairingState(state, saveCreds, code).then(cleared => {
-            if (!cleared) {
-              setWhatsAppInterventionRequired('pairing_closed_with_uncommitted_state_not_cleared', code);
-              void persistWhatsAppRuntimeStatus('intervention-required-pairing-state');
-              logger.error({ generation, code }, 'Pairing transport closed after code issuance, but provisional auth markers could not be safely cleared; automatic reuse is blocked');
-              return;
-            }
-            setWhatsAppInterventionRequired('pairing_transport_closed_before_registration_owner_restart_required', code);
+        if (interruptedPairing) {
+          // Never create another socket/code after WhatsApp rejected or the
+          // transport dropped an unregistered phone-number pairing attempt.
+          // Clear only matching provisional markers on 401/428; keep all
+          // identity keys and Signal key shards intact.
+          const cleanup = [401, Number(DisconnectReason.connectionClosed ?? 428)].includes(Number(code))
+            ? persistCleanPairingState(state, saveCreds, code)
+            : Promise.resolve(false);
+          void Promise.resolve(cleanup).then(cleared => {
+            const reason = Number(code) === 401
+              ? 'phone rejected the unregistered pairing attempt'
+              : Number(code) === Number(DisconnectReason.connectionClosed ?? 428)
+                ? 'transport closed before the companion was registered'
+                : 'pairing socket closed before registration';
+            setWhatsAppInterventionRequired(cleared || ![401, 428].includes(Number(code))
+              ? 'pairing_failed_before_registration_owner_restart_required'
+              : 'pairing_provisional_state_cleanup_failed', code);
             void persistWhatsAppRuntimeStatus('pairing-waiting-for-owner');
-            logger.error({ generation, code, websocketCloseCode: rawWebSocketClose?.code ?? null }, 'Pairing transport closed before registration. Automatic code rotation is disabled; owner must explicitly restart pairing after reviewing the connection');
-            // Do not immediately create another socket: that would emit a new
-            // code before the user can act and can create an endless code-rotation loop.
-            return;
+            logger.error({
+              generation, code, reason, provisionalMarkersCleared: Boolean(cleared),
+              websocketCloseCode: rawWebSocketClose?.code ?? null,
+              websocketCloseReason: rawWebSocketClose?.reason ?? null
+            }, 'Automatic code rotation is disabled. Pairing gagal sebelum perangkat terdaftar; Owner harus meninjau koneksi sebelum memulai pairing baru.');
           }).catch(error => {
             setWhatsAppInterventionRequired('pairing_provisional_state_cleanup_failed', code);
             void persistWhatsAppRuntimeStatus('intervention-required-pairing-cleanup');
-            logger.error({ code: error?.code || error?.name || 'UNKNOWN' }, 'Could not safely clear uncommitted pairing markers; automatic pairing restart is blocked');
+            logger.error({ code: error?.code || error?.name || 'UNKNOWN' }, 'Gagal membersihkan marker pairing sementara; rotasi kode otomatis dihentikan');
           });
           return;
         }
@@ -1087,6 +1177,8 @@ async function start() {
         }
         // 515 is expected after a successful QR/pairing handshake; reconnect immediately.
         scheduleReconnect(code);
+        });
+        return;
       }
     });
 
@@ -1214,6 +1306,22 @@ async function start() {
     });
     sock.ev.on('message-receipt.update', updates => {
       observeGroupReceipts(updates);
+    });
+
+    // Baileys 7.1+ owns reconnect on this persistent socket. Start only after
+    // all event handlers are attached; do not await the login promise because
+    // optional Ocha services must continue booting while the phone confirms.
+    if (typeof sock.connect !== 'function') {
+      throw new Error('Baileys 7.3 managed lifecycle is unavailable: sock.connect() is missing');
+    }
+    void Promise.resolve().then(() => sock.connect()).then(() => {
+      logger.info({ generation, socketStatus: sock.status || 'open' }, 'Baileys managed connect promise resolved');
+    }).catch(error => {
+      logger.warn({
+        generation,
+        statusCode: Number(error?.output?.statusCode) || null,
+        errorName: error?.name || 'Error'
+      }, 'Baileys managed connect promise ended; connection.update and the managed reconnect policy own lifecycle recovery');
     });
   } catch (error) {
     if (activeSocket === sock) activeSocket = undefined;

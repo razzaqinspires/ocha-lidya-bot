@@ -1,7 +1,7 @@
 # WhatsApp Pairing Diagnostics — Ocha Lidya
 
 Date: 2026-12-24  
-Status: current investigation; live pairing has not yet been verified.
+Status: Baileys 7.3 managed lifecycle candidate; live pairing has not yet been verified.
 
 ## Observed sequence
 
@@ -54,3 +54,29 @@ Do not repeatedly delete sessions, force logout, switch companion identity, or r
 ## Pairing transport closes before registration
 
 If the phone-number pairing WebSocket closes before `creds.registered` becomes true, Ocha clears only the provisional `me`/`pairingCode` markers, persists an Owner-intervention state, and does not automatically create a replacement socket or rotate the displayed code. The Owner must inspect the connection and explicitly restart pairing. This prevents rapid code rotation; it does not claim that a code remains usable after its transport has closed.
+
+
+## Baileys 7.3.0 managed lifecycle correction (2026-12-24)
+
+The previous Ocha source pinned `7.0.0-rc14` and followed the older destroy/recreate lifecycle. Current Baileys pairing documentation explicitly calls for `autoConnect: false`, first-`qr` readiness, `requestPairingCode()`, then `sock.connect()`. With this mode Baileys retains the socket and performs transient reconnects internally; Ocha must not build another socket for each ordinary transport close.
+
+The candidate now:
+- pins `@whiskeysockets/baileys@7.3.0`;
+- fixes the browser identity to exactly `Browsers.ubuntu('Chrome')`;
+- uses `autoConnect: false` and calls `sock.connect()` only after Ocha has installed its event handlers;
+- delegates transient reconnects to Baileys with bounded delay and retains the same socket;
+- uses Ocha's external socket recreation only for explicit 405 revision refresh, watchdog-destroyed sockets, and terminal/manual-intervention paths;
+- stops retrying after a code was issued but the account is not yet registered, and never emits another code automatically;
+- handles Baileys' `passkeyRequired` event as manual intervention.
+
+Baileys 7.2+ makes `requestPairingCode()` wait for WhatsApp's response and reject when the server refuses the request; Ocha now treats this as a terminal request result for that socket, rather than printing a QR fallback or repeating code requests.
+
+Important: the 7.3.0 release notes do not claim a universal fix for WhatsApp's server-side companion-link registration rejection. Issue #2832 reports the same “Could not link device” symptom with recent versions/fingerprints and was marked stale without a maintainer-confirmed universal resolution. The update corrects Ocha's lifecycle and dependency baseline but cannot guarantee server acceptance.
+
+After pulling, regenerate `package-lock.json` on Termux using:
+
+```bash
+npm install --save-exact @whiskeysockets/baileys@7.3.0
+```
+
+Do not use `npm ci` before this step. Keep the existing `sessions/ocha-lidya` directory; no credential deletion or forced re-pair is part of the update.

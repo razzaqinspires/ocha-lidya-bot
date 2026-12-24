@@ -197,15 +197,39 @@ test('pairing retry constants are finite and strictly bounded', async () => {
 test('pairing recovery records raw WebSocket close and stops automatic code rotation before registration', async () => {
   const runtimeSource = await fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8');
   const closeListener = runtimeSource.indexOf("sock.ws.on('close'");
-  const pairingBranch = runtimeSource.indexOf('const interruptedPairing = AUTH_MODE');
+  const pairingBranch = runtimeSource.indexOf('if (interruptedPairing)');
   const cleanup = runtimeSource.indexOf('persistCleanPairingState(state, saveCreds, code)', pairingBranch);
-  const ownerGate = runtimeSource.indexOf("pairing_transport_closed_before_registration_owner_restart_required", cleanup);
-  assert.ok(closeListener >= 0, 'raw ws close event listener must be installed');
+  const intervention = runtimeSource.indexOf("pairing_failed_before_registration_owner_restart_required", cleanup);
+  const branchEnd = runtimeSource.indexOf('const hasPartialAuthState', pairingBranch);
+  assert.ok(closeListener >= 0);
   assert.match(runtimeSource.slice(closeListener, closeListener + 900), /websocketCloseCode/);
   assert.match(runtimeSource.slice(closeListener, closeListener + 900), /websocketCloseReason/);
-  assert.ok(pairingBranch >= 0 && cleanup > pairingBranch && ownerGate > cleanup);
-  assert.match(runtimeSource.slice(pairingBranch, ownerGate), /pairingCodeIssued && !registeredSession/);
-  assert.match(runtimeSource.slice(pairingBranch, ownerGate), /automatic reuse is blocked/);
-  assert.doesNotMatch(runtimeSource.slice(cleanup, ownerGate), /scheduleReconnect\(code\)/);
-  assert.match(runtimeSource.slice(ownerGate, ownerGate + 500), /Automatic code rotation is disabled/);
+  assert.ok(pairingBranch >= 0 && cleanup > pairingBranch && intervention > cleanup && branchEnd > intervention);
+  const branch = runtimeSource.slice(pairingBranch, branchEnd);
+  assert.match(branch, /pairingCodeIssued && !registeredSession/);
+  assert.match(branch, /Automatic code rotation is disabled/);
+  assert.equal(branch.includes('scheduleReconnect('), false);
+
+  const listener = runtimeSource.indexOf("sock.ev.on('connection.update'");
+  const closeHandler = runtimeSource.indexOf(
+    "if (connection === 'close') {\n        // Baileys emits this update before afterConnectionEnded",
+    listener
+  );
+  assert.ok(closeHandler >= 0);
+  const closeSource = runtimeSource.slice(closeHandler, closeHandler + 900);
+  assert.equal(closeSource.includes('setImmediate(() => {'), true);
+  assert.equal(closeSource.includes('queueMicrotask'), false);
+});
+
+test('runtime delegates transient reconnects to Baileys without replacing the socket', async () => {
+  const runtimeSource = await fs.readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  const policyStart = runtimeSource.indexOf('const decision = getBaileysManagedReconnectDecision');
+  const closeBranch = runtimeSource.indexOf('const managedReconnect = internalReconnectScheduled', policyStart);
+  assert.match(runtimeSource, /autoConnect:\s*false/);
+  assert.match(runtimeSource, /browser:\s*Browsers\.ubuntu\('Chrome'\)/);
+  assert.match(runtimeSource, /sock\.connect\(\)/);
+  assert.ok(policyStart >= 0 && closeBranch > policyStart);
+  assert.equal(runtimeSource.slice(policyStart, closeBranch).includes('pairingCodeIssued'), true);
+  assert.equal(runtimeSource.slice(closeBranch, closeBranch + 900).includes('Baileys mempertahankan socket yang sama'), true);
+  assert.equal(runtimeSource.slice(closeBranch, closeBranch + 900).includes('scheduleReconnect('), false);
 });

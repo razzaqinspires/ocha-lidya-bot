@@ -40,18 +40,47 @@ export function shouldStopReconnect(code, {
   connectionReplacedCode = 440,
   badSessionCode = 500
 } = {}) {
-  // Do not enter a reconnect loop when WhatsApp says this session was
-  // replaced by another connection or requires user/session intervention.
+  // 500 is a transient internal server error on current Baileys and
+  // should use bounded backoff; only explicit auth/account conflicts stop.
   const terminalCodes = [
     loggedOutCode,
     forbiddenCode,
     multideviceMismatchCode,
-    connectionReplacedCode,
-    badSessionCode
+    connectionReplacedCode
   ];
   return terminalCodes.some(value => Number(code) === Number(value));
 }
 
+
+/**
+ * Baileys 7.1+ owns reconnect for sockets created with autoConnect:false.
+ * Keep transient transport retries on the same socket, but never spin a new
+ * pairing request once a code has been issued and the companion is unregistered.
+ */
+export function getBaileysManagedReconnectDecision({
+  statusCode,
+  attempt = 1,
+  initiatedBy = 'server',
+  pairingCodeIssued = false,
+  registered = false,
+  random = Math.random
+} = {}) {
+  const code = Number(statusCode);
+  if (initiatedBy === 'local') return { reconnect: false, delayMs: null, reason: 'local-close' };
+  if (code === 515) return { reconnect: true, delayMs: 0, reason: 'restart-required-after-pairing' };
+  if ([401, 403, 411, 440, 405].includes(code)) {
+    return { reconnect: false, delayMs: null, reason: 'terminal-or-owner-managed' };
+  }
+  if (pairingCodeIssued && registered !== true) {
+    return { reconnect: false, delayMs: null, reason: 'pairing-awaiting-owner-review' };
+  }
+  const retryAttempt = Math.max(0, (Number(attempt) || 1) - 1);
+  return {
+    reconnect: true,
+    delayMs: getReconnectDelay(retryAttempt, code, { random }),
+    reason: 'transient-same-socket-reconnect'
+  };
+}
 
 export function shouldRequestPairingCode({ authMode, registered, qr, pairingRequested }) {
   // Baileys' phone-number pairing flow uses the first QR update as its

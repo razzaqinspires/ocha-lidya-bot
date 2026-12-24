@@ -1,3 +1,15 @@
+## WhatsApp pairing — Baileys 7.3.0
+
+The runtime pins `@whiskeysockets/baileys@7.3.0` and fixes the browser profile to `Browsers.ubuntu('Chrome')`. Phone-number pairing follows the official managed lifecycle: `autoConnect: false`, wait for the first `qr` update, call `requestPairingCode()`, then `sock.connect()`. Ordinary transient reconnects remain on the same socket; an unregistered pairing failure does not trigger automatic code rotation.
+
+After pulling the change, regenerate the npm lockfile on the target host before starting:
+
+```bash
+npm install --save-exact @whiskeysockets/baileys@7.3.0
+```
+
+The current tracked lockfile still contains RC14; do not run `npm ci` until npm has regenerated `package-lock.json`. Keep `sessions/ocha-lidya` intact. Full diagnosis and upstream issue limits: [WHATSAPP_PAIRING_DIAGNOSTICS.md](docs/WHATSAPP_PAIRING_DIAGNOSTICS.md).
+
 ## WhatsApp pairing failure diagnostics
 
 Phone-number pairing waits for Baileys' first QR readiness event and a stable OPEN WebSocket. If a code was issued and the unregistered socket later closes with 428, Ocha clears only the matching provisional pairing markers before attempting a replacement socket; long-lived identity keys are preserved. The raw WebSocket close-frame code and a sanitized reason are also logged because Baileys RC14 otherwise reports only generic 428 `Connection Terminated`. This does not guarantee resolution of upstream RC14 401 link-registration failures. See [WHATSAPP_PAIRING_DIAGNOSTICS.md](docs/WHATSAPP_PAIRING_DIAGNOSTICS.md).

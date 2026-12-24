@@ -1,3 +1,16 @@
+## 2026-12-24 — Unreleased candidate: Baileys 7.3.0 managed pairing lifecycle
+
+- Pin `@whiskeysockets/baileys` to stable `7.3.0`, replacing `7.0.0-rc14`.
+- Fix the browser tuple to the exact requested `Browsers.ubuntu('Chrome')`, independent of persisted `browserName` values.
+- Adopt Baileys' managed single-socket lifecycle: `autoConnect: false`, `sock.connect()`, and a custom bounded reconnect policy. Transient transport reconnects no longer cause Ocha to destroy/recreate the socket.
+- Keep Ocha external socket recreation for version 405 recovery, watchdog destruction, and terminal/manual-intervention conditions.
+- Treat server refusal from `requestPairingCode()` as a terminal request for that socket; suppress repeated code requests and QR fallback in phone-number pairing mode.
+- Handle `passkeyRequired` with an explicit intervention state.
+- Keep the watchdog from destroying a socket whose Baileys status is `reconnecting`.
+- Treat 500 as retryable with bounded backoff, in line with current Baileys lifecycle guidance.
+- Add focused policy and source-regression tests. Termux tests and a real device link attempt remain pending; no live pairing success is claimed.
+- `package-lock.json` must be regenerated on Termux with `npm install --save-exact @whiskeysockets/baileys@7.3.0` before `npm ci` or startup.
+
 ## 2026-12-24 — Pairing code rotation guard
 - When a phone-number pairing transport closes before registration, clear only provisional pairing markers and stop automatic socket replacement/code rotation.
 - Persist an Owner-intervention state so the runtime does not issue repeated pairing codes before the user can act.

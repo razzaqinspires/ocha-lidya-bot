@@ -137,3 +137,6 @@ The visual asset package is separately installed under `assets/group-cards/` and
 
 
 | WA-PAIR-RECOVERY-02 | Pairing readiness and interrupted provisional-state recovery | `src/core/connection-policy.js`, `src/core/whatsapp-auth-recovery.js`, `src/index.js` | QR-only readiness; raw WebSocket close detail; `persistCleanPairingState` before replacement socket | Baileys RC14 phone-number pairing and existing auth-state store | `test/connection-policy.test.js`, `test/whatsapp-auth-recovery.test.js` | TESTS ADDED; Termux and live WhatsApp validation pending |
+
+
+| WA-BAILEYS-LIFECYCLE-03 | Baileys 7.3 persistent single-socket lifecycle | `src/index.js`, `src/core/connection-policy.js` | `autoConnect:false`, `sock.connect()`, `getBaileysManagedReconnectDecision`, fixed `Browsers.ubuntu('Chrome')` | Baileys 7.3 managed reconnect; Ocha watchdog and auth recovery | `test/connection-policy.test.js`, `test/whatsapp-auth-recovery.test.js` | IMPLEMENTED; Termux tests and live pairing pending |
